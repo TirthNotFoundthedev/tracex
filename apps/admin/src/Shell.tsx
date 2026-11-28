@@ -58,12 +58,24 @@ export function Shell({ api, lang, onLanguageChange, onSignOutChosen }: ShellPro
     }
     const user = result.data;
     let areaName: string | undefined;
-    if (user.district_id) {
+    const coverage = user.coverage;
+    const lists =
+      (coverage?.state_ids.length ?? 0) + (coverage?.district_ids.length ?? 0) > 0 &&
+      coverage?.all_states !== true;
+    if (user.district_id || lists) {
       const places = await api.client.listJurisdictions();
       if (places.kind === "ok") {
-        areaName = places.data.items
-          .flatMap((state) => state.districts)
-          .find((district) => district.district_id === user.district_id)?.name;
+        const states = places.data.items;
+        const districts = states.flatMap((state) => state.districts);
+        if (user.district_id) {
+          areaName = districts.find((district) => district.district_id === user.district_id)?.name;
+        } else if (coverage) {
+          const names = [
+            ...coverage.state_ids.map((id) => states.find((s) => s.state_id === id)?.name),
+            ...coverage.district_ids.map((id) => districts.find((d) => d.district_id === id)?.name),
+          ];
+          if (names.every((name) => name !== undefined)) areaName = names.join(", ");
+        }
       }
     }
     setMe({ state: "ready", user, areaName });
@@ -111,7 +123,17 @@ export function Shell({ api, lang, onLanguageChange, onSignOutChosen }: ShellPro
     );
   }
 
-  const area = me.areaName ?? (me.user.district_id ? undefined : t("shell.noArea", lang));
+  // The same words as the Users list: a district name, the names of the covered areas, "All areas", or "No area".
+  const coverage = me.user.coverage;
+  const area =
+    me.areaName ??
+    (me.user.district_id
+      ? undefined
+      : coverage?.all_states === true
+        ? t("shell.noArea", lang)
+        : coverage && coverage.state_ids.length + coverage.district_ids.length > 0
+          ? undefined
+          : t("approvals.area.none", lang));
   const header = {
     userName: me.user.display_name,
     ...(area ? { jurisdiction: area } : {}),

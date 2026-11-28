@@ -67,6 +67,11 @@ export interface TableProps<Row> {
   rowKey: (row: Row) => string;
   /** One "Open" button per row, never an icon cluster. */
   onOpenRow?: (row: Row) => void;
+  /**
+   * Names the row for the "Open" button, so a screen reader hears which row it opens
+   * ("Open Ravi Sharma"). The visible word stays "Open". Without it the button has no name beyond "Open".
+   */
+  rowName?: (row: Row) => string;
   sort?: { columnId: string; direction: SortDirection };
   onSort?: (columnId: string) => void;
 }
@@ -81,6 +86,7 @@ export function Table<Row>({
   rows,
   rowKey,
   onOpenRow,
+  rowName,
   sort,
   onSort,
 }: TableProps<Row>) {
@@ -144,7 +150,13 @@ export function Table<Row>({
             ))}
             {onOpenRow ? (
               <td>
-                <Button variant="secondary" onClick={() => onOpenRow(row)}>
+                <Button
+                  variant="secondary"
+                  onClick={() => onOpenRow(row)}
+                  {...(rowName
+                    ? { "aria-label": t("nav.openRowFor", { name: rowName(row) }) }
+                    : {})}
+                >
                   {t("nav.openRow")}
                 </Button>
               </td>

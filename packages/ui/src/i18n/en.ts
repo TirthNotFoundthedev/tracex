@@ -15,6 +15,7 @@ export const en = {
   "nav.breadcrumbLabel": "You are here",
   "nav.mainLabel": "Main sections",
   "nav.openRow": "Open",
+  "nav.openRowFor": "Open {name}",
 
   "strength.strong": "Strong match",
   "strength.possible": "Possible match. Please check.",

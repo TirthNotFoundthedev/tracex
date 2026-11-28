@@ -75,7 +75,7 @@ function setup(role: Role, over: Routes = {}) {
 async function openRow(text: string) {
   const cell = (await screen.findAllByText(text))[0] as HTMLElement;
   const row = cell.closest("tr") as HTMLElement;
-  fireEvent.click(within(row).getByRole("button", { name: "Open" }));
+  fireEvent.click(within(row).getByRole("button", { name: /^Open/ }));
 }
 
 const body = (calls: { method: string; path: string; init: RequestInit }[], path: string) =>
@@ -680,4 +680,11 @@ test("changes list: the date cell carries the no-wrap class", async () => {
   const date = within(row).getByText("12 Mar 2026");
   expect(date.classList.contains("admin-nowrap")).toBe(true);
   expect(date.closest("td")).not.toBeNull();
+});
+
+test("Open buttons name the request and the change they open (T-018)", async () => {
+  setup("SENIOR");
+  await screen.findAllByRole("button", { name: /^Open / });
+  const label = screen.getAllByRole("button", { name: /^Open / })[0]?.getAttribute("aria-label");
+  expect(label).toMatch(/^Open .+, .+/);
 });
