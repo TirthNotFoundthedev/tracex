@@ -6,7 +6,13 @@ import { Button } from "./Button";
 import { useUi } from "./context";
 import { Message } from "./feedback";
 import { Icon, type IconName } from "./Icon";
-import { labelHalfWidth, placeEdgeWords, shortLabel, visibleLabels } from "./graph-labels";
+import {
+  labelBox,
+  labelHalfWidth,
+  placeEdgeWords,
+  shortLabel,
+  visibleLabels,
+} from "./graph-labels";
 import {
   GRAPH_NODE_TYPES,
   layoutGraph,
@@ -434,6 +440,7 @@ function GraphCanvasInner({
                   ? "restricted"
                   : (node as { type: GraphNodeType }).type;
                 const label = nameOf(node);
+                const drawn = shownLabels.has(node.id) || focusedId === node.id;
                 const selected = selectedId === node.id;
                 const name = restricted
                   ? label
@@ -461,26 +468,32 @@ function GraphCanvasInner({
                     {shownLabels.has(node.id) && shortLabel(label) === label ? null : (
                       <title>{label}</title>
                     )}
+                    {drawn
+                      ? (() => {
+                          // Paper box, drawn first so the shape and its focus ring sit on top of it: a link
+                          // line that runs under the label must not show between the letters.
+                          const box = labelBox(labelText(node), restricted);
+                          return (
+                            <rect
+                              className="tx-graph__label-bg"
+                              x={box.x}
+                              y={box.y}
+                              width={box.w}
+                              height={box.h}
+                            />
+                          );
+                        })()
+                      : null}
                     <NodeBody shape={shape} selected={selected} />
-                    {shownLabels.has(node.id) || focusedId === node.id ? (
-                      <>
-                        {/* Paper box: a link line that runs under the label must not show between the letters. */}
-                        <rect
-                          className="tx-graph__label-bg"
-                          x={-(labelHalfWidth(labelText(node)) + 4)}
-                          y={(restricted ? 42 : 46) - 15}
-                          width={labelHalfWidth(labelText(node)) * 2 + 8}
-                          height={20}
-                        />
-                        <text
-                          className="tx-graph__label"
-                          y={restricted ? 42 : 46}
-                          textAnchor="middle"
-                          data-selected={selected ? "true" : undefined}
-                        >
-                          {shortLabel(labelText(node))}
-                        </text>
-                      </>
+                    {drawn ? (
+                      <text
+                        className="tx-graph__label"
+                        y={restricted ? 42 : 46}
+                        textAnchor="middle"
+                        data-selected={selected ? "true" : undefined}
+                      >
+                        {shortLabel(labelText(node))}
+                      </text>
                     ) : null}
                   </g>
                 );
