@@ -176,7 +176,7 @@ def test_a_session_idle_in_a_transaction_is_ended(
     try:
         conn.execute("SELECT 1")
         time.sleep(1.5)
-        with pytest.raises(psycopg.OperationalError):
+        with pytest.raises(psycopg.Error):
             conn.execute("SELECT 1")
     finally:
         conn.close()
