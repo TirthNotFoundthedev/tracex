@@ -1,0 +1,2466 @@
+{
+ "b01": {
+  "C-101:00002|C-201:00003": {
+   "band": "HIGH",
+   "cases": [
+    "C-101",
+    "C-201"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_NAME_SIM",
+     22.5
+    ],
+    [
+     "PER_SHARED_NETWORK",
+     18.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "85.5",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-107:00002|C-108:00002": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-107",
+    "C-108"
+   ],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
+   "items": [
+    [
+     "PER_AGE_CLOSE",
+     10.0
+    ],
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     28.2
+    ]
+   ],
+   "score": "48.2",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-110:00002|C-111:00003": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-110",
+    "C-111"
+   ],
+   "gates": [
+    "G1",
+    "G2"
+   ],
+   "items": [
+    [
+     "PER_LOCALITY",
+     4.0
+    ],
+    [
+     "PER_SHARED_NETWORK",
+     30.0
+    ],
+    [
+     "SHARED_PHONE",
+     22.5
+    ]
+   ],
+   "score": "56.5",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-113:00002|C-114:00002": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-113",
+    "C-114"
+   ],
+   "gates": [
+    "G1",
+    "G4"
+   ],
+   "items": [
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ],
+    [
+     "PER_DOB_CONFLICT",
+     -40.0
+    ]
+   ],
+   "score": "45.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-115:00002|C-125:00002": {
+   "band": "HIGH",
+   "cases": [
+    "C-115",
+    "C-125"
+   ],
+   "gates": [
+    "G2"
+   ],
+   "items": [
+    [
+     "PER_CO_LOCATION",
+     20.0
+    ],
+    [
+     "PER_DOB_MATCH",
+     20.0
+    ],
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     28.5
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     14.3
+    ],
+    [
+     "PER_SHARED_NETWORK",
+     30.0
+    ]
+   ],
+   "score": "90.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-116:00002|C-207:00002": {
+   "band": "HIGH",
+   "cases": [
+    "C-116",
+    "C-207"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "PER_SHARED_NETWORK",
+     24.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "99.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-117:00002|C-208:00002": {
+   "band": "HIGH",
+   "cases": [
+    "C-117",
+    "C-208"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_NAME_SIM",
+     29.1
+    ],
+    [
+     "PER_SHARED_NETWORK",
+     24.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "98.1",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-118:00002|C-305:00002": {
+   "band": "HIGH",
+   "cases": [
+    "C-118",
+    "C-305"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_NAME_SIM",
+     28.5
+    ],
+    [
+     "PER_SHARED_NETWORK",
+     24.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "97.5",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-119:00002|C-209:00002": {
+   "band": "HIGH",
+   "cases": [
+    "C-119",
+    "C-209"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "PER_SHARED_NETWORK",
+     18.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "93.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-119:00005|C-209:00002": {
+   "band": "HIGH",
+   "cases": [
+    "C-119",
+    "C-209"
+   ],
+   "gates": [
+    "G6"
+   ],
+   "items": [
+    [
+     "PER_NAME_SIM",
+     22.5
+    ],
+    [
+     "PER_SHARED_NETWORK",
+     24.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "91.5",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-120:00002|C-210:00002": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-120",
+    "C-210"
+   ],
+   "gates": [
+    "G1"
+   ],
+   "items": [
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "75.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-122:00002|C-126:00002": {
+   "band": "HIGH",
+   "cases": [
+    "C-122",
+    "C-126"
+   ],
+   "gates": [
+    "G7"
+   ],
+   "items": [
+    [
+     "ORG_NAME_SIM",
+     40.0
+    ],
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "SHARED_ACCOUNT",
+     50.0
+    ]
+   ],
+   "score": "100.0",
+   "state": "SUGGESTED",
+   "type": "ORG"
+  },
+  "C-123:00002|C-213:00002": {
+   "band": "HIGH",
+   "cases": [
+    "C-123",
+    "C-213"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "PER_SHARED_NETWORK",
+     24.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "99.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-133:00002|C-217:00002": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-133",
+    "C-217"
+   ],
+   "gates": [
+    "G1",
+    "G4"
+   ],
+   "items": [
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "PER_SHARED_NETWORK",
+     30.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ],
+    [
+     "PER_GENDER_CONFLICT",
+     -50.0
+    ]
+   ],
+   "score": "55.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-134:00002|C-135:00002": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-134",
+    "C-135"
+   ],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
+   "items": [
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     15.0
+    ]
+   ],
+   "score": "55.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-150:00007|C-162:00011": {
+   "band": "HIGH",
+   "cases": [
+    "C-150",
+    "C-162"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_LOCALITY",
+     4.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "SHARED_ACCOUNT",
+     50.0
+    ]
+   ],
+   "score": "84.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-151:00008|C-258:00009": {
+   "band": "HIGH",
+   "cases": [
+    "C-151",
+    "C-258"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_AGE_CLOSE",
+     10.0
+    ],
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     12.0
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     15.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "92.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-151:00008|C-451:00005": {
+   "band": "HIGH",
+   "cases": [
+    "C-151",
+    "C-451"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_AGE_CLOSE",
+     10.0
+    ],
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     12.0
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     15.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "92.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-156:00006|C-455:00005": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-156",
+    "C-455"
+   ],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
+   "items": [
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     15.0
+    ],
+    [
+     "SHARED_ACCOUNT",
+     10.0
+    ]
+   ],
+   "score": "65.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-156:00006|C-458:00005": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-156",
+    "C-458"
+   ],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
+   "items": [
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     28.5
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     14.3
+    ],
+    [
+     "SHARED_ACCOUNT",
+     10.0
+    ]
+   ],
+   "score": "62.8",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-156:00008|C-451:00002": {
+   "band": "HIGH",
+   "cases": [
+    "C-156",
+    "C-451"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     12.0
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     15.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "82.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-160:00003|C-256:00009": {
+   "band": "HIGH",
+   "cases": [
+    "C-160",
+    "C-256"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     12.0
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     15.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "82.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-207:00002|C-304:00002": {
+   "band": "HIGH",
+   "cases": [
+    "C-207",
+    "C-304"
+   ],
+   "gates": [
+    "G6"
+   ],
+   "items": [
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "PER_SHARED_NETWORK",
+     18.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "93.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-208:00002|C-305:00002": {
+   "band": "HIGH",
+   "cases": [
+    "C-208",
+    "C-305"
+   ],
+   "gates": [
+    "G6"
+   ],
+   "items": [
+    [
+     "PER_NAME_SIM",
+     28.5
+    ],
+    [
+     "PER_SHARED_NETWORK",
+     18.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "91.5",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-251:00002|C-259:00004": {
+   "band": "HIGH",
+   "cases": [
+    "C-251",
+    "C-259"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_AGE_CLOSE",
+     10.0
+    ],
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     15.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "100.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-251:00002|C-453:00002": {
+   "band": "HIGH",
+   "cases": [
+    "C-251",
+    "C-453"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_AGE_CLOSE",
+     10.0
+    ],
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     26.4
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     13.2
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "100.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-251:00006|C-260:00010": {
+   "band": "HIGH",
+   "cases": [
+    "C-251",
+    "C-260"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "85.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-251:00006|C-359:00008": {
+   "band": "HIGH",
+   "cases": [
+    "C-251",
+    "C-359"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "85.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-256:00013|C-260:00003": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-256",
+    "C-260"
+   ],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
+   "items": [
+    [
+     "PER_AGE_CLOSE",
+     10.0
+    ],
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     15.0
+    ]
+   ],
+   "score": "55.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-256:00013|C-463:00005": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-256",
+    "C-463"
+   ],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
+   "items": [
+    [
+     "PER_AGE_CLOSE",
+     10.0
+    ],
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     15.0
+    ]
+   ],
+   "score": "55.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-258:00009|C-451:00005": {
+   "band": "HIGH",
+   "cases": [
+    "C-258",
+    "C-451"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_AGE_CLOSE",
+     10.0
+    ],
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     12.0
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     15.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "92.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-259:00004|C-453:00002": {
+   "band": "HIGH",
+   "cases": [
+    "C-259",
+    "C-453"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_AGE_CLOSE",
+     10.0
+    ],
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     26.4
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     13.2
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "100.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-260:00003|C-463:00005": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-260",
+    "C-463"
+   ],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
+   "items": [
+    [
+     "PER_AGE_CLOSE",
+     10.0
+    ],
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     15.0
+    ]
+   ],
+   "score": "55.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-260:00010|C-359:00008": {
+   "band": "HIGH",
+   "cases": [
+    "C-260",
+    "C-359"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "85.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-264:00003|C-360:00006": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-264",
+    "C-360"
+   ],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
+   "items": [
+    [
+     "PER_DOB_MATCH",
+     20.0
+    ],
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "SHARED_PHONE",
+     9.0
+    ]
+   ],
+   "score": "64.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-264:00009|C-459:00007": {
+   "band": "HIGH",
+   "cases": [
+    "C-264",
+    "C-459"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_AGE_CLOSE",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     15.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "100.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-350:00003|C-358:00004": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-350",
+    "C-358"
+   ],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
+   "items": [
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "SHARED_ACCOUNT",
+     10.0
+    ]
+   ],
+   "score": "50.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-350:00003|C-361:00005": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-350",
+    "C-361"
+   ],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
+   "items": [
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "SHARED_ACCOUNT",
+     10.0
+    ]
+   ],
+   "score": "50.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-358:00004|C-361:00005": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-358",
+    "C-361"
+   ],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
+   "items": [
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "SHARED_ACCOUNT",
+     10.0
+    ]
+   ],
+   "score": "50.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-361:00002|C-456:00002": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-361",
+    "C-456"
+   ],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
+   "items": [
+    [
+     "PER_AGE_CLOSE",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     12.0
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     15.0
+    ],
+    [
+     "SHARED_PHONE",
+     9.0
+    ]
+   ],
+   "score": "46.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-361:00006|C-450:00006": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-361",
+    "C-450"
+   ],
+   "gates": [
+    "G1",
+    "G3"
+   ],
+   "items": [
+    [
+     "PER_NAME_SIM",
+     12.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "57.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-455:00005|C-458:00005": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-455",
+    "C-458"
+   ],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
+   "items": [
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     28.5
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     14.3
+    ],
+    [
+     "SHARED_ACCOUNT",
+     10.0
+    ]
+   ],
+   "score": "62.8",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  }
+ },
+ "b02": {
+  "C-101:00002|C-201:00003": {
+   "band": "HIGH",
+   "cases": [
+    "C-101",
+    "C-201"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_NAME_SIM",
+     22.5
+    ],
+    [
+     "PER_SHARED_NETWORK",
+     18.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "85.5",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-107:00002|C-108:00002": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-107",
+    "C-108"
+   ],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
+   "items": [
+    [
+     "PER_AGE_CLOSE",
+     10.0
+    ],
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     28.2
+    ]
+   ],
+   "score": "48.2",
+   "state": "REJECTED",
+   "type": "PERSON"
+  },
+  "C-110:00002|C-111:00003": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-110",
+    "C-111"
+   ],
+   "gates": [
+    "G1",
+    "G2"
+   ],
+   "items": [
+    [
+     "PER_LOCALITY",
+     4.0
+    ],
+    [
+     "PER_SHARED_NETWORK",
+     30.0
+    ],
+    [
+     "SHARED_PHONE",
+     22.5
+    ]
+   ],
+   "score": "56.5",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-113:00002|C-114:00002": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-113",
+    "C-114"
+   ],
+   "gates": [
+    "G1",
+    "G4"
+   ],
+   "items": [
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ],
+    [
+     "PER_DOB_CONFLICT",
+     -40.0
+    ]
+   ],
+   "score": "45.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-115:00002|C-125:00002": {
+   "band": "HIGH",
+   "cases": [
+    "C-115",
+    "C-125"
+   ],
+   "gates": [
+    "G2"
+   ],
+   "items": [
+    [
+     "PER_CO_LOCATION",
+     20.0
+    ],
+    [
+     "PER_DOB_MATCH",
+     20.0
+    ],
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     28.5
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     14.3
+    ],
+    [
+     "PER_SHARED_NETWORK",
+     30.0
+    ]
+   ],
+   "score": "90.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-116:00002|C-207:00002": {
+   "band": "HIGH",
+   "cases": [
+    "C-116",
+    "C-207"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "PER_SHARED_NETWORK",
+     24.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "99.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-117:00002|C-208:00002": {
+   "band": "HIGH",
+   "cases": [
+    "C-117",
+    "C-208"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_NAME_SIM",
+     29.1
+    ],
+    [
+     "PER_SHARED_NETWORK",
+     24.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "98.1",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-118:00002|C-305:00002": {
+   "band": "HIGH",
+   "cases": [
+    "C-118",
+    "C-305"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_NAME_SIM",
+     28.5
+    ],
+    [
+     "PER_SHARED_NETWORK",
+     24.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "97.5",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-119:00002|C-209:00002": {
+   "band": "HIGH",
+   "cases": [
+    "C-119",
+    "C-209"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "PER_SHARED_NETWORK",
+     18.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "93.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-119:00005|C-209:00002": {
+   "band": "HIGH",
+   "cases": [
+    "C-119",
+    "C-209"
+   ],
+   "gates": [
+    "G6"
+   ],
+   "items": [
+    [
+     "PER_NAME_SIM",
+     22.5
+    ],
+    [
+     "PER_SHARED_NETWORK",
+     24.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "91.5",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-120:00002|C-210:00002": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-120",
+    "C-210"
+   ],
+   "gates": [
+    "G1"
+   ],
+   "items": [
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "75.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-122:00002|C-126:00002": {
+   "band": "HIGH",
+   "cases": [
+    "C-122",
+    "C-126"
+   ],
+   "gates": [
+    "G7"
+   ],
+   "items": [
+    [
+     "ORG_NAME_SIM",
+     40.0
+    ],
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "SHARED_ACCOUNT",
+     50.0
+    ]
+   ],
+   "score": "100.0",
+   "state": "SUGGESTED",
+   "type": "ORG"
+  },
+  "C-123:00002|C-213:00002": {
+   "band": "HIGH",
+   "cases": [
+    "C-123",
+    "C-213"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "PER_SHARED_NETWORK",
+     24.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "99.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-133:00002|C-217:00002": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-133",
+    "C-217"
+   ],
+   "gates": [
+    "G1",
+    "G4"
+   ],
+   "items": [
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "PER_SHARED_NETWORK",
+     30.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ],
+    [
+     "PER_GENDER_CONFLICT",
+     -50.0
+    ]
+   ],
+   "score": "55.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-134:00002|C-135:00002": {
+   "band": "HIGH",
+   "cases": [
+    "C-134",
+    "C-135"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     15.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "100.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-150:00007|C-162:00011": {
+   "band": "HIGH",
+   "cases": [
+    "C-150",
+    "C-162"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_LOCALITY",
+     4.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "SHARED_ACCOUNT",
+     50.0
+    ]
+   ],
+   "score": "84.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-151:00008|C-258:00009": {
+   "band": "HIGH",
+   "cases": [
+    "C-151",
+    "C-258"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_AGE_CLOSE",
+     10.0
+    ],
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     12.0
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     15.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "92.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-151:00008|C-451:00005": {
+   "band": "HIGH",
+   "cases": [
+    "C-151",
+    "C-451"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_AGE_CLOSE",
+     10.0
+    ],
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     12.0
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     15.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "92.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-156:00006|C-455:00005": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-156",
+    "C-455"
+   ],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
+   "items": [
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     15.0
+    ],
+    [
+     "SHARED_ACCOUNT",
+     10.0
+    ]
+   ],
+   "score": "65.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-156:00006|C-458:00005": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-156",
+    "C-458"
+   ],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
+   "items": [
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     28.5
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     14.3
+    ],
+    [
+     "SHARED_ACCOUNT",
+     10.0
+    ]
+   ],
+   "score": "62.8",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-156:00008|C-451:00002": {
+   "band": "HIGH",
+   "cases": [
+    "C-156",
+    "C-451"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     12.0
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     15.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "82.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-160:00003|C-256:00009": {
+   "band": "HIGH",
+   "cases": [
+    "C-160",
+    "C-256"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     12.0
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     15.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "82.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-207:00002|C-304:00002": {
+   "band": "HIGH",
+   "cases": [
+    "C-207",
+    "C-304"
+   ],
+   "gates": [
+    "G6"
+   ],
+   "items": [
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "PER_SHARED_NETWORK",
+     18.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "93.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-208:00002|C-305:00002": {
+   "band": "HIGH",
+   "cases": [
+    "C-208",
+    "C-305"
+   ],
+   "gates": [
+    "G6"
+   ],
+   "items": [
+    [
+     "PER_NAME_SIM",
+     28.5
+    ],
+    [
+     "PER_SHARED_NETWORK",
+     18.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "91.5",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-251:00002|C-259:00004": {
+   "band": "HIGH",
+   "cases": [
+    "C-251",
+    "C-259"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_AGE_CLOSE",
+     10.0
+    ],
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     15.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "100.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-251:00002|C-453:00002": {
+   "band": "HIGH",
+   "cases": [
+    "C-251",
+    "C-453"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_AGE_CLOSE",
+     10.0
+    ],
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     26.4
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     13.2
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "100.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-251:00006|C-260:00010": {
+   "band": "HIGH",
+   "cases": [
+    "C-251",
+    "C-260"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "85.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-251:00006|C-359:00008": {
+   "band": "HIGH",
+   "cases": [
+    "C-251",
+    "C-359"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "85.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-256:00013|C-260:00003": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-256",
+    "C-260"
+   ],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
+   "items": [
+    [
+     "PER_AGE_CLOSE",
+     10.0
+    ],
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     15.0
+    ]
+   ],
+   "score": "55.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-256:00013|C-463:00005": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-256",
+    "C-463"
+   ],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
+   "items": [
+    [
+     "PER_AGE_CLOSE",
+     10.0
+    ],
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     15.0
+    ]
+   ],
+   "score": "55.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-258:00009|C-451:00005": {
+   "band": "HIGH",
+   "cases": [
+    "C-258",
+    "C-451"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_AGE_CLOSE",
+     10.0
+    ],
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     12.0
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     15.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "92.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-259:00004|C-453:00002": {
+   "band": "HIGH",
+   "cases": [
+    "C-259",
+    "C-453"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_AGE_CLOSE",
+     10.0
+    ],
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     26.4
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     13.2
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "100.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-260:00003|C-463:00005": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-260",
+    "C-463"
+   ],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
+   "items": [
+    [
+     "PER_AGE_CLOSE",
+     10.0
+    ],
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     15.0
+    ]
+   ],
+   "score": "55.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-260:00010|C-359:00008": {
+   "band": "HIGH",
+   "cases": [
+    "C-260",
+    "C-359"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "85.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-264:00003|C-360:00006": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-264",
+    "C-360"
+   ],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
+   "items": [
+    [
+     "PER_DOB_MATCH",
+     20.0
+    ],
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "SHARED_PHONE",
+     9.0
+    ]
+   ],
+   "score": "64.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-264:00009|C-459:00007": {
+   "band": "HIGH",
+   "cases": [
+    "C-264",
+    "C-459"
+   ],
+   "gates": [],
+   "items": [
+    [
+     "PER_AGE_CLOSE",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     15.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "100.0",
+   "state": "AUTO",
+   "type": "PERSON"
+  },
+  "C-350:00003|C-358:00004": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-350",
+    "C-358"
+   ],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
+   "items": [
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "SHARED_ACCOUNT",
+     10.0
+    ]
+   ],
+   "score": "50.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-350:00003|C-361:00005": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-350",
+    "C-361"
+   ],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
+   "items": [
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "SHARED_ACCOUNT",
+     10.0
+    ]
+   ],
+   "score": "50.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-358:00004|C-361:00005": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-358",
+    "C-361"
+   ],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
+   "items": [
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     30.0
+    ],
+    [
+     "SHARED_ACCOUNT",
+     10.0
+    ]
+   ],
+   "score": "50.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-361:00002|C-456:00002": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-361",
+    "C-456"
+   ],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
+   "items": [
+    [
+     "PER_AGE_CLOSE",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     12.0
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     15.0
+    ],
+    [
+     "SHARED_PHONE",
+     9.0
+    ]
+   ],
+   "score": "46.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-361:00006|C-450:00006": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-361",
+    "C-450"
+   ],
+   "gates": [
+    "G1",
+    "G3"
+   ],
+   "items": [
+    [
+     "PER_NAME_SIM",
+     12.0
+    ],
+    [
+     "SHARED_PHONE",
+     45.0
+    ]
+   ],
+   "score": "57.0",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  },
+  "C-455:00005|C-458:00005": {
+   "band": "MEDIUM",
+   "cases": [
+    "C-455",
+    "C-458"
+   ],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
+   "items": [
+    [
+     "PER_LOCALITY",
+     10.0
+    ],
+    [
+     "PER_NAME_SIM",
+     28.5
+    ],
+    [
+     "PER_RELATIVE_NAME",
+     14.3
+    ],
+    [
+     "SHARED_ACCOUNT",
+     10.0
+    ]
+   ],
+   "score": "62.8",
+   "state": "SUGGESTED",
+   "type": "PERSON"
+  }
+ }
+}

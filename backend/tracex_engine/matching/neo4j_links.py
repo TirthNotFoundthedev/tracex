@@ -123,7 +123,7 @@ def _props(edge: SameAsEdge) -> dict[str, Any]:
         "state": edge.state.value,
         "score": str(edge.score),
         "band": edge.band.value,
-        "gates": json.dumps([[g.gate, g.template_key] for g in edge.gates_failed]),
+        "gates": json.dumps([[g.gate, g.template_key, list(g.records)] for g in edge.gates_failed]),
         "evidence": json.dumps(edge.evidence, sort_keys=True, ensure_ascii=False),
         "ruleset_version": edge.ruleset_version,
         "thresholds_version": edge.thresholds_version,
@@ -165,7 +165,7 @@ def _to_edge(p: Mapping[str, Any]) -> SameAsEdge:
         state=LinkState(str(p["state"])),
         score=Decimal(str(p["score"])),
         band=Band(str(p["band"])),
-        gates_failed=tuple(FailedGate(g, k) for g, k in json.loads(str(p["gates"]))),
+        gates_failed=tuple(_gate(g) for g in json.loads(str(p["gates"]))),
         evidence=json.loads(str(p["evidence"])),
         ruleset_version=str(p["ruleset_version"]),
         thresholds_version=int(p["thresholds_version"]),
@@ -179,3 +179,9 @@ def _to_edge(p: Mapping[str, Any]) -> SameAsEdge:
             for f, t, a, at, rc, rt, d in json.loads(str(p["history"]))
         ),
     )
+
+
+def _gate(stored: list[Any]) -> FailedGate:
+    """A stored failed gate; edges written before ruleset 1.2 have no record indices."""
+    records = tuple(int(i) for i in stored[2]) if len(stored) > 2 else ()
+    return FailedGate(str(stored[0]), str(stored[1]), records)
