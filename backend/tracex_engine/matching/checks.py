@@ -5,7 +5,8 @@ and what could not be checked because one record does not state the fact, so the
 shows a bare "nothing found".
 
     check            outcome                          entity types
-    OWNER_NAMES      AGREE / DIFFER / NO_DATA         PHONE, ACCOUNT, VEHICLE
+    OWNER_NAMES      AGREE / DIFFER / CONFLICT /      PHONE, ACCOUNT, VEHICLE
+                     NO_DATA
     BANK             FOUND / NONE / NO_DATA           ACCOUNT
     DOB              FOUND / NONE / NO_DATA           PERSON
     AGE              FOUND / NONE / NO_DATA           PERSON
@@ -27,12 +28,19 @@ from typing import Any
 from tracex_engine.graph import Entity, EntityType
 from tracex_engine.matching.evidence import Context
 from tracex_engine.matching.explanation import source_json
-from tracex_engine.matching.owners import owner_match, owner_ties, party_names
+from tracex_engine.matching.owners import (
+    names_agree_somewhere,
+    owner_match,
+    owner_ties,
+    party_names,
+)
 from tracex_engine.normalize.facts import parse_age, parse_iso_date
 from tracex_engine.scoring import Breakdown, FailedGate
 from tracex_engine.scoring.ruleset import IDENTIFIER_TYPES
 
 FOUND, NONE, AGREE, DIFFER, NO_DATA = "FOUND", "NONE", "AGREE", "DIFFER", "NO_DATA"
+# Names agree, but other facts about the people (DOB, gender, age) clearly disagree.
+CONFLICT = "CONFLICT"
 UNKNOWN_RELATION = "relative"
 
 Side = dict[str, Any]
@@ -75,7 +83,12 @@ def owner_names_check(ctx: Context, a: Entity, b: Entity) -> dict[str, Any]:
     present = (bool(sides[0]["values"]), bool(sides[1]["values"]))
     if not all(present):
         return _check("OWNER_NAMES", NO_DATA, _missing(present))
-    outcome = AGREE if owner_match(ctx.corpus, a, b) is not None else DIFFER
+    if owner_match(ctx.corpus, a, b) is not None:
+        outcome = AGREE
+    elif names_agree_somewhere(ctx.corpus, a, b):
+        outcome = CONFLICT
+    else:
+        outcome = DIFFER
     return _check("OWNER_NAMES", outcome, sides)
 
 

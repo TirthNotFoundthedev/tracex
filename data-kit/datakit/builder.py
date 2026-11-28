@@ -300,25 +300,32 @@ class Builder:
         batch_min: str = "b01",
         ac_map: dict[tuple[int, int], list[str]] | None = None,
         bmin: dict[tuple[int, int], str] | None = None,
+        same_owner: dict[tuple[int, int], float] | None = None,
     ) -> None:
-        """Same identifier in several cases: one cross-case group, AUTO 100 for every pair."""
+        """Same identifier in several cases: one cross-case group, an expected link per pair.
+
+        Matching ruleset 1.2 (TIR-101): one identical value alone is weak proof (family phone,
+        reused SIM, recycled number), so a pair is SUGGESTED at 65 (G1, G3 fail). Only a pair
+        whose two cases tie the identifier to the same planted person under agreeing names is
+        AUTO; `same_owner` maps those pairs to their expected score (ID_EXACT 65 + ID_SAME_OWNER).
+        """
         self.w.group(f"G-{tag}", "cross_case", ents)
+        agreeing = same_owner or {}
         for i, first in enumerate(ents):
             for j in range(i + 1, len(ents)):
-                self.link(
-                    f"EL-{tag}-{i}-{j}",
-                    (ac_map or {}).get((i, j), ac if ac_map is None else []),
-                    first.type,
-                    first,
-                    ents[j],
-                    "AUTO",
-                    "HIGH",
-                    100,
-                    "exact",
-                    [],
-                    ["ID_EXACT"],
-                    batch_min=(bmin or {}).get((i, j), batch_min),
-                )
+                pair_batch = (bmin or {}).get((i, j), batch_min)
+                ac_ij = (ac_map or {}).get((i, j), ac if ac_map is None else [])
+                if (i, j) in agreeing:
+                    self.link(
+                        f"EL-{tag}-{i}-{j}", ac_ij, first.type, first, ents[j], "AUTO", "HIGH",
+                        agreeing[(i, j)], "exact", [], ["ID_EXACT", "ID_SAME_OWNER"],
+                        batch_min=pair_batch,
+                    )  # fmt: skip
+                else:
+                    self.link(
+                        f"EL-{tag}-{i}-{j}", ac_ij, first.type, first, ents[j], "SUGGESTED",
+                        "MEDIUM", 65, "exact", ["G1", "G3"], ["ID_EXACT"], batch_min=pair_batch,
+                    )  # fmt: skip
 
     def link(
         self,
