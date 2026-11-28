@@ -17,7 +17,10 @@ export function safeReturnPath(raw: string): string | undefined {
     return undefined;
   }
   if (parsed.origin !== "http://same-app.invalid") return undefined;
-  return `${parsed.pathname}${parsed.search}`;
+  // Check the result, not only the input: "/.//host" and "/%2e%2e//host" normalise to "//host".
+  const result = `${parsed.pathname}${parsed.search}`;
+  if (!result.startsWith("/") || result.startsWith("//") || hasBadChar(result)) return undefined;
+  return result;
 }
 
 /** The start of the app: nothing to say about returning to it. */

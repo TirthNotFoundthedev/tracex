@@ -71,7 +71,7 @@ export const en = {
   "also.title": "Also appears in",
   "also.intro": "{value} also appears in these cases.",
   "also.caseLine": "Case {number}, {title}",
-  "also.whyLinked": "See why they are linked",
+  "also.whyLinked": "See why these are linked",
   "also.checkThis": "Check this",
   "also.empty": "There are no other cases to show.",
   "also.emptyHint": "It is only in this case so far. Go back to the case to see its other items.",
@@ -87,7 +87,7 @@ export const en = {
   "why.autoAskSupervisor":
     "This was linked automatically. If they are not the same, ask a supervisor to undo it.",
   "why.sourcesHelp":
-    "FIR is the police report. CDR is the phone company's call record. Line is the line number in that paper.",
+    "FIR is the police report. CDR is the phone company's call record. SDR is the phone company's record of who owns a number. Line is the line number in that paper.",
   "why.saving": "Saving your decision...",
   "why.cannot.lookOnly":
     "You can look at this link but not decide it. Ask your investigating officer or supervisor.",
@@ -96,12 +96,12 @@ export const en = {
   "why.cannot.notBothAreas": "You do not cover both police areas.",
 
   // O7 Reject and undo check
-  "reject.title": "Reject this link?",
+  "reject.title": "Mark as not the same?",
   "reject.body": "The two records will no longer be shown as the same.",
-  "reject.reasonLabel": "Why are you rejecting it?",
+  "reject.reasonLabel": "Why are they not the same?",
   "reject.reasonMissing": "Please write your reason.",
   "reject.goBack": "No, go back",
-  "reject.confirm": "Yes, reject",
+  "reject.confirm": "Yes, not the same",
   "undo.title": "Undo this link?",
   "undo.body": "The two records will no longer be shown as the same.",
   "undo.reasonLabel": "Why are you undoing it?",
@@ -117,7 +117,8 @@ export const en = {
 
   // O8 Link decided
   "decided.confirmed": "You confirmed this link. The two records are now shown as the same.",
-  "decided.rejected": "You rejected this link. If this was a mistake, ask your supervisor.",
+  "decided.rejected":
+    "You marked them as not the same. If this was a mistake, ask your supervisor.",
   "decided.undone": "Your decision was undone.",
   "decided.reopened": "You opened this link again. It is waiting for a decision.",
   "decided.checkAgain": "Check this link again",
@@ -184,7 +185,10 @@ export const en = {
   "item.fact.dob": "Date of birth",
   "item.fact.gender": "Gender",
   "item.fact.relative": "Relative",
-  "item.fact.relative_name": "Relative",
+  "item.relative.value": "{relation} {name}",
+  "item.relation.son": "son of",
+  "item.relation.daughter": "daughter of",
+  "item.relation.wife": "wife of",
   "item.fact.role": "Part in the case",
   "item.fact.locality": "Area",
   "item.fact.district": "District",

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useApp } from "../app-context";
 import { Await, Screen, titleFor } from "../components/Screen";
 import { typeInCaseKey } from "../lib/entity";
-import { factValue, HIDDEN_FACT_KEYS } from "../lib/facts";
+import { factRows } from "../lib/facts";
 import { displayValue } from "../lib/value";
 import { useLoad } from "../lib/useLoad";
 import { isMessageKey } from "../i18n";
@@ -33,39 +33,43 @@ export function Item({ entityId }: { entityId: string }) {
       }
     >
       <Await loaded={loaded} onRetry={() => setEpoch((n) => n + 1)}>
-        {(entity) => (
-          <>
-            <p className="tx-body">
-              {tt(typeInCaseKey[entity.type], { number: entity.case.case_number })}
-            </p>
-            {entity.facts.length > 0 ? (
-              <dl className="officer-facts">
-                {entity.facts
-                  .filter((fact) => !HIDDEN_FACT_KEYS.has(fact.key))
-                  .map((fact, index) => {
-                    const labelKey = `item.fact.${fact.key}`;
+        {(entity) => {
+          const rows = factRows(entity.facts, lang, (key, params) => {
+            const text = isMessageKey(key) ? tt(key, params) : undefined;
+            return text;
+          });
+          return (
+            <>
+              <p className="tx-body">
+                {tt(typeInCaseKey[entity.type], { number: entity.case.case_number })}
+              </p>
+              {rows.length > 0 ? (
+                <dl className="officer-facts">
+                  {rows.map((row, index) => {
+                    const labelKey = `item.fact.${row.label}`;
                     return (
-                      <div key={`${index}-${fact.key}`} className="officer-fact">
+                      <div key={`${index}-${row.label}`} className="officer-fact">
                         {isMessageKey(labelKey) ? <dt>{tt(labelKey)}</dt> : null}
-                        <dd>{factValue(fact.key, fact.value, lang)}</dd>
+                        <dd>{row.value}</dd>
                       </div>
                     );
                   })}
-              </dl>
-            ) : null}
-            {entity.links.length > 0 || entity.stubs.length > 0 ? (
-              <Button
-                variant="primary"
-                icon="alsoAppearsIn"
-                onClick={() => nav.go(paths.also(entity.entity_id))}
-              >
-                {tt("item.showOther")}
-              </Button>
-            ) : (
-              <Message kind="info">{tt("item.onlyHere")}</Message>
-            )}
-          </>
-        )}
+                </dl>
+              ) : null}
+              {entity.links.length > 0 || entity.stubs.length > 0 ? (
+                <Button
+                  variant="primary"
+                  icon="alsoAppearsIn"
+                  onClick={() => nav.go(paths.also(entity.entity_id))}
+                >
+                  {tt("item.showOther")}
+                </Button>
+              ) : (
+                <Message kind="info">{tt("item.onlyHere")}</Message>
+              )}
+            </>
+          );
+        }}
       </Await>
     </Screen>
   );

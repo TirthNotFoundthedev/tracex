@@ -28,6 +28,11 @@ describe("safeReturnPath (T-006)", () => {
     [""],
     ["/cases/\n//evil.example"],
     ["/cases/\u0000"],
+    ["/.//evil.example"],
+    ["/a/..//evil.example"],
+    ["/%2e%2e//evil.example"],
+    ["/%2E%2E//evil.example"],
+    ["/././/evil.example/x?y=1"],
     ["\t//evil.example"],
   ])("refuses %j", (raw) => {
     expect(safeReturnPath(raw)).toBeUndefined();

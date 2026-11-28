@@ -58,6 +58,7 @@ Rules:
 **Officer app** (simplest):
 - Single column, maximum width 720px, centred on desktop, full width on phone. No sidebar, no tabs, no dropdown menus, no modals except the confirm step for confirm/reject. Reason: every extra region is a choice the officer was not trained for.
 - Fixed header 64px: back button on the left (icon + "Back"), screen title, language switch on the right (icon + "हिंदी" or "English"). Never hidden. Reason: "Back" is the one escape; the language switch must work from the first screen.
+- The top-level case list (My cases) has no Back button: it is where the app starts, so there is nothing to go back to. Every other screen has one. Reason: a button that does nothing teaches officers to ignore buttons.
 - Depth is at most four screens: My cases, Case, Item, Also appears in / Explanation. Breadcrumb line "My cases > Case 24/118" in plain text above the title. Reason: officers must always know how to get home.
 - Lists are one item per row, full-width rows, 56px minimum, each row ends with a chevron icon and is one target. No tables, no pagination controls under 50 rows (use "Show more").
 - Primary action sits at the bottom of the content, full width, not in a floating or sticky bar except on phone.

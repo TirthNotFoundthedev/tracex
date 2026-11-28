@@ -75,15 +75,15 @@ export const hi: Record<keyof typeof en, string> = {
   // O6 Why linked
   "why.titleStrong": "ये क्यों जुड़े हैं",
   "why.titlePossible": "कृपया इस जुड़ाव को जाँचें",
-  "why.confirm": "पुष्टि करें कि यह वही है",
+  "why.confirm": "पुष्टि करें कि ये वही हैं",
   "why.reject": "ये वही नहीं हैं",
   "why.undo": "यह जुड़ाव वापस लें",
   "why.reopen": "इस लिंक को फिर से खोलें",
   "why.autoNote": "यह अपने आप जुड़ा था। गलत हो तो आप इसे वापस ले सकते हैं।",
   "why.autoAskSupervisor":
-    "यह अपने आप जुड़ा था। ये वही नहीं हैं तो पर्यवेक्षक से इसे वापस लेने को कहें।",
+    "यह अपने आप जुड़ा था। अगर ये वही नहीं हैं, तो पर्यवेक्षक से इसे वापस लेने को कहें।",
   "why.sourcesHelp":
-    "FIR यानी पुलिस की रिपोर्ट। CDR यानी फ़ोन कंपनी का कॉल रिकॉर्ड। लाइन यानी उस काग़ज़ की लाइन का नंबर।",
+    "FIR यानी पुलिस की रिपोर्ट। CDR यानी फ़ोन कंपनी का कॉल रिकॉर्ड। SDR यानी फ़ोन कंपनी का रिकॉर्ड कि नंबर किसके नाम है। लाइन यानी उस काग़ज़ की लाइन का नंबर।",
   "why.saving": "आपका फ़ैसला सेव हो रहा है...",
   "why.cannot.lookOnly":
     "आप इस जुड़ाव को देख सकते हैं, पर फ़ैसला नहीं कर सकते। अपने जाँच अधिकारी या पर्यवेक्षक से कहें।",
@@ -93,12 +93,12 @@ export const hi: Record<keyof typeof en, string> = {
   "why.cannot.notBothAreas": "दोनों थाना क्षेत्र आपके अधीन नहीं हैं।",
 
   // O7 Reject and undo check
-  "reject.title": "यह जुड़ाव अस्वीकार करें?",
+  "reject.title": "क्या इन्हें 'वही नहीं' मानें?",
   "reject.body": "दोनों रिकॉर्ड अब एक जैसे नहीं दिखाए जाएँगे।",
-  "reject.reasonLabel": "आप इसे क्यों अस्वीकार कर रहे हैं?",
+  "reject.reasonLabel": "ये वही क्यों नहीं हैं?",
   "reject.reasonMissing": "कृपया अपना कारण लिखें।",
   "reject.goBack": "नहीं, वापस जाएँ",
-  "reject.confirm": "हाँ, अस्वीकार करें",
+  "reject.confirm": "हाँ, ये वही नहीं हैं",
   "undo.title": "यह जुड़ाव वापस लें?",
   "undo.body": "दोनों रिकॉर्ड अब एक जैसे नहीं दिखाए जाएँगे।",
   "undo.reasonLabel": "आप इसे क्यों वापस ले रहे हैं?",
@@ -114,7 +114,8 @@ export const hi: Record<keyof typeof en, string> = {
 
   // O8 Link decided
   "decided.confirmed": "आपने इस जुड़ाव की पुष्टि की। दोनों रिकॉर्ड अब एक जैसे दिखाए जाते हैं।",
-  "decided.rejected": "आपने इस जुड़ाव को अस्वीकार किया। गलती हुई हो तो अपने पर्यवेक्षक से कहें।",
+  "decided.rejected":
+    "आपने इन्हें 'वही नहीं' चिह्नित किया। गलती हुई हो तो अपने पर्यवेक्षक से कहें।",
   "decided.undone": "आपका फ़ैसला वापस ले लिया गया।",
   "decided.reopened": "आपने इस लिंक को फिर से खोला। यह फ़ैसले का इंतज़ार कर रहा है।",
   "decided.checkAgain": "यह जुड़ाव फिर से जाँचें",
@@ -153,7 +154,7 @@ export const hi: Record<keyof typeof en, string> = {
   // O11 Request sent
   "sent.message": "अनुरोध भेज दिया गया। फ़ैसला होने पर हम आपको बताएँगे।",
   "sent.who": "दूसरे थाना क्षेत्र के पर्यवेक्षक या वरिष्ठ अधिकारी फ़ैसला करते हैं।",
-  "sent.where": "जवाब आपको मेरे मामले में और इस चीज़ पर दिखेगा।",
+  "sent.where": 'जवाब आपको "मेरे मामले" स्क्रीन पर और इस चीज़ पर दिखेगा।',
   "sent.expires": "7 दिन में जवाब न आए तो अनुरोध खत्म हो जाता है। फिर आप दोबारा माँग सकते हैं।",
   "sent.back": "इस मामले पर वापस जाएँ",
 
@@ -181,7 +182,10 @@ export const hi: Record<keyof typeof en, string> = {
   "item.fact.dob": "जन्म तिथि",
   "item.fact.gender": "लिंग",
   "item.fact.relative": "रिश्तेदार",
-  "item.fact.relative_name": "रिश्तेदार",
+  "item.relative.value": "{name} के {relation}",
+  "item.relation.son": "पुत्र",
+  "item.relation.daughter": "पुत्री",
+  "item.relation.wife": "पत्नी",
   "item.fact.role": "मामले में भूमिका",
   "item.fact.locality": "इलाका",
   "item.fact.district": "ज़िला",
