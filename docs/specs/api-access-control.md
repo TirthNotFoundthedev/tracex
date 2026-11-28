@@ -86,7 +86,7 @@ The MVP has seeded users and no password feature: no route sets or resets creden
 | Last approver | Disabling or moving the last SENIOR able to approve a jurisdiction is refused (409). |
 
 ## 4. What a REDACTED link shows
-Stubs are embedded where a link would appear (entity detail, link list, graph neighbours) and returned by `GET /stubs/{stub_id}`. **Never** from a link-id route and **never** in the review queue (the queue lists ALLOW items only). One stub per hidden link, with the same shape whatever the link state (AUTO, SUGGESTED, CONFIRMED).
+Stubs are embedded where a link would appear (entity detail, link list, graph neighbours) and returned by `GET /stubs/{stub_id}`. **Never** from a link-id route and **never** in the review queue (the queue lists ALLOW items only). **One stub per visible entity, however many links are hidden (TIR-100, ruling on T-001):** all hidden matches of an entity collapse into one restricted marker, so no response lets a viewer count hidden cases or links. The stub stands for the hidden link with the lowest link id; it has the same shape whatever that link's state (AUTO, SUGGESTED, CONFIRMED). When access to it is granted, that link becomes visible and the next hidden link, if any, is the stub.
 
 | Field | Value |
 |---|---|
@@ -101,12 +101,12 @@ Stubs are embedded where a link would appear (entity detail, link list, graph ne
 
 | Channel | Rule |
 |---|---|
-| Counts | `link_count`, totals, pagination, graph degree, queue sizes count ALLOW items only. Stubs add only `has_hidden_connection`. The number of stub objects on an entity equals its hidden links; this is accepted (one request per link). |
+| Counts | `link_count`, totals, pagination, graph degree, queue sizes count ALLOW items only. Stubs add only `has_hidden_connection`. An entity has at most one stub, so the number of stub objects never reveals how many links or cases are hidden (TIR-100; this replaces the earlier accepted limit that stubs equalled hidden links). The "Also in N cases" count is `link_count`, which counts only what the viewer may see. A list or graph holds at most one stub per near entity, and one terminal stub per visible path, however many hidden links meet there. Access is requested one link at a time: the stub's request covers its link only, and a later stub appears for the next hidden link once that one is granted. |
 | Ids | Hidden ids never echoed; unknown and hidden ids give the same 404 (R2). The test compares status, body and headers; no timing claim. |
 | Errors | Fixed strings per code; none derived from hidden data. |
 | Search | Matches ALLOW entities only; a value existing only in a hidden entity returns the same empty result as no match; no stubs. |
 | Explanation | By link id: 404. `GET /stubs/{stub_id}`: the stub only. |
-| Ordering | Stubs after visible items, ordered by `stub_id`. |
+| Ordering | Stubs after visible items, ordered by `stub_id`. Which hidden link a stub stands for is chosen by link id, never by state, score or time, so the choice carries no information. |
 | Graph | A stub is an unlabelled leaf with no far-side edges. |
 | Approver view | Approver sees requester, reason and a stub of the near side. |
 
@@ -173,7 +173,7 @@ Links: L-1 E-1~E-2 AUTO; L-2 E-1~E-3 AUTO; L-3 E-4~E-5 CONFIRMED; L-4 E-1~E-7 RE
 | A2 | asha | View L-2 | ALLOW |
 | A3 | asha | Confirm L-2 | 403 |
 | A4 | asha | Source lines of C-102 (case visible, cell D) | 403 |
-| A5 | bharat | E-1 detail; E-4 detail | E-1: one stub for L-1 (L-4 is REJECTED, no stub). E-4: one stub for L-3. Same shape whatever the state; no far fields |
+| A5 | bharat | E-1 detail; E-4 detail | E-1: one stub for L-1 (L-4 is REJECTED, no stub). E-4: one stub for L-3. Same shape whatever the state; no far fields. An entity with several hidden links still has exactly one stub (A65) |
 | A6 | bharat | GET /links/L-1 by id | Same 404 as a random UUID; audited |
 | A7 | bharat | GET /links/L-1/explanation; GET /stubs/{L-1 stub} | 404; stub only |
 | A8 | bharat | E-1 `link_count`; E-4 `link_count` | E-1 excludes L-1; E-4 excludes L-3; both `has_hidden_connection: true` |
@@ -192,6 +192,9 @@ Links: L-1 E-1~E-2 AUTO; L-2 E-1~E-3 AUTO; L-3 E-4~E-5 CONFIRMED; L-4 E-1~E-7 RE
 | A21 | bharat / charu | bharat approves own request; charu approves it | 403 (visible to bharat, requester); 404 (charu cannot see it) |
 | A22 | farid | Approve bharat's request, 30 days; then L-5 is created | Grant ACTIVE on L-1 only; bharat still sees only a stub for L-5; farid saw a stub of bharat's near side |
 | A23 | bharat | After A22: L-1, its explanation, cited source line ranges | ALLOW. Any other line range of the same document: 403 |
+| A65 | bharat, charu | An entity with one visible link and three hidden links (several hidden cases, in different states): entity detail, `GET /links`, graph, cluster and paths | `link_count` 1; exactly one stub for the entity in every response (one terminal stub per visible path in paths); the response is the same as for an entity with one hidden link, so the number of hidden cases cannot be read from item counts, stub counts, `total`, `truncated` or `degree` |
+| A66 | bharat | Request access through the stub, have it granted, then open the entity again | The granted link is visible with `link_count` 2; one stub remains for the next hidden link while any is left, none after the last |
+| A67 | bharat | Move a hidden link between AUTO, SUGGESTED and CONFIRMED, or add another hidden link to the same entity | The entity response keeps the same shape and the same single stub count |
 | A24 | bharat | After A22: open E-2 | Shows only L-1: no stubs, no counts; request access from E-2 or list C-201: 404 |
 | A25 | isha (JUNIOR, own request approved) | Source lines of the cited ranges | 403 (role cap); explanation and E-2 ALLOW |
 | A26 | bharat | After A22: confirm L-1 | 403 (visible, grant does not qualify) |
