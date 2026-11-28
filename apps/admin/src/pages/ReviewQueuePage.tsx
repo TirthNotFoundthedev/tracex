@@ -256,7 +256,7 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
       id: "item",
       header: t("queue.col.item", lang),
       sortable: !decided,
-      cell: itemText,
+      cell: (r: Item) => <span className="admin-nowrap">{itemText(r)}</span>,
     };
     if (!decided) {
       return [
@@ -268,6 +268,7 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
             <StrengthBadge
               strength={r.state === "AUTO" ? "strong" : "possible"}
               adminScore={r.score}
+              compact
             />
           ),
         },

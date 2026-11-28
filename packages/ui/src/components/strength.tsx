@@ -13,32 +13,45 @@ export interface StrengthBadgeProps {
    * no number appears on the first view there.
    */
   adminScore?: number;
+  /**
+   * Admin tables only: one line with the icon, one short word ("Strong", "Possible") and the score, and no bar,
+   * so table rows stay short. Colour, icon, word and border style still carry the level (section 8). The page
+   * must say in words what the two levels mean.
+   */
+  compact?: boolean;
 }
 
 /** Colour + icon + words + border style + 3-step bar, so one failing channel leaves four. */
-export function StrengthBadge({ strength, adminScore }: StrengthBadgeProps) {
+export function StrengthBadge({ strength, adminScore, compact }: StrengthBadgeProps) {
   const { app, t } = useUi();
   const filled = strength === "strong" ? 3 : 2;
+  const words = compact
+    ? t(strength === "strong" ? "graph.edge.strongShort" : "graph.edge.possibleShort")
+    : t(strength === "strong" ? "strength.strong" : "strength.possible");
   return (
-    <span className="tx-strength" data-strength={strength}>
+    <span
+      className="tx-strength"
+      data-strength={strength}
+      data-compact={compact ? "true" : undefined}
+    >
       <span className="tx-strength__head">
         <Icon name={strength} />
-        <span className="tx-strength__words">
-          {t(strength === "strong" ? "strength.strong" : "strength.possible")}
-        </span>
+        <span className="tx-strength__words">{words}</span>
         {app === "admin" && adminScore !== undefined ? (
           <span className="tx-strength__score">{t("strength.score", { score: adminScore })}</span>
         ) : null}
       </span>
-      <span
-        className="tx-strength__bar"
-        role="img"
-        aria-label={t(strength === "strong" ? "strength.bar3" : "strength.bar2")}
-      >
-        {[1, 2, 3].map((step) => (
-          <span key={step} className="tx-strength__step" data-filled={step <= filled} />
-        ))}
-      </span>
+      {compact ? null : (
+        <span
+          className="tx-strength__bar"
+          role="img"
+          aria-label={t(strength === "strong" ? "strength.bar3" : "strength.bar2")}
+        >
+          {[1, 2, 3].map((step) => (
+            <span key={step} className="tx-strength__step" data-filled={step <= filled} />
+          ))}
+        </span>
+      )}
     </span>
   );
 }

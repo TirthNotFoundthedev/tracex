@@ -598,6 +598,18 @@
   font-size: var(--text-body);
 }
 
+/* Compact (admin tables): one line, so a row stays short. */
+.tx-strength[data-compact="true"] {
+  flex-direction: row;
+  align-items: center;
+  padding: var(--space-1) var(--space-3);
+}
+
+.tx-strength[data-compact="true"] .tx-strength__head {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
 .tx-strength__score {
   font-family: var(--font-mono);
   font-size: var(--text-secondary);
