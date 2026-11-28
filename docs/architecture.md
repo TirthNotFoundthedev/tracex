@@ -129,7 +129,7 @@ Rules the boundary keeps: scores never feed back into weights; the explanation p
 8. Commit. Postgres plus the audit row are now the record. Then call `engine.apply_decision(...)` (idempotent on `decision_id`) and mark the outbox row acknowledged; on failure the retry worker and startup reconcile replay it. Return the updated `LinkDetail`.
 9. A crash between 7 and 8 leaves both stores unchanged and no audit row; a crash after the commit leaves the decision in effect and audited, and Neo4j converges.
 
-Every request connection sets `lock_timeout` to 5 s: a request that cannot get a row lock in that time fails with 500 and rolls back, so no request waits behind a stuck transaction for longer. An unexpected error rolls the transaction back before the 500 is built.
+Every request connection, and the separate connection that appends denial rows, sets `lock_timeout` 5 s, `statement_timeout` 30 s and `idle_in_transaction_session_timeout` 60 s. A request that cannot get a lock in 5 s, or is a deadlock victim, rolls back and answers 409 `BUSY` with `Retry-After`: nothing was applied and the client may retry (not a 503, which means the safety pause). A statement over 30 s and any other unexpected error roll the transaction back before the 500 is built, and a session left idle inside a transaction is ended by the database, so a stuck client cannot hold a lock for good.
 
 ## 8. Keys, accepted residuals
 
