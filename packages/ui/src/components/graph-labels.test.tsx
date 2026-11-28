@@ -221,3 +221,41 @@ describe("organisation on the restricted card (point 4)", () => {
     }
   });
 });
+
+describe("link lines stay off node labels (TIR-95)", () => {
+  test("every drawn label, the restricted one included, has a paper box behind it", () => {
+    const nodes: GraphNode[] = [
+      { id: "o1", type: "org", label: "Shree Balaji Traders" },
+      { id: "s1", restricted: true },
+    ];
+    const edges: GraphEdge[] = [{ id: "e1", from: "s1", to: "o1", kind: "restricted" }];
+    const { container } = render(
+      <UiProvider lang="en" app="admin">
+        <GraphCanvas nodes={nodes} edges={edges} onSelect={() => {}} />
+      </UiProvider>,
+    );
+    for (const id of ["o1", "s1"]) {
+      const node = container.querySelector(`[data-node="${id}"]`);
+      const label = node?.querySelector(".tx-graph__label");
+      const box = node?.querySelector("rect.tx-graph__label-bg");
+      expect(label).toBeTruthy();
+      expect(box).toBeTruthy();
+      expect(Number(box?.getAttribute("width"))).toBeGreaterThan(0);
+      // the box is drawn first, so the text sits on top of it
+      expect(box?.compareDocumentPosition(label as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    }
+  });
+
+  test("the box covers the label estimate and is centred on the label", () => {
+    const nodes: GraphNode[] = [{ id: "s1", restricted: true }];
+    const { container } = render(
+      <UiProvider lang="en" app="admin">
+        <GraphCanvas nodes={nodes} edges={[]} onSelect={() => {}} />
+      </UiProvider>,
+    );
+    const box = container.querySelector("rect.tx-graph__label-bg");
+    const width = Number(box?.getAttribute("width"));
+    expect(width).toBeGreaterThanOrEqual(labelHalfWidth(en["restricted.title"]) * 2);
+    expect(Number(box?.getAttribute("x"))).toBeCloseTo(-width / 2, 5);
+  });
+});

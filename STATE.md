@@ -1,6 +1,6 @@
 # STATE
 
-Last updated: 2026-11-28, session S4 (P4 apps), eighth checkpoint: admin screenshot review passed (#72), tag `m4-apps` pushed; P4 done. Stopped before P5 as the owner asked.
+Last updated: 2026-11-28, session S5 (P5 testing and fixes), first checkpoint: tester round 1 done, 18 tickets merged (#86), fixes in progress. All agents stopped by the weekly usage limit until 2026-12-03 20:30 Asia/Kolkata.
 
 ## Done
 - PLAN.md approved by the owner (2026-11-11). Governance files in place.
@@ -13,8 +13,28 @@ Last updated: 2026-11-28, session S4 (P4 apps), eighth checkpoint: admin screens
 - PR #28 merged with the owner's OK, tag `m2-slice`: Tier 1 matching, scoring skeleton (composite score, bands, gates), SAME_AS link stores (in-memory and Neo4j), runs with the D37 rerun rules, human decisions as engine calls, explanation payload builder, `engine-result/1` adapter and the end-to-end kit gate (Iyer, 2.4; Khan approved after one fix round). 1006 backend tests in CI, Neo4j path included. Decisions D57.
 - P4 apps done, tag `m4-apps` (annotated, tag object 4410993) on main 5406090; CI green on all four jobs (run 46077590666). Linear TIR-20 and TIR-39 Done.
 
-## In progress (S4, D63-D75), checkpoint 2026-11-28 (eighth)
-- Stopped after `m4-apps` as the owner asked. P5 not started. No agent is running. Open PR: #69 (OPUS_HANDOVER.md, not from an agent; not merged, the owner decides).
+## In progress (S5, D77-D84), checkpoint 2026-11-28 (first)
+- The owner started P5 and moved TIR-88, TIR-91 to TIR-95 into it: TIR-91 to TIR-94 before round 1, TIR-88 and TIR-95 between rounds. Joshi (QA Lead) hired (D77).
+- Merged before round 1 with the owner's OK by number: #76 (TIR-91, Khan, Dutta gate: one waiting change per user by partial unique index, 409 OLD_VALUE_CHANGED on coverage, username and display-name 422), #77 and #82 (TIR-94, Sen then Pillai: graph labels, shared org card), #78 and #83 (TIR-93, Pillai: "Change refused" tag; pending-changes read with no state filter), #79 and #84 (TIR-92, Khan then Pillai: `event_group` filter and `case_number` in the audit log), #80 (TIR-97, Rao: apps served by pinned nginx with an `/api` proxy, D78), #81 (TIR-99, Sen: disabled buttons keep the disabled look on hover), #75 (round 1 plan and briefs, Joshi).
+- Round 1 ran on main `d7fe75b` with five new Sonnet testers in two waves (officer: Asha in Hindi, Bharat, Jatin; admin: Deepak, Hari). Access control held: no other-district case number, content, officer or person was seen. #86 merged (Joshi): `qa/tickets/T-001` to `T-018` (0 blocker, 8 major, 10 minor) and `qa/round-1/summary.md`; #85 closed (in #86). Rulings in D83.
+- #87 merged (Sen, TIR-95 part): node labels get a paper box so link lines pass under them; Pillai APPROVE. Two follow-ups (box size from the label-placement helper, focus-ring clip on the diamond node) go into Sen's TIR-104 PR.
+- Open, stopped by the weekly limit (resume each agent with SendMessage after the reset; their work is saved in their worktrees):
+  - #88 TIR-88 (Khan): F1 stale role or district refused on approval, F2 database time limits, F3 409 `BUSY` with Retry-After 2. Dutta gate: CHANGES. Must fix: (1) the denial-row connection must not lose an ACCESS_DENIED, login-failure or refresh-reuse row under the 5 s lock limit (wait or retry; on failure 500, never BUSY); (2) USER_ENABLE and assignment changes must also record or recheck the subject user's role and district. Should fix: a saved link decision must not answer BUSY. Nit: order A59-A64. Khan had started the fix.
+  - TIR-100 (Khan, then Mehta; Dutta gate): count only visible cases; hidden matches as one locked marker with no count; the API must not list hidden cases one by one. Paused for #88. After it: Khan's proposal for the new-user password step (T-014) and the audit data T-013 needs.
+  - TIR-101 (Iyer): ruleset `engine-matching/1.2` accepted (D84); implementing on `iyer/tir101-single-id-cap` (push as `s5/iyer-tir101-single-id-cap`); was measuring the small kit. Reviews: Bose (gold labels in the same PR), Dutta (no hidden-case data in checks), Khan (contract), Sen (text).
+  - TIR-102 (Mehta): officer app fixes T-002, T-003, T-005, T-006, T-008, T-016, T-017, plus the BUSY message once #88 merges. Branch `s5/mehta-r1-officer-fixes`. Was starting on the stack.
+  - TIR-95 (Pillai): admin follow-ups plus Mehta's test notes from #82 and #84, branch `s5/pillai-tir95-followups`. Then TIR-103 (T-006 admin, T-007, T-009, T-012, T-013, T-014, T-017 admin).
+  - TIR-104 (Sen): T-010, T-015, T-018 plus the #87 follow-ups, branch `s5/sen-r1-admin-layout`. Was in ApprovalsPage and i18n.
+- Backlog from round 1: TIR-105 (open the source FIR or CDR line), TIR-106 (link page describes the two cases), TIR-98 (admin cannot withdraw own waiting change, D82).
+- The round 1 stack still runs on `d7fe75b` for fix checks; it holds tester data (one access request, one confirmed link, one pending user), so round 2 needs a clean restart (about 285 s).
+
+### Next (S5)
+1. After the reset, resume Khan (#88 fixes, then TIR-100), Iyer, Mehta, Pillai, Sen with SendMessage. Dutta re-gates #88.
+2. Ask the owner for merge OKs by PR number in one batch as reviews pass.
+3. Round 2 (TIR-22): Joshi restarts the stack clean on the new main, records the SHA, briefs brand-new testers; then P5.3 final security and architecture review (TIR-23, Dutta).
+
+## Session S4 (D63-D75), checkpoint 2026-11-28 (eighth)
+- Stopped after `m4-apps` as the owner asked. Open PR: #69 (OPUS_HANDOVER.md, not from an agent; not merged, the owner decides).
 - Linear project TraceX tracks P4 in detail (D66): TIR-17 to TIR-20, TIR-27 to TIR-43, TIR-84 to TIR-95. Update it at each checkpoint (CLAUDE.md).
 - Merged into `main` in S4 (owner OKs D67, D68; clean reviews; CI green on current main): #41-#45, #47-#68, #70, #72. Officer app complete (#49). Admin panel complete: shell (#48), uploads/runs/thresholds (#53), review queue (#55, #61), approvals (#59), users and roles A5 (#65), activity log A6 (#66), network graph A8 (#70); admin screenshots and review fixes (#72).
 - This checkpoint: #72 (Pillai, P4.4, TIR-20): 194 screenshots of every admin screen, EN and HI, 1280 and 375, plus zoom200, grayscale and keyboard-focus captures, on the seeded stack (API_PORT=18000), in `docs/design/screenshots/admin/` with a README (file table, fonts loaded, scroll width 375/375 on every -mobile file) and the capture scripts. Sen: CHANGES (9 blocking: admin body had the browser 8px margin and a serif fallback font, table caption shown as a second heading, Thresholds scrolled at 375, Hindi action buttons wrapped, rejected/undone link headed "Please check this link", phone menu filled the first screen, "(0)" counts while loading or after failure, case numbers broke in Approvals, no focus captures); Pillai fixed them in apps/admin (tests first) and retook every file; Sen APPROVE. Mehta: CHANGES (menu focus return), APPROVE after round 2. CI first failed on root eslint over the capture scripts; fixed in the scripts. Admin suite 827 tests. Sen's follow-ups in TIR-95. Ruling in D75.
@@ -79,6 +99,11 @@ Last updated: 2026-11-28, session S4 (P4 apps), eighth checkpoint: admin screens
 - S3: a `gh pr checks --watch | tail` chain does not stop on a network drop; #36 merged while data-kit was still pending (it then passed). Read the check result itself before every merge.
 - S3: the network to GitHub dropped twice and both running agents stalled ("no progress for 600s"); resume them with SendMessage, their pushed work survives.
 - S3: an agent that keeps re-sending the same hand-back while "waiting on its own background work" can be stopped with TaskStop once its work is pushed.
+
+- S5: never run `taskkill /IM node.exe` or any command that kills all Node processes; it stopped other agents' servers. Kill only processes you started, by PID.
+- S5: the repo does not allow auto-merge; watch the PR and merge by hand after the checks pass.
+- S5: disjoint-file PRs with the owner's OK may merge in one batch; check CI on main after the batch (D81).
+- S5: the weekly usage limit stopped every agent at once (Sonnet and Opus). Checkpoint before long waves.
 
 ## Open questions for the owner
 - None.

@@ -932,6 +932,11 @@
   font-weight: var(--weight-bold);
 }
 
+.tx-graph__label-bg {
+  fill: var(--color-paper);
+  pointer-events: none;
+}
+
 .tx-graph__label[data-selected="true"] {
   font-weight: var(--weight-bold);
 }
