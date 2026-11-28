@@ -307,8 +307,25 @@ def near_entity(ctx: Ctx, f: LinkFacts) -> uuid.UUID:
     return f.row["entity_b_id"]  # type: ignore[no-any-return]
 
 
+def collapse_hidden(ctx: Ctx, facts: Iterable[LinkFacts]) -> list[LinkFacts]:
+    """One hidden link per visible entity, however many there are (TIR-100). Every hidden match
+    of an entity collapses into one restricted marker, so no response lets a viewer count hidden
+    links or cases. The link that stands for the entity is the one with the lowest link id: a
+    choice that carries no information (not state, score or time). Once that link is granted it
+    is no longer hidden and the next one stands in."""
+    chosen: dict[uuid.UUID, LinkFacts] = {}
+    for f in facts:
+        if f.access is not LinkAccess.REDACTED:
+            continue
+        near = near_entity(ctx, f)
+        held = chosen.get(near)
+        if held is None or str(f.row["link_id"]) < str(held.row["link_id"]):
+            chosen[near] = f
+    return sorted(chosen.values(), key=lambda f: str(f.row["link_id"]))
+
+
 def stubs_for(ctx: Ctx, facts: Iterable[LinkFacts]) -> list[dict[str, Any]]:
-    stubs = [stub_for(ctx, f) for f in facts if f.access is LinkAccess.REDACTED]
+    stubs = [stub_for(ctx, f) for f in collapse_hidden(ctx, facts)]
     return sorted(stubs, key=lambda s: s["stub_id"])
 
 
