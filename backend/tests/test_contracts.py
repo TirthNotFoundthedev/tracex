@@ -103,6 +103,7 @@ AUDIT_EVENTS = {
 SUPPORT_KINDS = {
     "ID_EXACT",
     "PHONE_TRANSPOSED",
+    "ID_SAME_OWNER",
     "SHARED_PHONE",
     "SHARED_ACCOUNT",
     "SHARED_VEHICLE",
@@ -247,7 +248,11 @@ def test_schema_defines_every_evidence_kind_and_gate_in_the_matching_spec() -> N
             key = d["properties"]["template_key"]
             gate_keys.update([key["const"]] if "const" in key else key["enum"])
     assert set(GATES.values()) <= gate_keys
-    assert {"match.gate.cluster_bridge", "match.gate.cluster_same_case"} <= gate_keys
+    assert {
+        "match.gate.cluster_bridge",
+        "match.gate.cluster_same_case",
+        "match.gate.id_single_signal",
+    } <= gate_keys
 
 
 def _mutate(path: Path, change: Any) -> dict[str, Any]:

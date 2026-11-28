@@ -15,8 +15,9 @@ from tracex_engine.scoring import (
 )
 
 SPEC_KINDS = {
-    "ID_EXACT": (1, 100),
+    "ID_EXACT": (1, 65),
     "PHONE_TRANSPOSED": (2, 55),
+    "ID_SAME_OWNER": (2, 30),
     "ACCT_BANK_CONFLICT": (None, 0),
     "SHARED_PHONE": (1, 45),
     "SHARED_ACCOUNT": (1, 50),
@@ -39,7 +40,7 @@ SPEC_KINDS = {
 
 
 def test_ruleset_version_is_the_spec_version() -> None:
-    assert RULESET_VERSION == "engine-matching/1.1"
+    assert RULESET_VERSION == "engine-matching/1.2"
 
 
 def test_catalogue_holds_every_spec_item_with_its_tier_and_weight() -> None:
