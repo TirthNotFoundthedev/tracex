@@ -118,9 +118,20 @@ interface ListViewProps<T> {
   columns: Column<T>[];
   rowKey: (row: T) => string;
   onOpen: (row: T) => void;
+  /** Names the row for its "Open" button (a screen reader hears which one). */
+  rowName: (row: T) => string;
 }
 
-function ListView<T>({ lang, list, caption, empty, columns, rowKey, onOpen }: ListViewProps<T>) {
+function ListView<T>({
+  lang,
+  list,
+  caption,
+  empty,
+  columns,
+  rowKey,
+  onOpen,
+  rowName,
+}: ListViewProps<T>) {
   const { load, more, moreFailure, refresh, loadMore } = list;
   if (load.state === "loading") return <Loading label={t("loading.default", lang)} />;
   if (load.state === "failed") {
@@ -136,6 +147,7 @@ function ListView<T>({ lang, list, caption, empty, columns, rowKey, onOpen }: Li
         rowKey={rowKey}
         columns={columns}
         onOpenRow={onOpen}
+        rowName={rowName}
       />
       {next ? (
         more ? (
@@ -352,6 +364,7 @@ function AccessTab({
       empty={t("approvals.access.empty", lang)}
       rowKey={(row) => row.request_id}
       onOpen={setOpened}
+      rowName={(r) => `${r.requester.display_name}, ${r.far_case_number}`}
       columns={[
         {
           id: "by",
@@ -764,6 +777,7 @@ function ChangesTab({
       empty={t("approvals.change.empty", lang)}
       rowKey={(row) => row.change_id}
       onOpen={setOpened}
+      rowName={(r) => changeText(r, areas, lang)}
       columns={[
         {
           id: "by",

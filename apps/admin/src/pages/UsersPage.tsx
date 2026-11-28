@@ -787,6 +787,7 @@ export function UsersPage({ api, lang, role }: UsersPageProps) {
             rows={items}
             rowKey={(row) => row.user_id}
             onOpenRow={(user) => setMode({ kind: "user", user })}
+            rowName={(user) => user.display_name}
             columns={[
               { id: "name", header: t("users.col.name", lang), cell: (u) => u.display_name },
               { id: "userId", header: t("users.col.userId", lang), cell: (u) => u.username },

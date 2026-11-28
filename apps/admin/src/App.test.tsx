@@ -114,16 +114,47 @@ test("ADMIN sees upload and matching but no review queue or graph; header shows 
   await signIn(setup(() => json(200, person("ADMIN", null))));
   await screen.findByRole("navigation", { name: /Main sections/i });
   expect(navLabels()).toEqual([
-    "Upload",
-    "Matching",
-    "Approvals",
     "Users and roles",
+    "Approvals",
     "Audit log",
     "Thresholds",
+    "Upload",
+    "Matching",
   ]);
   expect(screen.getByText("Charu Singh")).toBeTruthy();
-  expect(screen.getByText("All areas")).toBeTruthy();
-  expect(window.location.pathname).toBe("/upload");
+});
+
+test("ADMIN starts on Users and roles, not on case upload (T-018)", async () => {
+  await signIn(setup(() => json(200, person("ADMIN", null))));
+  await screen.findByRole("navigation", { name: /Main sections/i });
+  expect(window.location.pathname).toBe("/users");
+});
+
+test("header area agrees with the users list: an administrator has No area (T-018)", async () => {
+  await signIn(setup(() => json(200, person("ADMIN", null))));
+  await screen.findByRole("navigation", { name: /Main sections/i });
+  const header = screen.getByText("Charu Singh").parentElement as HTMLElement;
+  expect(within(header).getByText("No area")).toBeTruthy();
+  expect(within(header).queryByText("All areas")).toBeNull();
+});
+
+test("header area: a senior officer with all-state coverage says All areas (T-018)", async () => {
+  const withCoverage = () =>
+    json(200, {
+      ...person("SENIOR", null),
+      coverage: { all_states: true, state_ids: [], district_ids: [] },
+    });
+  await signIn(setup(withCoverage));
+  await screen.findByRole("navigation", { name: /Main sections/i });
+  const header = screen.getByText("Charu Singh").parentElement as HTMLElement;
+  expect(within(header).getByText("All areas")).toBeTruthy();
+});
+
+test("header area: a district officer shows the district name (T-018)", async () => {
+  await signIn(setup(() => json(200, person("SUPERVISOR"))));
+  await screen.findByRole("navigation", { name: /Main sections/i });
+  const header = screen.getByText("Charu Singh").parentElement as HTMLElement;
+  expect(await within(header).findByText("Rivergate")).toBeTruthy();
 });
 
 test("SENIOR sees approvals and the review queue, not upload", async () => {

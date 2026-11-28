@@ -368,7 +368,7 @@ test("many rejected rows still make no per-row call", async () => {
     }),
   );
   const { calls } = open(queue({ REJECTED: rows }), "en", "/review?show=rejected");
-  await waitFor(() => expect(screen.getAllByRole("button", { name: "Open" }).length).toBe(50));
+  await waitFor(() => expect(screen.getAllByRole("button", { name: /^Open/ }).length).toBe(50));
   expect(linkCalls(calls)).toEqual([]);
 });
 
@@ -386,7 +386,7 @@ test("opening a rejected link makes one link call and shows who, when and why in
     "/review?show=rejected",
   );
   await screen.findAllByText("24/118");
-  fireEvent.click(button("Open"));
+  fireEvent.click(button(/^Open/));
   expect(
     await screen.findByText("Rejected by Meena Rao (Investigating officer) on 12 Mar 2026"),
   ).toBeTruthy();
@@ -445,7 +445,7 @@ test("opening a possible match shows the explanation panel in the fixed order, d
     [`GET /links/${LINK}/explanation`]: json(200, explanation()),
   });
   await screen.findAllByText("24/118");
-  fireEvent.click(screen.getAllByRole("button", { name: "Open" })[0] as HTMLElement);
+  fireEvent.click(screen.getAllByRole("button", { name: /^Open/ })[0] as HTMLElement);
   expect(await screen.findByText("Please check this link")).toBeTruthy();
   expect(window.location.pathname).toBe(`/review/${LINK}`);
   expect(screen.getByText("Link 1 of 2")).toBeTruthy();
@@ -474,7 +474,7 @@ test("only Confirm is primary; Reject, Next one and Back are secondary", async (
     [`GET /links/${LINK}/explanation`]: json(200, explanation()),
   });
   await screen.findAllByText("24/118");
-  fireEvent.click(screen.getAllByRole("button", { name: "Open" })[0] as HTMLElement);
+  fireEvent.click(screen.getAllByRole("button", { name: /^Open/ })[0] as HTMLElement);
   await screen.findByText("Please check this link");
   expect(button("Confirm they are the same").getAttribute("data-variant")).toBe("primary");
   for (const name of ["Reject this link", "Next one", "Back to the list"]) {
@@ -493,7 +493,7 @@ test("Confirm acts at once and sends the state the officer saw", async () => {
     ),
   });
   await screen.findAllByText("24/118");
-  fireEvent.click(screen.getAllByRole("button", { name: "Open" })[0] as HTMLElement);
+  fireEvent.click(screen.getAllByRole("button", { name: /^Open/ })[0] as HTMLElement);
   await screen.findByText("Please check this link");
   fireEvent.click(button("Confirm they are the same"));
   expect(
@@ -513,7 +513,7 @@ test("Reject needs a reason of 3 to 1000 characters and sends expected_state", a
     ),
   });
   await screen.findAllByText("24/118");
-  fireEvent.click(button("Open"));
+  fireEvent.click(button(/^Open/));
   await screen.findByText("Please check this link");
   fireEvent.click(button("Reject this link"));
   expect(screen.getByText("Reject this link?")).toBeTruthy();
@@ -547,7 +547,7 @@ test("No, go back leaves the reject step with nothing sent", async () => {
     [`GET /links/${LINK}/explanation`]: json(200, explanation()),
   });
   await screen.findAllByText("24/118");
-  fireEvent.click(button("Open"));
+  fireEvent.click(button(/^Open/));
   await screen.findByText("Please check this link");
   fireEvent.click(button("Reject this link"));
   fireEvent.click(button("No, go back"));
@@ -864,7 +864,7 @@ test("the list shows Show more past the first page", async () => {
   });
   await screen.findAllByText("24/118");
   fireEvent.click(button("Show more"));
-  await waitFor(() => expect(screen.getAllByRole("button", { name: "Open" }).length).toBe(2));
+  await waitFor(() => expect(screen.getAllByRole("button", { name: /^Open/ }).length).toBe(2));
 });
 
 test("Next one opens the following link in the list", async () => {
@@ -876,7 +876,7 @@ test("Next one opens the following link in the list", async () => {
     [`GET /links/${LINK2}/explanation`]: json(200, explanation({ link_id: LINK2 })),
   });
   await screen.findAllByText("24/118");
-  fireEvent.click(screen.getAllByRole("button", { name: "Open" })[0] as HTMLElement);
+  fireEvent.click(screen.getAllByRole("button", { name: /^Open/ })[0] as HTMLElement);
   await screen.findByText("Link 1 of 2");
   fireEvent.click(button("Next one"));
   expect(await screen.findByText("Link 2 of 2")).toBeTruthy();
@@ -894,7 +894,7 @@ test("the page and the panel read in Hindi", async () => {
   );
   expect(await screen.findByRole("button", { name: "प्रतीक्षा में (1)" })).toBeTruthy();
   expect(screen.getByText(t("queue.show", "hi"))).toBeTruthy();
-  fireEvent.click(screen.getAllByRole("button", { name: "खोलें" })[0] ?? button("Open"));
+  fireEvent.click(screen.getAllByRole("button", { name: /खोलें$/ })[0] ?? button(/^Open/));
   expect(await screen.findByText("कृपया इस लिंक को जाँचें")).toBeTruthy();
   expect(t("queue.panel.possible", "hi")).not.toBe(t("queue.panel.possible", "en"));
   expect(screen.getByRole("button", { name: t("queue.confirm", "hi") })).toBeTruthy();
@@ -998,7 +998,7 @@ test("a late Show more answer for an earlier filter is not added to the new list
   await screen.findAllByText("24/118");
   await act(async () => release());
   expect(screen.queryByText("LATE/1")).toBeNull();
-  expect(screen.getAllByRole("button", { name: "Open" }).length).toBe(1);
+  expect(screen.getAllByRole("button", { name: /^Open/ }).length).toBe(1);
 });
 
 test("when Show more fails the loaded rows stay and the failure shows under them", async () => {
@@ -1021,10 +1021,10 @@ test("when Show more fails the loaded rows stay and the failure shows under them
   expect(
     await screen.findByText("The system is paused for a safety check. Try again later."),
   ).toBeTruthy();
-  expect(screen.getAllByRole("button", { name: "Open" }).length).toBe(1);
+  expect(screen.getAllByRole("button", { name: /^Open/ }).length).toBe(1);
   failing = false;
   fireEvent.click(button("Try again"));
-  await waitFor(() => expect(screen.getAllByRole("button", { name: "Open" }).length).toBe(2));
+  await waitFor(() => expect(screen.getAllByRole("button", { name: /^Open/ }).length).toBe(2));
   expect(
     screen.queryByText("The system is paused for a safety check. Try again later."),
   ).toBeNull();
@@ -1068,7 +1068,7 @@ test("Back from a link keeps the Type, Area and waiting-time filters", async () 
   fireEvent.change(screen.getByLabelText("Area"), { target: { value: DISTRICT } });
   fireEvent.click(screen.getByLabelText("Waiting more than 7 days"));
   await waitFor(() => expect(window.location.search).toContain("old=1"));
-  fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Open/ }));
   await screen.findByText("Please check this link");
   fireEvent.click(button("Back to the list"));
   await screen.findAllByText("24/118");

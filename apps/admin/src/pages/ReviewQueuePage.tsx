@@ -395,6 +395,7 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
                 rowKey={(row) => row.link_id}
                 columns={columnsFor()}
                 onOpenRow={(row) => openLink(row.link_id)}
+                rowName={itemText}
                 {...(state === "SUGGESTED"
                   ? { sort: { columnId: sort.id, direction: sort.dir } }
                   : {})}
