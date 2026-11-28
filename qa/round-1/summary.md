@@ -2,23 +2,23 @@
 
 Build `d7fe75b`. Five testers in two waves. All five reached their goal at least in part; nobody was blocked. The access control held: the tester who probed other districts saw no case number, content, officer or person from another district, and the admin app refused a junior officer. The audit log recorded the actions that were tried. There are 18 tickets: 0 blockers, 8 major, 10 minor. The main themes are (1) the "Also in 1 case" count does not match what the other-cases page shows (T-001), (2) a link with one shared phone number scores 100 and reads as strong (T-004), (3) reload signs the user out (T-006), (4) confirming a link is one click with no check step or undo (T-007), and the "Possible match" label on score 100 (T-009), and (5) the audit log and new-user form leave the administrator and senior officer unsure who did what and what comes next (T-012 to T-014). Two points need a ruling from Fable because they touch the access rules and scope: T-002 (no reason shown for hidden-case matches) and T-005 (source lines cannot be opened). Tester actions changed the data (one access request, one confirmed link, one pending new user), so the stack needs a clean restart before round 2.
 
-| ID    | Title                                                                                      | Severity | Owner                                                          |
-| ----- | ------------------------------------------------------------------------------------------ | -------- | -------------------------------------------------------------- |
-| T-001 | Shared-item count disagrees with what the other-cases page shows                           | major    | Khan (API/contract)                                            |
-| T-002 | Case page gives no reason for matches that sit in a case the user cannot see               | minor    | Iyer (explanation content)                                     |
-| T-003 | English word on a Hindi screen                                                             | minor    | Mehta (officer app)                                            |
-| T-004 | A single shared phone number scores 100 and shows as a strong match without further checks | major    | Iyer (engine/scoring/explanation content)                      |
-| T-005 | Source of a link cannot be opened or understood                                            | minor    | Mehta (officer app)                                            |
-| T-006 | Typing an address or reloading the page signs the user out                                 | major    | Mehta (officer app); Pillai (admin app)                        |
-| T-007 | Confirming a link takes one click, with no check step, no reason field and no visible undo | major    | Pillai (admin app)                                             |
-| T-008 | Link page shows only "Confirm", with no visible "not the same" choice                      | minor    | Mehta (officer app)                                            |
-| T-009 | Links with a score of 100 are labelled "Possible match"                                    | major    | Pillai (admin app)                                             |
-| T-010 | Review queue rows are tall and give no sign of priority                                    | minor    | Pillai (admin app)                                             |
-| T-011 | Link detail text left unexplained and cases not described                                  | minor    | Iyer (explanation content)                                     |
-| T-012 | Audit log: own action is hard to find and the person is not named                          | major    | Pillai (admin app)                                             |
-| T-013 | Audit log: item column is not specific, failed sign-ins lack detail, filter is incomplete  | major    | Pillai (admin app); Khan (API/contract) if the data is missing |
-| T-014 | New user: no password step, area asked late, approval need told only after save            | major    | Pillai (admin app)                                             |
-| T-015 | Approvals list is long, unfiltered and has repeated rows                                   | minor    | Pillai (admin app)                                             |
-| T-016 | Small wording and layout problems in the officer app                                       | minor    | Mehta (officer app)                                            |
-| T-017 | Requests and refusals do not say what happens next                                         | minor    | Mehta (officer app); Pillai (admin app)                        |
-| T-018 | Admin app first screen and button labels                                                   | minor    | Pillai (admin app)                                             |
+| ID    | Title                                                                                      | Severity | Owner                                   | Linear                            |
+| ----- | ------------------------------------------------------------------------------------------ | -------- | --------------------------------------- | --------------------------------- |
+| T-001 | Shared-item count disagrees with what the other-cases page shows                           | major    | Khan, then Mehta                        | TIR-100                           |
+| T-002 | Case page gives no reason for matches that sit in a case the user cannot see               | minor    | Mehta                                   | TIR-102                           |
+| T-003 | English word on a Hindi screen                                                             | minor    | Mehta                                   | TIR-102                           |
+| T-004 | A single shared phone number scores 100 and shows as a strong match without further checks | major    | Iyer                                    | TIR-101                           |
+| T-005 | Source of a link cannot be opened or understood                                            | minor    | Mehta                                   | TIR-102                           |
+| T-006 | Typing an address or reloading the page signs the user out                                 | major    | Mehta (officer app), Pillai (admin app) | TIR-102 (Mehta), TIR-103 (Pillai) |
+| T-007 | Confirming a link takes one click, with no check step, no reason field and no visible undo | major    | Pillai                                  | TIR-103                           |
+| T-008 | Link page shows only "Confirm", with no visible "not the same" choice                      | minor    | Mehta                                   | TIR-102                           |
+| T-009 | Links with a score of 100 are labelled "Possible match"                                    | major    | Pillai                                  | TIR-103                           |
+| T-010 | Review queue rows are tall and give no sign of priority                                    | minor    | Sen                                     | TIR-104                           |
+| T-011 | Link detail text left unexplained and cases not described                                  | minor    | Iyer                                    | TIR-101                           |
+| T-012 | Audit log: own action is hard to find and the person is not named                          | major    | Pillai                                  | TIR-103                           |
+| T-013 | Audit log: item column is not specific, failed sign-ins lack detail, filter is incomplete  | major    | Pillai                                  | TIR-103                           |
+| T-014 | New user: no password step, area asked late, approval need told only after save            | major    | Pillai                                  | TIR-103                           |
+| T-015 | Approvals list is long, unfiltered and has repeated rows                                   | minor    | Sen                                     | TIR-104                           |
+| T-016 | Small wording and layout problems in the officer app                                       | minor    | Mehta                                   | TIR-102                           |
+| T-017 | Requests and refusals do not say what happens next                                         | minor    | Mehta (officer app), Pillai (admin app) | TIR-102 (Mehta), TIR-103 (Pillai) |
+| T-018 | Admin app first screen and button labels                                                   | minor    | Sen                                     | TIR-104                           |
