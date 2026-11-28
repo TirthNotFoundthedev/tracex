@@ -266,8 +266,26 @@ const denseEdges: GraphEdge[] = denseNodes.slice(1).map((n, i) => ({
     : { kind: "connected" as const }),
 }));
 
+/* TIR-95: the link to another police area runs down through the stub's own label. */
+const stubNodes: GraphNode[] = [
+  { id: "t9", restricted: true },
+  { id: "t2", type: "org", label: "Shree Balaji Traders" },
+  { id: "t3", type: "org", label: "Shri Balaji Trading Co" },
+];
+const stubEdges: GraphEdge[] = [
+  { id: "y1", from: "t9", to: "t2", kind: "restricted" },
+  { id: "y2", from: "t2", to: "t3", kind: "same_as", strength: "possible", state: "suggested" },
+];
+
 function GraphStress({ part }: { part: string }) {
   const [selected, setSelected] = useState<string>("l1");
+  if (part === "restricted") {
+    return (
+      <Block title="Link to another police area (TIR-95)">
+        <GraphCanvas nodes={stubNodes} edges={stubEdges} onSelect={setSelected} />
+      </Block>
+    );
+  }
   return (
     <>
       {part === "dense" ? null : (
