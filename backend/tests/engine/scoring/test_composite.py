@@ -88,7 +88,21 @@ CASES: list[tuple[str, EntityType, list[EvidenceItem], str, Band]] = [
         "90.0",
         Band.HIGH,
     ),
-    ("AC-02 vehicle", EntityType.VEHICLE, [item("ID_EXACT")], "100.0", Band.HIGH),
+    ("AC-02 vehicle", EntityType.VEHICLE, [item("ID_EXACT")], "65.0", Band.MEDIUM),
+    (
+        "AC-30 owner agrees",
+        EntityType.PHONE,
+        [item("ID_EXACT"), item("ID_SAME_OWNER")],
+        "95.0",
+        Band.HIGH,
+    ),
+    (
+        "AC-31 family phone, owner agrees",
+        EntityType.PHONE,
+        [item("ID_EXACT"), item("ID_SAME_OWNER", "0.2")],
+        "71.0",
+        Band.MEDIUM,
+    ),
     ("AC-03 transposed", EntityType.PHONE, [item("PHONE_TRANSPOSED")], "55.0", Band.MEDIUM),
     (
         "clamp at zero",
@@ -140,8 +154,17 @@ def test_two_shared_identifiers_are_capped_at_tier_one_sixty() -> None:
     assert breakdown.support[0].cap_adjustment == Decimal("-35.0")
 
 
-def test_identifier_tier_one_cap_is_one_hundred() -> None:
-    assert compose(EntityType.PHONE, [item("ID_EXACT")]).support[0].cap == Decimal(100)
+def test_one_identical_identifier_stays_below_every_allowed_high_min() -> None:
+    breakdown = compose(EntityType.PHONE, [item("ID_EXACT")])
+
+    assert breakdown.support[0].cap == Decimal(65)
+    assert breakdown.score < Decimal(70)  # the lowest high_min the admin may set
+
+
+def test_a_transposed_phone_with_an_agreeing_owner_stays_at_the_tier_two_cap() -> None:
+    breakdown = compose(EntityType.PHONE, [item("PHONE_TRANSPOSED"), item("ID_SAME_OWNER")])
+
+    assert breakdown.score == Decimal("55.0")
 
 
 @pytest.mark.parametrize(
