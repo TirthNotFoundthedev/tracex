@@ -14,6 +14,8 @@ export const hi: Record<keyof typeof en, string> = {
   "nav.thresholds": "सीमाएँ",
   "nav.graph": "लिंक का नेटवर्क",
   "shell.notForRole": "यह पैनल सुपरवाइज़र, वरिष्ठ अधिकारियों और एडमिन के लिए है।",
+  "shell.notForRole.next":
+    "अपने मामलों के लिए ऑफ़िसर ऐप इस्तेमाल करें। अगर आपको यह पैनल चाहिए, तो किसी वरिष्ठ अधिकारी से अपनी भूमिका बदलवाएँ।",
   "shell.loadingUser": "आपका ब्योरा लोड हो रहा है...",
   "shell.menu": "मेन्यू",
   "shell.noArea": "सभी क्षेत्र",

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { App } from "./App";
 import { createApi } from "./api";
+import { t } from "./i18n";
 
 const DISTRICT = "22222222-2222-4222-8222-222222222222";
 
@@ -149,6 +150,13 @@ test("a role outside the panel gets one line and a way to sign out", async () =>
   expect(await screen.findByText(/This panel is for supervisors/)).toBeTruthy();
   expect(screen.queryByRole("navigation", { name: /Main sections/i })).toBeNull();
   expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
+});
+
+test("a role outside the panel is told what to do next, in English and in Hindi", async () => {
+  await signIn(setup(() => json(200, person("JUNIOR"))));
+  expect(await screen.findByText(/Use the officer app for your cases/)).toBeTruthy();
+  expect(screen.getByText(/ask a senior officer/i)).toBeTruthy();
+  expect(t("shell.notForRole.next", "hi").length).toBeGreaterThan(10);
 });
 
 test("a page the role may not open goes to its first page", async () => {

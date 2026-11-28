@@ -19,6 +19,8 @@ export const en = {
   "nav.thresholds": "Thresholds",
   "nav.graph": "Network graph",
   "shell.notForRole": "This panel is for supervisors, senior officers and administrators.",
+  "shell.notForRole.next":
+    "Use the officer app for your cases. If you need this panel, ask a senior officer to change your role.",
   "shell.loadingUser": "Loading your details...",
   "shell.menu": "Menu",
   "shell.noArea": "All areas",

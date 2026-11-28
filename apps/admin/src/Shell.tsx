@@ -124,7 +124,10 @@ export function Shell({ api, lang, onLanguageChange, onSignOutChosen }: ShellPro
         <TopBar title={t("title", lang)} onLanguageChange={onLanguageChange} {...header} />
         <main className="admin-main">
           {entries.length === 0 ? (
-            <Message kind="info">{t("shell.notForRole", lang)}</Message>
+            <Message kind="info">
+              <span className="admin-block">{t("shell.notForRole", lang)}</span>
+              <span className="admin-block">{t("shell.notForRole.next", lang)}</span>
+            </Message>
           ) : null}
         </main>
       </>
