@@ -129,9 +129,9 @@ def test_a_grant_shows_the_next_hidden_link_as_the_next_marker(world: World) -> 
     mid = api.get("bharat", f"/entities/{e1}").json()
     assert len(mid["stubs"]) == 1
     assert mid["stubs"][0]["access_request"]["status"] == "PENDING"
-    farid = api.post("farid", f"/access-requests/{request_id}/approve", {"duration_days": 30})
-    deepak = api.post("deepak", f"/access-requests/{request_id}/approve", {"duration_days": 30})
-    assert 200 in (farid.status_code, deepak.status_code), (farid.text, deepak.text)
+    # Which hidden link the marker stands for is not fixed, so use the all-state SENIOR.
+    decided = api.post("meena", f"/access-requests/{request_id}/approve", {"duration_days": 30})
+    assert decided.status_code == 200, decided.text
     after = api.get("bharat", f"/entities/{e1}").json()
     assert after["link_count"] == 2 or len(after["links"]) == 2
     assert len(after["stubs"]) <= 1
