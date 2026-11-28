@@ -6,7 +6,7 @@ import type { ApiResult } from "../api/http";
 import type { FailureResult } from "../api/resultKeys";
 import type { components } from "../api/schema";
 import { FailureView } from "../components/FailureView";
-import { dateOnly } from "../format";
+import { dateOnly, dateTime } from "../format";
 import { t, type AnyMessageKey, type Language, type MessageKey } from "../i18n";
 import type { Role } from "../nav";
 
@@ -19,6 +19,7 @@ const DAYS = [7, 30, 90] as const;
 const NO_VALUE = "—";
 
 type Tab = "access" | "changes";
+type StateChoice = "PENDING" | "APPROVED" | "DENIED" | "ALL";
 
 interface ApprovalsPageProps {
   api: AdminApi;
@@ -737,15 +738,16 @@ function ChangesTab({
   onRetryAreas: () => void;
   onTotal: (n: number) => void;
 }) {
-  // A senior officer decides pending changes; an administrator sees all the changes they proposed.
+  // The list opens on Waiting, so a waiting item is found first; the other states are one choice away (T-015).
+  const [stateChoice, setStateChoice] = useState<StateChoice>("PENDING");
   const fetchPage = useCallback(
     (cursor?: string) =>
       api.client.listPendingChanges({
-        ...(role === "ADMIN" ? {} : { state: "PENDING" as const }),
+        ...(stateChoice === "ALL" ? {} : { state: stateChoice }),
         limit: PAGE,
         ...(cursor ? { cursor } : {}),
       }),
-    [api, role],
+    [api, stateChoice],
   );
   const list = usePagedList<Change>(fetchPage);
   const [opened, setOpened] = useState<Change | undefined>();
@@ -770,13 +772,55 @@ function ChangesTab({
     );
   }
   return (
+    <>
+      <div className="admin-filters">
+        <Select
+          label={t("common.status", lang)}
+          value={stateChoice}
+          options={[
+            { value: "PENDING", label: t("approvals.status.waiting", lang) },
+            { value: "APPROVED", label: t("approvals.status.approved", lang) },
+            { value: "DENIED", label: t("approvals.status.refused", lang) },
+            { value: "ALL", label: t("approvals.filter.all", lang) },
+          ]}
+          onChange={(value) => setStateChoice(value as StateChoice)}
+        />
+      </div>
+      <ChangeList
+        lang={lang}
+        list={list}
+        areas={areas}
+        onOpen={setOpened}
+        empty={t(
+          stateChoice === "PENDING" ? "approvals.change.empty" : "approvals.change.emptyState",
+          lang,
+        )}
+      />
+    </>
+  );
+}
+
+function ChangeList({
+  lang,
+  list,
+  areas,
+  onOpen,
+  empty,
+}: {
+  lang: Language;
+  list: ReturnType<typeof usePagedList<Change>>;
+  areas: Areas;
+  onOpen: (change: Change) => void;
+  empty: string;
+}) {
+  return (
     <ListView
       lang={lang}
       list={list}
       caption={t("approvals.title", lang)}
-      empty={t("approvals.change.empty", lang)}
+      empty={empty}
       rowKey={(row) => row.change_id}
-      onOpen={setOpened}
+      onOpen={onOpen}
       rowName={(r) => changeText(r, areas, lang)}
       columns={[
         {
@@ -797,7 +841,7 @@ function ChangesTab({
         {
           id: "date",
           header: t("common.date", lang),
-          cell: (r) => <span className="admin-nowrap">{dateOnly(r.proposed_at, lang)}</span>,
+          cell: (r) => <span className="admin-nowrap">{dateTime(r.proposed_at, lang)}</span>,
         },
         {
           id: "status",

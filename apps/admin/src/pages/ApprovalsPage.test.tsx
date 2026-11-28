@@ -3,6 +3,7 @@ import { afterEach, expect, test } from "vitest";
 
 import { fakeApi, json, renderPage, type Answer, type Routes } from "../testing";
 import type { Role } from "../nav";
+import { dateTime } from "../format";
 import { ApprovalsPage } from "./ApprovalsPage";
 
 afterEach(cleanup);
@@ -358,7 +359,7 @@ test("an administrator sees the status of their changes and no Approve button", 
     "GET /pending-changes": page([change(), change({ change_id: CHG2, state: "DENIED" })]),
   });
   await screen.findAllByText("Waiting for a senior officer");
-  expect(screen.getByText("Refused")).toBeTruthy();
+  expect(within(screen.getByRole("table")).getByText("Refused")).toBeTruthy();
   await openRow("Ravi Kumar: Supervisor to Senior officer");
   await screen.findByText("Now");
   expect(screen.queryByRole("button", { name: "Approve this change" })).toBeNull();
@@ -677,7 +678,7 @@ test("changes list: the date cell carries the no-wrap class", async () => {
   const row = ((await screen.findByText("Ravi Kumar: Supervisor to Senior officer")).closest(
     "tr",
   ) ?? document.body) as HTMLElement;
-  const date = within(row).getByText("12 Mar 2026");
+  const date = within(row).getByText(/^12 Mar 2026/);
   expect(date.classList.contains("admin-nowrap")).toBe(true);
   expect(date.closest("td")).not.toBeNull();
 });
@@ -687,4 +688,86 @@ test("Open buttons name the request and the change they open (T-018)", async () 
   await screen.findAllByRole("button", { name: /^Open / });
   const label = screen.getAllByRole("button", { name: /^Open / })[0]?.getAttribute("aria-label");
   expect(label).toMatch(/^Open .+, .+/);
+});
+
+// ---- T-015: a state filter on the changes list, and rows that can be told apart
+
+function changeUrls() {
+  const urls: URL[] = [];
+  const routes: Routes = {
+    "GET /pending-changes": ({ url }) => {
+      urls.push(new URL(url));
+      return page([change()]);
+    },
+  };
+  return { urls, routes };
+}
+const lastState = (urls: URL[]) => urls[urls.length - 1]?.searchParams.get("state");
+
+test.each(["SENIOR", "ADMIN"] as const)(
+  "%s: the changes list opens on Waiting, so waiting items come first (T-015)",
+  async (role) => {
+    const { urls, routes } = changeUrls();
+    setup(role, routes);
+    if (role === "SENIOR") fireEvent.click(await screen.findByRole("button", { name: /Changes/ }));
+    await screen.findByText("Ravi Kumar: Supervisor to Senior officer");
+    expect(lastState(urls)).toBe("PENDING");
+    expect((screen.getByLabelText("Status") as HTMLSelectElement).value).toBe("PENDING");
+  },
+);
+
+test.each([
+  ["Approved", "APPROVED"],
+  ["Refused", "DENIED"],
+  ["All states", null],
+])("choosing %s asks the API for state %s (T-015)", async (label, state) => {
+  const { urls, routes } = changeUrls();
+  setup("ADMIN", routes);
+  await screen.findByText("Ravi Kumar: Supervisor to Senior officer");
+  const before = urls.length;
+  fireEvent.change(screen.getByLabelText("Status"), { target: { value: state ?? "ALL" } });
+  await waitFor(() => expect(urls.length).toBeGreaterThan(before));
+  expect(lastState(urls)).toBe(state);
+  expect(
+    (screen.getByLabelText("Status") as HTMLSelectElement).selectedOptions[0]?.textContent,
+  ).toBe(label);
+});
+
+test("the state filter has four words, in English and in Hindi (T-015)", async () => {
+  setup("ADMIN");
+  await screen.findByText("Ravi Kumar: Supervisor to Senior officer");
+  const words = [...(screen.getByLabelText("Status") as HTMLSelectElement).options].map(
+    (o) => o.textContent,
+  );
+  expect(words).toEqual(["Waiting for a senior officer", "Approved", "Refused", "All states"]);
+  cleanup();
+  const hi = fakeApi({
+    "GET /pending-changes": page([change()]),
+    "GET /jurisdictions": json(200, { items: [] }),
+  });
+  renderPage(<ApprovalsPage api={hi.api} lang="hi" role="ADMIN" userId={ME} />, "hi");
+  const select = (await screen.findByLabelText("स्थिति")) as HTMLSelectElement;
+  const hiWords = [...select.options].map((o) => o.textContent ?? "");
+  expect(hiWords).toHaveLength(4);
+  expect(hiWords.every((w) => w.trim() !== "")).toBe(true);
+});
+
+test("an empty list for the chosen state says so in words (T-015)", async () => {
+  setup("ADMIN", { "GET /pending-changes": page([]) });
+  expect(await screen.findByText("No changes are waiting.")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Status"), { target: { value: "DENIED" } });
+  expect(await screen.findByText("No changes in this state.")).toBeTruthy();
+});
+
+test("two changes with the same words are both shown, told apart by date and time (T-015)", async () => {
+  const twice = [
+    change({ change_id: CHG, state: "APPROVED", proposed_at: "2026-03-12T14:05:00Z" }),
+    change({ change_id: CHG2, state: "APPROVED", proposed_at: "2026-03-12T16:40:00Z" }),
+  ];
+  setup("ADMIN", { "GET /pending-changes": page(twice) });
+  const rows = await screen.findAllByText("Ravi Kumar: Supervisor to Senior officer");
+  expect(rows).toHaveLength(2);
+  const text = screen.getAllByRole("row").map((r) => r.textContent ?? "");
+  expect(text.some((r) => r.includes(dateTime("2026-03-12T14:05:00Z", "en")))).toBe(true);
+  expect(text.some((r) => r.includes(dateTime("2026-03-12T16:40:00Z", "en")))).toBe(true);
 });
