@@ -71,7 +71,7 @@ export function Cases() {
   }
 
   return (
-    <Screen title={tt("cases.title")} showTrail={false}>
+    <Screen title={tt("cases.title")} showTrail={false} showBack={false}>
       {approved
         .filter((request) => !dismissed.has(request.request_id) && request.grant)
         .map((request) => (

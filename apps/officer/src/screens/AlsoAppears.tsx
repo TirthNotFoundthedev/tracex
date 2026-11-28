@@ -76,6 +76,10 @@ function StubCard({
   const ask = () => nav.go(paths.ask(stub.stub_id, entity.id));
   return (
     <>
+      <p className="tx-body">{tt("restricted.whyNoReason")}</p>
+      <p className="tx-body">
+        {tt(status === "PENDING" ? "restricted.waitForAnswer" : "restricted.howToSee")}
+      </p>
       <RestrictedCard
         emphasis={emphasis}
         itemType={restrictedType[entity.type]}

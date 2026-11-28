@@ -13,6 +13,7 @@ import { AskForAccess, RequestSent } from "./screens/Access";
 import { AlsoAppears } from "./screens/AlsoAppears";
 import { Case } from "./screens/Case";
 import { Cases } from "./screens/Cases";
+import { isStartPath, safeReturnPath } from "./lib/returnTo";
 import { Item } from "./screens/Item";
 import { SignIn } from "./screens/SignIn";
 import { WhyLinked } from "./screens/WhyLinked";
@@ -85,8 +86,31 @@ function Signed({
   onLeave: () => void;
 }) {
   const nav = useNav();
+  // The page the officer asked for, kept while they sign in. An address that is not a path inside this app
+  // is dropped, and sign-in then opens My cases (T-006, reviewed by Dutta).
+  const wanted = useRef<string>();
   if (!state) {
-    return <SignIn session={session} lang={lang} setLang={setLang} sessionEnded={sessionEnded} />;
+    wanted.current =
+      safeReturnPath(`${window.location.pathname}${window.location.search}`) ?? "/cases";
+  }
+  const back = wanted.current;
+  const signedIn = state !== undefined;
+  useEffect(() => {
+    if (!signedIn || back === undefined) return;
+    wanted.current = undefined;
+    if (`${window.location.pathname}${window.location.search}` !== back) nav.replace(back);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signedIn]);
+  if (!state) {
+    return (
+      <SignIn
+        session={session}
+        lang={lang}
+        setLang={setLang}
+        sessionEnded={sessionEnded}
+        needed={back !== undefined && !isStartPath(back)}
+      />
+    );
   }
   return (
     <AppContext.Provider

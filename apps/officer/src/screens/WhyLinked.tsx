@@ -260,7 +260,12 @@ export function WhyLinked({ linkId, from }: { linkId: string; from: string | und
                   ))
                 : null}
               <ReasonList support={content.support} against={content.against} />
-              {content.sources.length > 0 ? <EvidenceSource sources={content.sources} /> : null}
+              {content.sources.length > 0 ? (
+                <>
+                  <EvidenceSource sources={content.sources} />
+                  <p className="tx-body">{tt("why.sourcesHelp")}</p>
+                </>
+              ) : null}
               <MoreDetail>
                 <p className="tx-body">
                   {tt("why.moreScore", {
@@ -284,6 +289,9 @@ export function WhyLinked({ linkId, from }: { linkId: string; from: string | und
               </MoreDetail>
               {link.state === "AUTO" && canUndo ? (
                 <p className="tx-body">{tt("why.autoNote")}</p>
+              ) : null}
+              {link.state === "AUTO" && canConfirm && !canUndo ? (
+                <p className="tx-body">{tt("why.autoAskSupervisor")}</p>
               ) : null}
               {blocked ? <Message kind="info">{tt(blocked)}</Message> : null}
               {busy ? <Loading label={tt("why.saving")} /> : null}
