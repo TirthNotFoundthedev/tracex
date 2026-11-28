@@ -82,9 +82,10 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
   const area = params.get("area") ?? undefined;
   const old = params.get("old") === "1" && state === "SUGGESTED";
 
+  // The strongest links come first: the list is read for priority (T-010). "down" is high to low.
   const [sort, setSort] = useState<{ id: SortId; dir: "up" | "down" }>({
-    id: "waiting",
-    dir: "up",
+    id: "strength",
+    dir: "down",
   });
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [places, setPlaces] = useState<{ value: string; label: string }[]>([]);
@@ -275,8 +276,16 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
         {
           id: "reason",
           header: t("queue.col.mainReason", lang),
-          cell: (r: Item) =>
-            renderTemplate(r.main_reason.template_key, r.main_reason.params, lang) ?? "",
+          cell: (r: Item) => {
+            // One line keeps the row short; the full words are in the title and in the link panel.
+            const text =
+              renderTemplate(r.main_reason.template_key, r.main_reason.params, lang) ?? "";
+            return (
+              <span className="admin-cell-clip" title={text}>
+                {text}
+              </span>
+            );
+          },
         },
         {
           id: "waiting",
@@ -361,7 +370,14 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
             <p className="admin-body">
               {t(state === "REJECTED" ? "queue.rejected.intro" : "queue.undone.intro", lang)}
             </p>
-          ) : null}
+          ) : (
+            <div className="admin-sortnote">
+              <p className="admin-hint">{t("queue.levels", lang)}</p>
+              <p className="admin-hint" data-testid="sort-line">
+                {t(`queue.sorted.${sort.id}.${sort.dir}` as AnyMessageKey, lang)}
+              </p>
+            </div>
+          )}
           {load.items.length === 0 ? (
             <EmptyState
               title={t(

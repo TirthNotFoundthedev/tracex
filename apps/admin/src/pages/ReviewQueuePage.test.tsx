@@ -1262,3 +1262,71 @@ test("a phone asks for 10 links at a time, a desktop for 50", async () => {
     window.innerWidth = wide;
   }
 });
+
+// ---- T-010: priority, explained levels, shorter rows
+
+function listCalls(calls: { method: string; path: string }[], urls: URL[]) {
+  void calls;
+  return urls.filter((u) => u.searchParams.get("limit") === "50");
+}
+
+function watched(rows: unknown[]) {
+  const urls: URL[] = [];
+  const routes: Routes = {
+    "GET /review-queue": ({ url }) => {
+      urls.push(new URL(url));
+      return json(200, { items: rows, next_cursor: null, total: rows.length });
+    },
+    "GET /jurisdictions": places,
+  };
+  return { urls, routes };
+}
+
+test("the waiting list opens with the strongest links first (T-010)", async () => {
+  const { urls, routes } = watched([item()]);
+  open(routes);
+  await screen.findAllByText("24/118");
+  const asked = listCalls([], urls)[0];
+  expect(asked?.searchParams.get("sort")).toBe("score");
+  expect(asked?.searchParams.get("order")).toBe("desc");
+});
+
+test("a line says how the list is sorted, and follows a click on another column (T-010)", async () => {
+  open(watched([item()]).routes);
+  expect(await screen.findByText("Sorted by strength: strongest first.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Sort by Waiting since" }));
+  expect(await screen.findByText("Sorted by waiting time: longest waiting first.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Sort by Waiting since" }));
+  expect(await screen.findByText("Sorted by waiting time: newest first.")).toBeTruthy();
+});
+
+test("the two levels are explained in words above the list (T-010)", async () => {
+  open(watched([item()]).routes);
+  await screen.findAllByText("24/118");
+  expect(
+    screen.getByText(
+      "Strong match: the system joined these items itself. Possible match: a person must check the link. The score runs from 0 to 100.",
+    ),
+  ).toBeTruthy();
+});
+
+test("the sort line and the level words are in Hindi too (T-010)", async () => {
+  open(watched([item()]).routes, "hi");
+  await screen.findAllByText("24/118");
+  expect(screen.getByText(t("queue.sorted.strength.down", "hi"))).toBeTruthy();
+  expect(screen.getByText(t("queue.levels", "hi"))).toBeTruthy();
+});
+
+test("decided lists do not show the strength line (T-010)", async () => {
+  open(queue({ REJECTED: [rejectedRow()] }), "en", "/review?show=rejected");
+  await screen.findAllByText("24/118");
+  expect(screen.queryByText(/^Sorted by/)).toBeNull();
+});
+
+test("the main reason is one clipped line with the full words on hover (T-010)", async () => {
+  open(watched([item()]).routes);
+  await screen.findAllByText("24/118");
+  const clipped = document.querySelector("td .admin-cell-clip");
+  expect(clipped).not.toBeNull();
+  expect(clipped?.getAttribute("title")).toBe(clipped?.textContent);
+});
