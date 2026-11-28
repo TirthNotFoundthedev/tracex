@@ -19,6 +19,7 @@ import { FailureView } from "../components/FailureView";
 import { panelContent, groupPhone } from "../explain";
 import { dateOnly } from "../format";
 import { t, type Language, type MessageKey } from "../i18n";
+import { strengthOfBand } from "../strength";
 import { lastDecision, reopeningOf, roleLabel, type Actor } from "../linkHistory";
 
 type LinkDetail = components["schemas"]["LinkDetail"];
@@ -239,7 +240,7 @@ export function LinkPanel({ api, lang, linkId, position, onBack, onOpen }: LinkP
   const blocked = anyAction ? undefined : blockedKey(detail);
   const decided = detail.state === "REJECTED" || detail.state === "UNDONE";
   const suggested = detail.state === "SUGGESTED";
-  const strength = detail.state === "AUTO" || detail.state === "CONFIRMED" ? "strong" : "possible";
+  const strength = strengthOfBand(detail.band);
   const primary = canConfirm ? "confirm" : canUndo ? "undo" : canReopen ? "reopen" : undefined;
   const variant = (which: string) => (primary === which ? "primary" : "secondary");
   const record = (id: string) => explanation.records.find((r) => r.case_id === id);

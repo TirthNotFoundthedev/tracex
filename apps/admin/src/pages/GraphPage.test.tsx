@@ -483,3 +483,38 @@ test("Hindi shows the Show network button", async () => {
   open(routes(), "SENIOR", "hi");
   expect(screen.getByRole("button", { name: "नेटवर्क दिखाएँ" })).toBeTruthy();
 });
+
+// ------------------------------------------------------------------ T-009
+
+test("a waiting link in the high band is drawn and listed as strong; a medium-band one as possible", async () => {
+  open(
+    routes({
+      [`GET /entities/${E1}/graph`]: json(
+        200,
+        graph({
+          edges: [
+            {
+              link_id: LINK,
+              state: "SUGGESTED",
+              band: "HIGH",
+              from_entity_id: E1,
+              to_entity_id: E2,
+            },
+            {
+              link_id: LINK2,
+              state: "SUGGESTED",
+              band: "MEDIUM",
+              from_entity_id: E1,
+              to_entity_id: E3,
+            },
+          ],
+        }),
+      ),
+    }),
+  );
+  await showNetwork();
+  const words = [...document.querySelectorAll(".tx-graph__edge-label")].map((e) => e.textContent);
+  expect(words).toContain("Strong");
+  expect(words).toContain("Possible");
+  expect(words.filter((w) => w === "Strong")).toHaveLength(1);
+});
