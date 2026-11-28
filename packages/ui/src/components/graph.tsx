@@ -463,14 +463,24 @@ function GraphCanvasInner({
                     )}
                     <NodeBody shape={shape} selected={selected} />
                     {shownLabels.has(node.id) || focusedId === node.id ? (
-                      <text
-                        className="tx-graph__label"
-                        y={restricted ? 42 : 46}
-                        textAnchor="middle"
-                        data-selected={selected ? "true" : undefined}
-                      >
-                        {shortLabel(labelText(node))}
-                      </text>
+                      <>
+                        {/* Paper box: a link line that runs under the label must not show between the letters. */}
+                        <rect
+                          className="tx-graph__label-bg"
+                          x={-(labelHalfWidth(labelText(node)) + 4)}
+                          y={(restricted ? 42 : 46) - 15}
+                          width={labelHalfWidth(labelText(node)) * 2 + 8}
+                          height={20}
+                        />
+                        <text
+                          className="tx-graph__label"
+                          y={restricted ? 42 : 46}
+                          textAnchor="middle"
+                          data-selected={selected ? "true" : undefined}
+                        >
+                          {shortLabel(labelText(node))}
+                        </text>
+                      </>
                     ) : null}
                   </g>
                 );
