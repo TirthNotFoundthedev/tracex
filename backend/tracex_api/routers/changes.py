@@ -202,6 +202,14 @@ def _current_coverage(ctx: Ctx, user: Row) -> dict[str, Any]:
     }
 
 
+def _scope_of(ctx: Ctx, subject: Row) -> dict[str, Any]:
+    """The subject's role with the district (district roles) or the coverage (SENIOR)."""
+    if subject["role"] == "SENIOR":
+        return {"role": subject["role"], "coverage": _current_coverage(ctx, subject)}
+    district = str(subject["district_id"]) if subject["district_id"] else None
+    return {"role": subject["role"], "district_id": district}
+
+
 def _current_value(ctx: Ctx, kind: str, subject: Row | None, new: dict[str, Any]) -> Any:
     if kind == "THRESHOLDS":
         row = one(
@@ -211,24 +219,21 @@ def _current_value(ctx: Ctx, kind: str, subject: Row | None, new: dict[str, Any]
         return {"high_min": float(row["high_min"]), "medium_min": float(row["medium_min"])}
     if subject is None:
         return None
+    # Every change with a subject records the subject's role and district (coverage for a
+    # SENIOR) next to what it changes: approvers are chosen from that scope, so a change goes
+    # stale when the subject moves or changes role while it waits (TIR-88).
+    scope = _scope_of(ctx, subject)
     if kind in ("USER_ENABLE", "USER_DISABLE"):
-        return {"active": subject["active"]}
-    # The old value holds what decides who may approve, so a change goes stale when the
-    # subject moves district or changes role while it waits (TIR-88).
-    district = str(subject["district_id"]) if subject["district_id"] else None
-    if kind == "USER_ROLE":
-        return {"role": subject["role"], "district_id": district}
-    if kind == "USER_JURISDICTION":
-        if subject["role"] == "SENIOR":
-            return {"role": subject["role"], "coverage": _current_coverage(ctx, subject)}
-        return {"role": subject["role"], "district_id": district}
+        return {"active": subject["active"], **scope}
+    if kind in ("USER_ROLE", "USER_JURISDICTION"):
+        return scope
     if kind in ("ASSIGNMENT_ADD", "ASSIGNMENT_REMOVE"):
         row = one(
             ctx.conn,
             "SELECT active FROM case_assignments WHERE case_id = %s AND user_id = %s",
             (as_uuid(str(new.get("case_id"))), subject["id"]),
         )
-        return {"assigned": bool(row and row["active"])}
+        return {"assigned": bool(row and row["active"]), **scope}
     return None
 
 

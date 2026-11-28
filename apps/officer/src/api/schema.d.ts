@@ -882,7 +882,7 @@ export interface paths {
     /**
      * Approve a pending change and apply it
      * @description The approver presents the `change_hash` they saw. A changed proposal is a new record needing new approval
-     *     (409 `CHANGE_HASH_STALE`). If the current value no longer equals `old_value`, 409 `OLD_VALUE_CHANGED`; for a coverage change the current value is the user's whole coverage. `old_value` of a role change holds the role and the district, and that of a jurisdiction change holds the role with the district or coverage, so a change goes stale when the user moves district or changes role while it waits.
+     *     (409 `CHANGE_HASH_STALE`). If the current value no longer equals `old_value`, 409 `OLD_VALUE_CHANGED`; for a coverage change the current value is the user's whole coverage. Every change with a subject user records that user's role with the district (or, for a SENIOR, the coverage) in `old_value`, so a change goes stale when the user moves, is promoted or changes role while it waits.
      *     Disabling or moving the last SENIOR able to approve a jurisdiction is refused (409 `LAST_APPROVER`). Not the
      *     proposer and not the subject (403). Applying a change that alters a user's role, jurisdiction, assignment or
      *     active flag bumps that user's `authz_version`: old tokens 401, refresh tokens revoked, grants closed.
@@ -2725,7 +2725,7 @@ export interface components {
         "application/json": components["schemas"]["Error"];
       };
     };
-    /** @description The state does not allow it (invalid transition, stale hash, cooldown, last approver, run in progress), or the request waited too long for a lock (`BUSY`, with `Retry-After`; nothing was applied and the same request can be sent again). */
+    /** @description The state does not allow it (invalid transition, stale hash, cooldown, last approver, run in progress), or the request waited too long for a lock (`BUSY`, with `Retry-After`; nothing was applied and the same request can be sent again). A request that was saved is never answered `BUSY`, and a refused request whose audit row could not be written answers 500, not `BUSY`. */
     Conflict: {
       headers: {
         [name: string]: unknown;

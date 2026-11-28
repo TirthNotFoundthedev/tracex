@@ -32,13 +32,18 @@ STATEMENT_TIMEOUT_MS = 30000
 IDLE_IN_TRANSACTION_TIMEOUT_MS = 60000
 
 
-def connect(url: str, autocommit: bool = False, limits: bool = False) -> Conn:
+def connect(
+    url: str, autocommit: bool = False, limits: bool = False, wait_for_locks: bool = False
+) -> Conn:
     """A connection. `limits=True` sets the three bounds above; the API uses it for every
-    request and for the separate append of denial rows."""
+    request. `wait_for_locks=True` drops only the lock timeout, for the separate append of
+    denial rows: that row must be written, so it waits for the audit lock (the statement
+    timeout still bounds the wait)."""
     if not limits:
         return psycopg.connect(url, row_factory=dict_row, autocommit=autocommit)
+    lock_ms = 0 if wait_for_locks else REQUEST_LOCK_TIMEOUT_MS
     options = (
-        f"-c lock_timeout={int(REQUEST_LOCK_TIMEOUT_MS)} "
+        f"-c lock_timeout={int(lock_ms)} "
         f"-c statement_timeout={int(STATEMENT_TIMEOUT_MS)} "
         f"-c idle_in_transaction_session_timeout={int(IDLE_IN_TRANSACTION_TIMEOUT_MS)}"
     )

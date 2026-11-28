@@ -196,7 +196,7 @@ def test_the_denial_audit_append_is_bounded_too(
 
     monkeypatch.setattr(context, "connect", spy, raising=True)
     context._append_independent(world.api.client.app.state.tracex, [])  # type: ignore[attr-defined]
-    assert calls == [{"limits": True}]
+    assert calls == [{"limits": True, "wait_for_locks": True}]
 
 
 # F3: a lock wait answers a retryable 409 BUSY, not a 500.

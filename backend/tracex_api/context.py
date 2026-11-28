@@ -41,6 +41,11 @@ logger = logging.getLogger(__name__)
 # Seconds a client is told to wait before it sends a request again after a 409 BUSY.
 BUSY_RETRY_AFTER_S = 2
 
+
+class AuditWriteFailed(Exception):
+    """A denial row could not be written; answered as 500, never as BUSY."""
+
+
 ALL_OFFICERS = frozenset({"JUNIOR", "INVESTIGATOR", "SUPERVISOR", "SENIOR"})
 EVERY_ROLE = ALL_OFFICERS | {"ADMIN"}
 
@@ -524,11 +529,26 @@ async def api_error_handler(request: Request, exc: ApiError) -> JSONResponse:
 
 
 def _append_independent(state: AppState, events: Sequence[AuditEvent]) -> None:
-    """W3: denials and auth failures are appended in their own transaction."""
-    with connect(state.settings.database_url, limits=True) as conn:
-        for event in events:
-            audit.append(conn, event)
-        conn.commit()
+    """W3: denials and auth failures are appended in their own transaction. The row must not
+    be lost, so this connection waits for the audit lock (no lock timeout) and a lock error is
+    retried. If the row still cannot be written the request answers 500 and the failure is
+    logged: never BUSY, which would say that nothing happened and invite a silent retry."""
+    last: Exception | None = None
+    for _attempt in range(3):
+        try:
+            with connect(state.settings.database_url, limits=True, wait_for_locks=True) as conn:
+                for event in events:
+                    audit.append(conn, event)
+                conn.commit()
+            return
+        except (pg_errors.LockNotAvailable, pg_errors.DeadlockDetected) as exc:
+            last = exc
+    logger.error(
+        "audit rows for a refused request were not written: %s",
+        sorted({e.event_type for e in events}),
+        exc_info=last,
+    )
+    raise AuditWriteFailed from last
 
 
 async def validation_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
