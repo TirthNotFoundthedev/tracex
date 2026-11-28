@@ -164,7 +164,7 @@ export interface paths {
     };
     /**
      * One entity with its visible links and stubs
-     * @description `links` are ALLOW links (at most 50, newest first; page the rest with `GET /links?entity_id=`). `stubs` are one per hidden link, same shape whatever the link state, ordered by `stub_id`, after the visible items. A stub never carries far-side fields. Under a grant (`via_grant` true) the far entity shows only the granted link: `link_count` 1, `has_hidden_connection` false, `needs_review` false, `stubs` empty, provenance only for the cited lines.
+     * @description `links` are ALLOW links (at most 50, newest first; page the rest with `GET /links?entity_id=`). `stubs` hold at most one stub for the entity, however many links are hidden (all hidden matches collapse into one restricted marker, so the response never gives their number); it has the same shape whatever the state of the link it stands for, and comes after the visible items. A stub never carries far-side fields. Under a grant (`via_grant` true) the far entity shows only the granted link: `link_count` 1, `has_hidden_connection` false, `needs_review` false, `stubs` empty, provenance only for the cited lines.
      */
     get: operations["getEntity"];
     put?: never;
@@ -229,7 +229,7 @@ export interface paths {
     };
     /**
      * Links the caller may see, plus stubs for those they may not
-     * @description ALLOW links first, then stubs ordered by `stub_id`. Stubs appear only for links with an end on a visible entity of the caller. **The stub set never depends on `state` or `entity_type`**: those filters narrow the visible links only, so stub counts cannot reveal the state of a hidden link. `total` counts ALLOW links only. Rejected and undone links are listed only when `state` asks for them. For decision work use `GET /review-queue`.
+     * @description ALLOW links first, then stubs ordered by `stub_id`. Stubs appear only for links with an end on a visible entity of the caller, and there is at most one stub per such entity, however many of its links are hidden. **The stub set never depends on `state` or `entity_type`**: those filters narrow the visible links only, so stub counts cannot reveal the state of a hidden link. `total` counts ALLOW links only. Rejected and undone links are listed only when `state` asks for them. For decision work use `GET /review-queue`.
      */
     get: operations["listLinks"];
     put?: never;
@@ -406,7 +406,7 @@ export interface paths {
      * @description Nodes and edges within `depth` hops over ALLOW links, capped at `limit` nodes (default 150, nearest first;
      *     `truncated` says so). A hidden link is an unlabelled leaf stub with no far-side edges. Degree counts ALLOW
      *     edges only.
-     *     Traversal runs over ALLOW edges only and is pruned at the first hidden edge; it is never a filter applied afterwards, so an entity reachable only through a hidden link does not appear. `truncated` is computed after pruning.
+     *     A node has at most one stub, however many hidden edges it has. Traversal runs over ALLOW edges only and is pruned at the first hidden edge; it is never a filter applied afterwards, so an entity reachable only through a hidden link does not appear. `truncated` is computed after pruning.
      */
     get: operations["getEntityGraph"];
     put?: never;
@@ -453,7 +453,7 @@ export interface paths {
      * Paths of active links leading out of an entity, as this viewer may see them
      * @description Each path is a list of segments over active links, up to `max_hops`. A segment is VISIBLE (link and far entity)
      *     or STUB; a stub ends its path: nothing beyond a hidden segment is listed. Path ids are random per response.
-     *     Paths are built over ALLOW edges and end at the first hidden segment.
+     *     Paths are built over ALLOW edges and end at the first hidden segment; one terminal stub per visible path prefix, however many hidden links leave that entity.
      */
     get: operations["getEntityPaths"];
     put?: never;
@@ -1149,7 +1149,7 @@ export interface components {
       masked: boolean;
       /** @description ALLOW links only. */
       link_count: number;
-      /** @description True when at least one stub exists for this entity. */
+      /** @description True when at least one hidden link exists for this entity. It is a yes or no; the number of hidden links or cases is never given. */
       has_hidden_connection: boolean;
       /** @description An ALLOW SUGGESTED link waits on this entity. */
       needs_review: boolean;
@@ -1302,7 +1302,7 @@ export interface components {
     /** @enum {string} */
     StubRequestState: "NONE" | "PENDING" | "DENIED" | "EXPIRED";
     /**
-     * @description One hidden link, same shape whatever its state. It never carries a far case id, number, title, district or
+     * @description The restricted marker of an entity: all of its hidden links collapse into this one stub, and it stands for the hidden link with the lowest link id (a choice that carries no information). Same shape whatever that link's state. It never carries a far case id, number, title, district or
      *     officer; a far entity id, type, name or value; or a link id, state, score, band, tier, signals, evidence count,
      *     creation time or run id.
      */
