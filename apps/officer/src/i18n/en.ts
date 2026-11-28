@@ -24,7 +24,7 @@ export const en = {
   "signIn.missing": "Please write your user ID and your password.",
   "signIn.error": "We could not sign you in. Check your user ID and password.",
   "signIn.tooManyTries": "Too many tries. Please wait 15 minutes, then try again.",
-  "signIn.tryAgain": "Try again",
+  "signIn.needed": "Please sign in to open this page. You will go back to it after you sign in.",
 
   // O2 My cases
   "cases.title": "My cases",
@@ -55,8 +55,9 @@ export const en = {
   "case.alsoIn.other": "Also in {n} cases",
   "case.onlyHere": "Only in this case",
   "case.org": "Organisation",
-  "case.hiddenConnection": "Also in a case you cannot see",
+  "case.hiddenConnection": "Also in another police area",
   "case.pleaseCheck": "Please check",
+  "case.upiId": "UPI ID",
 
   // O4 Item
   "item.typeIn.person": "Person in Case {number}",
@@ -70,7 +71,7 @@ export const en = {
   "also.title": "Also appears in",
   "also.intro": "{value} also appears in these cases.",
   "also.caseLine": "Case {number}, {title}",
-  "also.whyLinked": "Why was this linked?",
+  "also.whyLinked": "See why they are linked",
   "also.checkThis": "Check this",
   "also.empty": "There are no other cases to show.",
   "also.emptyHint": "It is only in this case so far. Go back to the case to see its other items.",
@@ -79,10 +80,14 @@ export const en = {
   "why.titleStrong": "Why these are linked",
   "why.titlePossible": "Please check this link",
   "why.confirm": "Confirm they are the same",
-  "why.reject": "Reject this link",
+  "why.reject": "They are not the same",
   "why.undo": "Undo this link",
   "why.reopen": "Open this link again",
   "why.autoNote": "This was linked automatically. You can undo it if it is wrong.",
+  "why.autoAskSupervisor":
+    "This was linked automatically. If they are not the same, ask a supervisor to undo it.",
+  "why.sourcesHelp":
+    "FIR is the police report. CDR is the phone company's call record. Line is the line number in that paper.",
   "why.saving": "Saving your decision...",
   "why.cannot.lookOnly":
     "You can look at this link but not decide it. Ask your investigating officer or supervisor.",
@@ -123,6 +128,9 @@ export const en = {
   "restricted.title": "Another police area",
   "restricted.body": "{item} also appears in a case in another police area.",
   "restricted.cannotSee": "You cannot see that case.",
+  "restricted.whyNoReason": "We do not show why it matches. That would show the other case.",
+  "restricted.howToSee": "To see the case and the reason, ask for access.",
+  "restricted.waitForAnswer": "To see the case and the reason, wait for the answer.",
   "restricted.ask": "Ask for access",
   "restricted.pending": "Request sent on {date}. We will tell you when it is decided.",
   "restricted.refused": "Access was not given.",
@@ -134,6 +142,8 @@ export const en = {
   // O10 Ask for access
   "access.title": "Ask for access",
   "access.intro": "Tell the other police area why you need to see this case.",
+  "access.who": "A supervisor or senior officer of that police area decides.",
+  "access.once": "Send it once. You do not need to send it again.",
   "access.reasonLabel": "Your reason",
   "access.reasonHint": "10 to 500 characters. Do not write names or phone numbers.",
   "access.send": "Send request",
@@ -145,6 +155,9 @@ export const en = {
 
   // O11 Request sent
   "sent.message": "Request sent. We will tell you when it is decided.",
+  "sent.who": "A supervisor or senior officer of the other police area decides.",
+  "sent.where": "You will see the answer on My cases and on the item.",
+  "sent.expires": "A request ends after 7 days with no answer. You can then ask again.",
   "sent.back": "Back to this case",
 
   // O12 States
@@ -171,6 +184,12 @@ export const en = {
   "item.fact.dob": "Date of birth",
   "item.fact.gender": "Gender",
   "item.fact.relative": "Relative",
+  "item.fact.relative_name": "Relative",
+  "item.fact.role": "Part in the case",
+  "item.fact.locality": "Area",
+  "item.fact.district": "District",
+  "item.fact.aliases": "Also written as",
+  "item.fact.ifsc": "Bank branch code",
   "why.moreScore": "Match score: {score} (out of 100). Strong match starts at {high}.",
   "why.rawValue": "Case {number}, as written: {text}",
 } as const;

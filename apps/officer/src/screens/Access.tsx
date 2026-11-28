@@ -73,6 +73,8 @@ export function AskForAccess({ stubId, from }: { stubId: string; from: string | 
   return (
     <Screen title={tt("access.title")}>
       <p className="tx-body">{tt("access.intro")}</p>
+      <p className="tx-body">{tt("access.who")}</p>
+      <p className="tx-body">{tt("access.once")}</p>
       {cooldown ? (
         <Message
           kind="error"
@@ -119,6 +121,9 @@ export function RequestSent({ from }: { from: string | undefined }) {
   return (
     <Screen title={tt("access.title")}>
       <Message kind="success">{tt("sent.message")}</Message>
+      <p className="tx-body">{tt("sent.who")}</p>
+      <p className="tx-body">{tt("sent.where")}</p>
+      <p className="tx-body">{tt("sent.expires")}</p>
       <div className="tx-actions">
         <Button variant="primary" onClick={() => void backToCase(client, from, nav)}>
           {tt("sent.back")}

@@ -19,7 +19,7 @@ export const hi: Record<keyof typeof en, string> = {
   "signIn.missing": "कृपया अपना यूज़र आईडी और पासवर्ड लिखें।",
   "signIn.error": "हम आपको साइन इन नहीं कर सके। अपना यूज़र आईडी और पासवर्ड जाँचें।",
   "signIn.tooManyTries": "बहुत बार कोशिश हो चुकी है। 15 मिनट रुकें, फिर कोशिश करें।",
-  "signIn.tryAgain": "फिर कोशिश करें",
+  "signIn.needed": "इस पेज को खोलने के लिए साइन इन करें। साइन इन के बाद आप इसी पेज पर लौटेंगे।",
 
   // O2 My cases
   "cases.title": "मेरे मामले",
@@ -50,8 +50,9 @@ export const hi: Record<keyof typeof en, string> = {
   "case.alsoIn.other": "{n} और मामलों में भी है",
   "case.onlyHere": "सिर्फ़ इस मामले में",
   "case.org": "संस्था",
-  "case.hiddenConnection": "ऐसे मामले में भी है जो आप नहीं देख सकते",
+  "case.hiddenConnection": "दूसरे थाना क्षेत्र में भी है",
   "case.pleaseCheck": "कृपया जाँचें",
+  "case.upiId": "UPI आईडी",
 
   // O4 Item
   "item.typeIn.person": "मामला {number} का व्यक्ति",
@@ -65,7 +66,7 @@ export const hi: Record<keyof typeof en, string> = {
   "also.title": "यह यहाँ भी है",
   "also.intro": "{value} इन मामलों में भी है।",
   "also.caseLine": "मामला {number}, {title}",
-  "also.whyLinked": "यह क्यों जोड़ा गया?",
+  "also.whyLinked": "देखें कि ये क्यों जुड़े हैं",
   "also.checkThis": "इसे जाँचें",
   "also.empty": "दिखाने के लिए कोई और मामला नहीं है।",
   "also.emptyHint":
@@ -75,10 +76,14 @@ export const hi: Record<keyof typeof en, string> = {
   "why.titleStrong": "ये क्यों जुड़े हैं",
   "why.titlePossible": "कृपया इस लिंक को जाँचें",
   "why.confirm": "पुष्टि करें कि यह वही है",
-  "why.reject": "यह लिंक अस्वीकार करें",
+  "why.reject": "ये वही नहीं हैं",
   "why.undo": "यह लिंक वापस लें",
   "why.reopen": "इस लिंक को फिर से खोलें",
   "why.autoNote": "यह अपने आप जुड़ा था। गलत हो तो आप इसे वापस ले सकते हैं।",
+  "why.autoAskSupervisor":
+    "यह अपने आप जुड़ा था। ये वही नहीं हैं तो पर्यवेक्षक से इसे वापस लेने को कहें।",
+  "why.sourcesHelp":
+    "FIR यानी पुलिस की रिपोर्ट। CDR यानी फ़ोन कंपनी का कॉल रिकॉर्ड। लाइन यानी उस काग़ज़ की लाइन का नंबर।",
   "why.saving": "आपका फ़ैसला सेव हो रहा है...",
   "why.cannot.lookOnly":
     "आप इस लिंक को देख सकते हैं, पर फ़ैसला नहीं कर सकते। अपने जाँच अधिकारी या पर्यवेक्षक से कहें।",
@@ -120,6 +125,9 @@ export const hi: Record<keyof typeof en, string> = {
   "restricted.title": "दूसरा थाना क्षेत्र",
   "restricted.body": "{item} दूसरे थाना क्षेत्र के एक मामले में भी है।",
   "restricted.cannotSee": "आप वह मामला नहीं देख सकते।",
+  "restricted.whyNoReason": "हम मिलान का कारण नहीं दिखाते। इससे दूसरा मामला दिख जाएगा।",
+  "restricted.howToSee": "मामला और कारण देखने के लिए पहुँच माँगें।",
+  "restricted.waitForAnswer": "मामला और कारण देखने के लिए जवाब का इंतज़ार करें।",
   "restricted.ask": "पहुँच माँगें",
   "restricted.pending": "अनुरोध {date} को भेजा गया। फ़ैसला होने पर हम आपको बताएँगे।",
   "restricted.refused": "पहुँच नहीं दी गई।",
@@ -131,6 +139,8 @@ export const hi: Record<keyof typeof en, string> = {
   // O10 Ask for access
   "access.title": "पहुँच माँगें",
   "access.intro": "दूसरे थाना क्षेत्र को बताएँ कि आपको यह मामला क्यों देखना है।",
+  "access.who": "उस थाना क्षेत्र के पर्यवेक्षक या वरिष्ठ अधिकारी फ़ैसला करते हैं।",
+  "access.once": "इसे एक बार भेजें। दोबारा भेजने की ज़रूरत नहीं है।",
   "access.reasonLabel": "आपका कारण",
   "access.reasonHint": "10 से 500 अक्षर। लोगों के नाम या फ़ोन नंबर न लिखें।",
   "access.send": "अनुरोध भेजें",
@@ -142,6 +152,9 @@ export const hi: Record<keyof typeof en, string> = {
 
   // O11 Request sent
   "sent.message": "अनुरोध भेज दिया गया। फ़ैसला होने पर हम आपको बताएँगे।",
+  "sent.who": "दूसरे थाना क्षेत्र के पर्यवेक्षक या वरिष्ठ अधिकारी फ़ैसला करते हैं।",
+  "sent.where": "जवाब आपको मेरे मामले में और इस चीज़ पर दिखेगा।",
+  "sent.expires": "7 दिन में जवाब न आए तो अनुरोध खत्म हो जाता है। फिर आप दोबारा माँग सकते हैं।",
   "sent.back": "इस मामले पर वापस जाएँ",
 
   // O12 States
@@ -168,6 +181,12 @@ export const hi: Record<keyof typeof en, string> = {
   "item.fact.dob": "जन्म तिथि",
   "item.fact.gender": "लिंग",
   "item.fact.relative": "रिश्तेदार",
+  "item.fact.relative_name": "रिश्तेदार",
+  "item.fact.role": "मामले में भूमिका",
+  "item.fact.locality": "इलाका",
+  "item.fact.district": "ज़िला",
+  "item.fact.aliases": "इस नाम से भी लिखा गया",
+  "item.fact.ifsc": "बैंक शाखा कोड",
   "why.moreScore": "मिलान स्कोर: {score} (100 में से)। पक्का मिलान {high} से शुरू होता है।",
   "why.rawValue": "मामला {number}, जैसा लिखा है: {text}",
 };
