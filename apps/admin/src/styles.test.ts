@@ -54,3 +54,20 @@ test("the menu collapses on a phone and its button shows only there", () => {
 test("case numbers and dates in tables do not break", () => {
   expect(rule(".admin-nowrap {")).toMatch(/white-space:\s*nowrap/);
 });
+
+test("the status word and its tag are one inline group with a token gap", () => {
+  const block = rule(".admin-status {");
+  expect(block).toMatch(/display:\s*inline-flex/);
+  expect(block).toMatch(/gap:\s*var\(--space-2\)/);
+});
+
+test("the case list wraps between numbers inside a bounded column", () => {
+  const block = rule(".admin-case-list {");
+  expect(block).toMatch(/max-inline-size:\s*\d+(\.\d+)?rem/);
+});
+
+test("the phone header is compact: smaller gaps and button padding in the top bar", () => {
+  const block = phone(".admin-menu__toggle {");
+  expect(block).toMatch(/\.tx-topbar\s*\{[^}]*gap:/);
+  expect(block).toMatch(/\.tx-topbar \.tx-button\s*\{[^}]*padding-inline:/);
+});

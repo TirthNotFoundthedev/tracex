@@ -875,3 +875,19 @@ test("Hindi: the page and the form draw in Hindi", async () => {
   expect(await screen.findByRole("button", { name: t("users.add", "hi") })).toBeTruthy();
   expect(screen.getByText(t("users.col.name", "hi"))).toBeTruthy();
 });
+
+// ------------------------------------------------------------------ TIR-95
+
+test("the status word and its tag sit in one group with the token gap, in Hindi too", async () => {
+  const fake = fakeApi({
+    "GET /users": page([ravi, meena, asha, off]),
+    "GET /pending-changes": page([change()]),
+    "GET /jurisdictions": jurisdictions,
+    "GET /roles": roles,
+  });
+  renderPage(<UsersPage api={fake.api} lang="hi" role="ADMIN" />, "hi");
+  const row = (await screen.findByText("Ravi Kumar")).closest("tr") as HTMLElement;
+  const group = row.querySelector(".admin-status") as HTMLElement;
+  expect(group).not.toBeNull();
+  expect(group.querySelector(".tx-badge")).not.toBeNull();
+});

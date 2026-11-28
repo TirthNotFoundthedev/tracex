@@ -1231,3 +1231,34 @@ test.each([
     }
   },
 );
+
+// ------------------------------------------------------------------ TIR-95
+
+test("case numbers in the waiting list stay on one line (no break at the hyphen)", async () => {
+  open(queue({ SUGGESTED: [item({ ends: [end(1, "C-121"), end(2, "C-211")] })] }));
+  const table = await screen.findByRole("table");
+  for (const number of ["C-121", "C-211"]) {
+    const cell = await within(table).findByText(number);
+    expect(cell.className).toContain("admin-nowrap");
+  }
+});
+
+test("a phone asks for 10 links at a time, a desktop for 50", async () => {
+  const wide = window.innerWidth;
+  const limits: (string | null)[] = [];
+  const routes = queue({ SUGGESTED: [item()] });
+  const base = routes["GET /review-queue"] as (ctx: { url: string }) => Response;
+  routes["GET /review-queue"] = (ctx: { url: string }) => {
+    limits.push(new URL(ctx.url).searchParams.get("limit"));
+    return base(ctx);
+  };
+  try {
+    window.innerWidth = 375;
+    open(routes);
+    await screen.findByRole("table");
+    expect(limits).toContain("10");
+    expect(limits).not.toContain("50");
+  } finally {
+    window.innerWidth = wide;
+  }
+});

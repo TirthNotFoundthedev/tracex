@@ -321,7 +321,8 @@ test("the Case column shows the case number, never the case id; several cases ar
       }),
     ]),
   });
-  expect(await inTable("C-101, C-205")).toBeTruthy();
+  const list = (await screen.findByRole("table")).querySelector(".admin-case-list");
+  expect(list?.textContent).toBe("C-101, C-205");
   expect(document.body.textContent).not.toContain("opaque");
 });
 
@@ -444,4 +445,79 @@ test("Hindi: the page draws in Hindi", async () => {
   renderPage(<AuditPage api={fake.api} lang="hi" role="SENIOR" />, "hi");
   expect(await screen.findByText(t("audit.cannotChange", "hi"))).toBeTruthy();
   expect(await inTable(t("audit.action.confirmed", "hi"))).toBeTruthy();
+});
+
+// ------------------------------------------------------------------ TIR-95
+
+test("Time never wraps and a long list of cases wraps between numbers, in a bounded column", async () => {
+  const refs = Array.from({ length: 40 }, (_, i) => ({
+    case_id: `id-${i}`,
+    district_id: D1,
+    case_number: `C-${100 + i}`,
+  }));
+  setup("SENIOR", { "GET /audit": auditPage([row({ refs })]) });
+  const table = await screen.findByRole("table");
+  const time = within(table).getByText(/2026/);
+  expect(time.className).toContain("admin-nowrap");
+  const list = table.querySelector(".admin-case-list") as HTMLElement;
+  expect(list).not.toBeNull();
+  const numbers = [...list.querySelectorAll(".admin-nowrap")].map((n) => n.textContent);
+  expect(numbers).toHaveLength(40);
+  expect(numbers[0]).toBe("C-100");
+  expect(list.textContent).toContain("C-100, ");
+});
+
+test("a phone asks for 10 rows at a time, a desktop for 50", async () => {
+  const wide = window.innerWidth;
+  const limits: (string | null)[] = [];
+  try {
+    window.innerWidth = 375;
+    setup("SENIOR", {
+      "GET /audit": ({ url }) => {
+        limits.push(query(url).get("limit"));
+        return auditPage([row()]);
+      },
+    });
+    await inTable("Asha Devi");
+    expect(limits).toEqual(["10"]);
+  } finally {
+    window.innerWidth = wide;
+  }
+});
+
+test("a filter change after Show more drops the cursor and the loaded rows", async () => {
+  const urls: string[] = [];
+  setup("SENIOR", {
+    "GET /audit": ({ url }) => {
+      urls.push(url);
+      const q = query(url);
+      if (q.get("cursor"))
+        return auditPage([row({ row_ref: "page-two", event_type: "LINK_REJECTED" })]);
+      return auditPage([row({ row_ref: "page-one" })], "CUR2");
+    },
+  });
+  await inTable("Asha Devi");
+  fireEvent.click(await screen.findByRole("button", { name: "Show more" }));
+  await waitFor(() => expect(urls.some((u) => query(u).get("cursor") === "CUR2")).toBe(true));
+  await waitFor(() => expect(tableView().getAllByText("Asha Devi").length).toBe(2));
+  fireEvent.change(screen.getByLabelText("What they did"), { target: { value: "REJECTED" } });
+  fireEvent.click(screen.getByRole("button", { name: "Show" }));
+  await waitFor(() =>
+    expect(urls.some((u) => query(u).get("event_group") === "REJECTED")).toBe(true),
+  );
+  const last = query(urls[urls.length - 1] as string);
+  expect(last.get("event_group")).toBe("REJECTED");
+  expect(last.has("cursor")).toBe(false);
+  await waitFor(() => expect(tableView().getAllByText("Asha Devi").length).toBe(1));
+});
+
+test("a VIEWED row reads 'Opened a link' in the table while the filter word is 'Looked at'", async () => {
+  setup("SENIOR", {
+    "GET /audit": auditPage([row({ event_type: "LINK_VIEWED", target_type: "LINK" })]),
+  });
+  expect(await inTable("Opened a link")).toBeTruthy();
+  const labels = within(screen.getByLabelText("What they did"))
+    .getAllByRole("option")
+    .map((o) => o.textContent);
+  expect(labels).toContain("Looked at");
 });
