@@ -1,4 +1,4 @@
-"""Ruleset constants of `engine-matching/1.1` (docs/specs/engine-matching.md sections 1, 3, 5).
+"""Ruleset constants of `engine-matching/1.2` (docs/specs/engine-matching.md sections 1, 3, 5).
 
 Weights, caps, the trap factor and the evidence catalogue are ruleset constants, never admin
 config; changing any of them bumps `RULESET_VERSION`. Only the band thresholds are admin
@@ -11,13 +11,15 @@ from enum import StrEnum
 
 from tracex_engine.graph import EntityType
 
-RULESET_VERSION = "engine-matching/1.1"
+RULESET_VERSION = "engine-matching/1.2"
 
 IDENTIFIER_TYPES = frozenset({EntityType.PHONE, EntityType.ACCOUNT, EntityType.VEHICLE})
 PARTY_TYPES = frozenset({EntityType.PERSON, EntityType.ORG})
 
-# Tier caps (section 3.1 for identifier pairs, section 5 for person and org pairs).
-IDENTIFIER_CAPS = {1: Decimal(100), 2: Decimal(55)}
+# Tier caps (section 3.1 for identifier pairs, section 5 for person and org pairs). One identical
+# identifier alone (ID_EXACT, Tier 1) stays below every allowed high_min (70): a family phone, a
+# reused SIM or a recycled number make one shared value weak proof (ruleset 1.2, TIR-101).
+IDENTIFIER_CAPS = {1: Decimal(65), 2: Decimal(55)}
 PARTY_CAPS = {1: Decimal(60), 2: Decimal(55), 3: Decimal(35)}
 
 TRAP_FACTOR = Decimal("0.2")
@@ -108,8 +110,9 @@ CATALOGUE: dict[str, EvidenceSpec] = {
     s.kind: s
     for s in (
         # 3.1 identifier pairs
-        _spec("ID_EXACT", 1, 100),
+        _spec("ID_EXACT", 1, 65),
         _spec("PHONE_TRANSPOSED", 2, 55),
+        _spec("ID_SAME_OWNER", 2, 30),
         _spec("ACCT_BANK_CONFLICT", None, 0, _VETO),
         # 3.2 person and org pairs, supporting
         _spec("SHARED_PHONE", 1, 45),
@@ -150,6 +153,8 @@ GATE_TEMPLATE_KEYS = {
     "G5": "match.gate.low_extraction",
     "G7": "match.gate.org_review_only",
 }
+# G3 on an identifier pair: only the identifier matches, nothing else in the two cases agrees.
+G3_IDENTIFIER = "match.gate.id_single_signal"
 G6_CONFLICT = "match.gate.cluster_conflict"
 G6_BRIDGE = "match.gate.cluster_bridge"
 G6_SAME_CASE = "match.gate.cluster_same_case"
