@@ -482,7 +482,7 @@ test("only Confirm is primary; Reject, Next one and Back are secondary", async (
   }
 });
 
-test("Confirm acts at once and sends the state the officer saw", async () => {
+test("Confirm, then Yes, confirm, sends the state the officer saw", async () => {
   const { calls } = open({
     ...queue({ SUGGESTED: [item(), item({ link_id: LINK2 })] }),
     [`GET /links/${LINK}`]: json(200, detail()),
@@ -496,6 +496,7 @@ test("Confirm acts at once and sends the state the officer saw", async () => {
   fireEvent.click(screen.getAllByRole("button", { name: "Open" })[0] as HTMLElement);
   await screen.findByText("Please check this link");
   fireEvent.click(button("Confirm they are the same"));
+  fireEvent.click(button("Yes, confirm"));
   expect(
     await screen.findByText("You confirmed this link. The two records are now shown as the same."),
   ).toBeTruthy();
@@ -773,6 +774,7 @@ test("a decision that finds the link gone shows not-found as well", async () => 
   );
   await screen.findByText("Please check this link");
   fireEvent.click(button("Confirm they are the same"));
+  fireEvent.click(button("Yes, confirm"));
   expect(await screen.findByText("We could not find this. Go back and try again.")).toBeTruthy();
 });
 
@@ -789,6 +791,7 @@ test("409 RUN_IN_PROGRESS uses the shared busy-system string", async () => {
   );
   await screen.findByText("Please check this link");
   fireEvent.click(button("Confirm they are the same"));
+  fireEvent.click(button("Yes, confirm"));
   expect(
     await screen.findByText("A matching run is in progress. Try again in a few minutes."),
   ).toBeTruthy();
@@ -807,6 +810,7 @@ test("409 STATE_MISMATCH says someone changed it and offers the list", async () 
   );
   await screen.findByText("Please check this link");
   fireEvent.click(button("Confirm they are the same"));
+  fireEvent.click(button("Yes, confirm"));
   expect(
     await screen.findByText("Someone changed this while you were looking. Please open it again."),
   ).toBeTruthy();
@@ -1174,6 +1178,7 @@ test("the link panel loads with the shared Loading text and saves with its own l
   renderPage(<Harness api={api} />);
   await screen.findByText("Please check this link");
   fireEvent.click(button("Confirm they are the same"));
+  fireEvent.click(button("Yes, confirm"));
   expect(await screen.findByText("Saving your decision...")).toBeTruthy();
   expect(screen.queryByText("Loading your details...")).toBeNull();
   await act(async () => finish());
@@ -1264,4 +1269,66 @@ test("the opened link of a waiting high-band pair is headed by its strength, wit
   expect(await screen.findByText("Why these are linked")).toBeTruthy();
   expect(screen.queryByText("Please check this link")).toBeNull();
   expect(screen.getByRole("button", { name: /Confirm/ })).toBeTruthy();
+});
+
+// ------------------------------------------------------------------ T-007: a check step before Confirm, Undo after it
+
+const confirmRoutes = (after: string[]): Routes => ({
+  ...queue({ SUGGESTED: [item(), item({ link_id: LINK2 })] }),
+  [`GET /links/${LINK}`]: json(200, detail()),
+  [`GET /links/${LINK}/explanation`]: json(200, explanation()),
+  [`POST /links/${LINK}/confirm`]: json(
+    200,
+    detail({ state: "CONFIRMED", allowed_actions: after }),
+  ),
+  [`POST /links/${LINK}/undo`]: json(200, detail({ state: "UNDONE", allowed_actions: ["REOPEN"] })),
+});
+
+test("Confirm first asks, and nothing is sent until the officer says yes; No, go back leaves it as it was", async () => {
+  const { calls } = open(confirmRoutes(["REJECT", "UNDO"]), "en", `/review/${LINK}`);
+  await screen.findByText("Please check this link");
+  fireEvent.click(button("Confirm they are the same"));
+  expect(screen.getByText("Confirm that they are the same?")).toBeTruthy();
+  expect(screen.getByText(/You can undo this afterwards/)).toBeTruthy();
+  expect(calls.some((c) => c.method === "POST")).toBe(false);
+  fireEvent.click(button("No, go back"));
+  expect(await screen.findByText("Please check this link")).toBeTruthy();
+  expect(calls.some((c) => c.method === "POST")).toBe(false);
+  fireEvent.click(button("Confirm they are the same"));
+  fireEvent.click(button("Yes, confirm"));
+  expect(
+    await screen.findByText("You confirmed this link. The two records are now shown as the same."),
+  ).toBeTruthy();
+  expect(sentBody(calls, `/links/${LINK}/confirm`)).toEqual({ expected_state: "SUGGESTED" });
+});
+
+test("after a confirm the answer allows Undo, so Undo this link is on the page and it asks for a reason", async () => {
+  const { calls } = open(confirmRoutes(["REJECT", "UNDO"]), "en", `/review/${LINK}`);
+  await screen.findByText("Please check this link");
+  fireEvent.click(button("Confirm they are the same"));
+  fireEvent.click(button("Yes, confirm"));
+  await screen.findByText("You confirmed this link. The two records are now shown as the same.");
+  fireEvent.click(button("Undo this link"));
+  fireEvent.change(screen.getByLabelText(/Why are you undoing it\?/), {
+    target: { value: "Pressed by mistake" },
+  });
+  fireEvent.click(button("Yes, undo"));
+  expect(
+    await screen.findByText(
+      "You undid this link. A supervisor can reopen it from the Undone list.",
+    ),
+  ).toBeTruthy();
+  expect(sentBody(calls, `/links/${LINK}/undo`)).toEqual({
+    reason: "Pressed by mistake",
+    expected_state: "CONFIRMED",
+  });
+});
+
+test("when the answer does not allow Undo, no Undo button is shown", async () => {
+  open(confirmRoutes(["REJECT"]), "en", `/review/${LINK}`);
+  await screen.findByText("Please check this link");
+  fireEvent.click(button("Confirm they are the same"));
+  fireEvent.click(button("Yes, confirm"));
+  await screen.findByText("You confirmed this link. The two records are now shown as the same.");
+  expect(screen.queryByRole("button", { name: "Undo this link" })).toBeNull();
 });

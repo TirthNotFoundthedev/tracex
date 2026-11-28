@@ -178,6 +178,9 @@ export const en = {
   "queue.undo.title": "Undo this link?",
   "queue.undo.body": "The two records will no longer be shown as the same.",
   "queue.undo.yes": "Yes, undo",
+  "queue.confirm.title": "Confirm that they are the same?",
+  "queue.confirm.body": "The two records will be shown as the same. You can undo this afterwards.",
+  "queue.confirm.yes": "Yes, confirm",
   "queue.decided.confirmed": "You confirmed this link. The two records are now shown as the same.",
   "queue.decided.rejected":
     "You rejected this link. A supervisor can reopen it from the Rejected list.",

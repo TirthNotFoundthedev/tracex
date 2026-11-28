@@ -177,6 +177,9 @@ export const hi: Record<keyof typeof en, string> = {
   "queue.undo.title": "इस लिंक को वापस लें?",
   "queue.undo.body": "दोनों रिकॉर्ड अब एक जैसे नहीं दिखाए जाएँगे।",
   "queue.undo.yes": "हाँ, वापस लें",
+  "queue.confirm.title": "पक्का करें कि ये एक ही हैं?",
+  "queue.confirm.body": "दोनों रिकॉर्ड एक ही दिखाए जाएँगे। बाद में आप इसे पलट सकते हैं।",
+  "queue.confirm.yes": "हाँ, पक्का करें",
   "queue.decided.confirmed": "आपने यह लिंक पक्का किया। दोनों रिकॉर्ड अब एक जैसे दिखाए जाते हैं।",
   "queue.decided.rejected":
     "आपने यह लिंक अस्वीकार किया। सुपरवाइज़र इसे अस्वीकृत सूची से फिर से खोल सकते हैं।",
