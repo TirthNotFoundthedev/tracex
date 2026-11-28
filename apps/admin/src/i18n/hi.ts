@@ -247,6 +247,8 @@ export const hi: Record<keyof typeof en, string> = {
   "approvals.turnoff.yes": "हाँ, मंज़ूरी के लिए भेजें",
   "approvals.turnoff.warn": "वरिष्ठ अधिकारी के मंज़ूर करने के बाद वे साइन इन नहीं कर पाएँगे।",
   "approvals.change.empty": "कोई बदलाव प्रतीक्षा में नहीं है।",
+  "approvals.change.emptyState": "इस स्थिति में कोई बदलाव नहीं है।",
+  "approvals.filter.all": "सभी स्थितियाँ",
   "approvals.change.userCreate": "उपयोगकर्ता {name} जोड़ें",
   "approvals.change.userActive": "{name} को {state} करें",
   "approvals.change.userRole": "{name}: {from} से {to}",

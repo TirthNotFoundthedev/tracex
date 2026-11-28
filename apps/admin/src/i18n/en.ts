@@ -244,6 +244,8 @@ export const en = {
   "approvals.turnoff.yes": "Yes, send for approval",
   "approvals.turnoff.warn": "They will not be able to sign in once a senior officer approves.",
   "approvals.change.empty": "No changes are waiting.",
+  "approvals.change.emptyState": "No changes in this state.",
+  "approvals.filter.all": "All states",
   "approvals.change.userCreate": "Add user {name}",
   "approvals.change.userActive": "Turn {state} {name}",
   "approvals.change.userRole": "{name}: {from} to {to}",
