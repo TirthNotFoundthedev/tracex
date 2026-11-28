@@ -213,12 +213,15 @@ def _current_value(ctx: Ctx, kind: str, subject: Row | None, new: dict[str, Any]
         return None
     if kind in ("USER_ENABLE", "USER_DISABLE"):
         return {"active": subject["active"]}
+    # The old value holds what decides who may approve, so a change goes stale when the
+    # subject moves district or changes role while it waits (TIR-88).
+    district = str(subject["district_id"]) if subject["district_id"] else None
     if kind == "USER_ROLE":
-        return {"role": subject["role"]}
+        return {"role": subject["role"], "district_id": district}
     if kind == "USER_JURISDICTION":
         if subject["role"] == "SENIOR":
-            return {"coverage": _current_coverage(ctx, subject)}
-        return {"district_id": str(subject["district_id"]) if subject["district_id"] else None}
+            return {"role": subject["role"], "coverage": _current_coverage(ctx, subject)}
+        return {"role": subject["role"], "district_id": district}
     if kind in ("ASSIGNMENT_ADD", "ASSIGNMENT_REMOVE"):
         row = one(
             ctx.conn,

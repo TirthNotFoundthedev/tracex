@@ -46,8 +46,10 @@ def test_a_role_change_records_the_district_and_a_jurisdiction_change_the_role(
     )
     assert role.status_code == 201, role.text
     old = role.json()["old_value"]
-    assert old["role"] == "INVESTIGATOR" or old["role"]
-    assert old["district_id"] in (ids.district, ids.other_district)
+    with api.owner() as conn:
+        row = one(conn, "SELECT role, district_id FROM users WHERE id = %s", (ids.users["bharat"],))
+    assert row is not None
+    assert old == {"role": row["role"], "district_id": str(row["district_id"])}
     area = api.post(
         "hari",
         "/pending-changes",
@@ -144,7 +146,7 @@ def settings_of(url: str, **limits: Any) -> dict[str, str]:
     with db.connect(url, **limits) as conn:
         out = {}
         for name in ("lock_timeout", "statement_timeout", "idle_in_transaction_session_timeout"):
-            row = one(conn, f"SHOW {name}")  # type: ignore[arg-type]
+            row = one(conn, f"SHOW {name}")
             assert row is not None
             out[name] = str(row[name])
         return out
@@ -161,9 +163,9 @@ def test_a_request_connection_has_three_limits(world: World) -> None:
 
 def test_a_slow_statement_is_cut_off(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(db, "STATEMENT_TIMEOUT_MS", 300)
-    with db.connect(world.api.settings.database_url, limits=True) as conn:
-        with pytest.raises(psycopg.errors.QueryCanceled):
-            conn.execute("SELECT pg_sleep(3)")
+    url = world.api.settings.database_url
+    with db.connect(url, limits=True) as conn, pytest.raises(psycopg.errors.QueryCanceled):
+        conn.execute("SELECT pg_sleep(3)")
 
 
 def test_a_session_idle_in_a_transaction_is_ended(
@@ -186,13 +188,13 @@ def test_the_denial_audit_append_is_bounded_too(
     from tracex_api import context
 
     calls: list[dict[str, Any]] = []
-    real = context.connect
+    real = db.connect
 
     def spy(url: str, *args: Any, **kwargs: Any) -> Any:
         calls.append(kwargs)
         return real(url, *args, **kwargs)
 
-    monkeypatch.setattr(context, "connect", spy)
+    monkeypatch.setattr(context, "connect", spy, raising=True)
     context._append_independent(world.api.client.app.state.tracex, [])  # type: ignore[attr-defined]
     assert calls == [{"limits": True}]
 

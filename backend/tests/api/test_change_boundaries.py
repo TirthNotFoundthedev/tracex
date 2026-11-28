@@ -193,7 +193,9 @@ def test_a_failing_apply_does_not_block_the_next_request(world: World) -> None:
         conn.execute(
             "INSERT INTO pending_changes (kind, subject_user_id, old_value, new_value, proposer_id,"
             " change_hash, state, proposed_at, subject_district_ids, needs_all_states) "
-            'SELECT \'USER_ROLE\', u.id, \'{"role": "SUPERVISOR"}\', \'{"role": "BOGUS"}\', '
+            "SELECT 'USER_ROLE', u.id, "
+            "jsonb_build_object('role', u.role, 'district_id', u.district_id::text), "
+            '\'{"role": "BOGUS"}\', '
             "p.id, decode(repeat('ab', 32), 'hex'), 'PENDING', now(), '{}', true "
             "FROM users u, users p WHERE u.username = 'charu' AND p.username = 'hari'"
         )

@@ -142,6 +142,8 @@ paths:
           $ref: "#/components/responses/Unprocessable"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -176,6 +178,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -195,6 +199,8 @@ paths:
           description: Signed out.
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -218,6 +224,8 @@ paths:
                 $ref: "#/components/schemas/User"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -260,6 +268,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -298,6 +308,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -326,6 +338,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -369,6 +383,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -423,6 +439,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -467,6 +485,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -497,6 +517,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -527,6 +549,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -769,6 +793,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -817,6 +843,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -851,6 +879,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -898,6 +928,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -927,6 +959,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -1016,6 +1050,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -1043,6 +1079,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -1201,6 +1239,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -1229,6 +1269,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -1293,6 +1335,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -1322,6 +1366,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -1351,6 +1397,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -1416,6 +1464,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -1445,6 +1495,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -1468,6 +1520,8 @@ paths:
                 $ref: "#/components/schemas/JurisdictionList"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -1491,6 +1545,8 @@ paths:
                 $ref: "#/components/schemas/RoleList"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -1532,6 +1588,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -1561,6 +1619,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -1587,6 +1647,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -1669,6 +1731,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -1698,6 +1762,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -1710,7 +1776,7 @@ paths:
       summary: Approve a pending change and apply it
       description: |
         The approver presents the `change_hash` they saw. A changed proposal is a new record needing new approval
-        (409 `CHANGE_HASH_STALE`). If the current value no longer equals `old_value`, 409 `OLD_VALUE_CHANGED`; for a coverage change the current value is the user's whole coverage.
+        (409 `CHANGE_HASH_STALE`). If the current value no longer equals `old_value`, 409 `OLD_VALUE_CHANGED`; for a coverage change the current value is the user's whole coverage. `old_value` of a role change holds the role and the district, and that of a jurisdiction change holds the role with the district or coverage, so a change goes stale when the user moves district or changes role while it waits.
         Disabling or moving the last SENIOR able to approve a jurisdiction is refused (409 `LAST_APPROVER`). Not the
         proposer and not the subject (403). Applying a change that alters a user's role, jurisdiction, assignment or
         active flag bumps that user's `authz_version`: old tokens 401, refresh tokens revoked, grants closed.
@@ -1886,6 +1952,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -1913,6 +1981,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
   /stats/links:
@@ -1938,6 +2008,8 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
           description: Any non-ADMIN caller.
+        "409":
+          $ref: "#/components/responses/Busy"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -2053,7 +2125,7 @@ components:
             code: NOT_FOUND
             message_key: error.not_found
     Conflict:
-      description: The state does not allow it (invalid transition, stale hash, cooldown, last approver, run in progress).
+      description: The state does not allow it (invalid transition, stale hash, cooldown, last approver, run in progress), or the request waited too long for a lock (`BUSY`, with `Retry-After`; nothing was applied and the same request can be sent again).
       content:
         application/json:
           schema:
@@ -2097,6 +2169,25 @@ components:
           example:
             code: TOO_MANY_REQUESTS
             message_key: error.too_many_requests
+    Busy:
+      description: |
+        The request waited more than 5 seconds for a lock another request holds, or was chosen as a deadlock victim.
+        Nothing was applied and no data is returned: the same request can be sent again after `Retry-After` seconds.
+        This is not a sign-out (it is not a 401) and not the safety pause (that is a 503). A statement that runs over
+        30 seconds is cut off and answers 500 `INTERNAL`.
+      headers:
+        Retry-After:
+          description: Seconds to wait before sending the same request again.
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: BUSY
+            message_key: error.busy
     ServerError:
       description: "Includes failure to append the audit row (fail closed): no data is returned."
       content:
@@ -2162,6 +2253,7 @@ components:
         - NOT_PENDING
         - CHANGE_HASH_STALE
         - OLD_VALUE_CHANGED
+        - BUSY
         - PENDING_EXISTS
         - LAST_APPROVER
         - RUN_IN_PROGRESS
