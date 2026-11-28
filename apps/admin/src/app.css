@@ -33,7 +33,7 @@ body {
 
   .admin-menu__toggle {
     display: block;
-    padding: var(--space-2) var(--space-3);
+    padding: var(--space-1) var(--space-3);
     background: var(--color-sunken);
   }
 
@@ -49,6 +49,10 @@ body {
 
   .tx-topbar .tx-button {
     padding-inline: var(--space-3);
+  }
+
+  .tx-topbar__title {
+    font-size: var(--text-body);
   }
 }
 
