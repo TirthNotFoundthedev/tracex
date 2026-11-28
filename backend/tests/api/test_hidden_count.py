@@ -1,4 +1,4 @@
-"""Hidden matches collapse into one restricted marker, so no response reveals their number (TIR-100)."""
+"""Hidden matches collapse into one restricted marker; no response gives their number (TIR-100)."""
 
 import json
 from collections import Counter
