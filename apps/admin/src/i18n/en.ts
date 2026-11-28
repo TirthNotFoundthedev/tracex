@@ -153,6 +153,14 @@ export const en = {
   "queue.empty.undone": "No undone links. Links that supervisors undo will appear here.",
   "queue.empty.filtered": "Nothing found. Check the filters or try fewer words.",
   "queue.clearFilters": "Clear filters",
+  "queue.levels":
+    "Strong match: the system joined these items itself. Possible match: a person must check the link. The score runs from 0 to 100.",
+  "queue.sorted.strength.down": "Sorted by strength: strongest first.",
+  "queue.sorted.strength.up": "Sorted by strength: weakest first.",
+  "queue.sorted.item.up": "Sorted by type of item.",
+  "queue.sorted.item.down": "Sorted by type of item, last to first.",
+  "queue.sorted.waiting.up": "Sorted by waiting time: longest waiting first.",
+  "queue.sorted.waiting.down": "Sorted by waiting time: newest first.",
   "queue.noRight.role": "Only a supervisor can reopen a link.",
   "queue.admin.counts":
     "You can see how many links are waiting, rejected or undone. Case details are for officers with access.",

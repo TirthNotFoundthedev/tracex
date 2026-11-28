@@ -54,3 +54,17 @@ test("the menu collapses on a phone and its button shows only there", () => {
 test("case numbers and dates in tables do not break", () => {
   expect(rule(".admin-nowrap {")).toMatch(/white-space:\s*nowrap/);
 });
+
+const QUEUE = '.admin-main[data-page="reviewQueue"]';
+
+test("review queue rows are short: tight cells, one-line strength badge without the bar (T-010)", () => {
+  expect(rule(`${QUEUE} .tx-table td`)).toMatch(/padding-block:\s*var\(--space-1\)/);
+  const badge = rule(`${QUEUE} .tx-table .tx-strength {`);
+  expect(badge).toMatch(/flex-direction:\s*row/);
+  expect(rule(`${QUEUE} .tx-table .tx-strength__bar`)).toMatch(/display:\s*none/);
+});
+
+test("the queue badge change is scoped to the table, so the link panel keeps its bar (T-010)", () => {
+  expect(css).not.toMatch(/(^|\n)\.tx-strength__bar\s*\{/);
+  expect(css).toContain(`${QUEUE} .tx-table .tx-strength__bar`);
+});
