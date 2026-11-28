@@ -251,7 +251,8 @@ def test_a_decision_never_waits_long_on_a_held_lock(world: World) -> None:
         holder.rollback()
         holder.close()
         pool.shutdown(wait=True)
-    assert response.status_code == 500, response.text
+    assert response.status_code == 409, response.text
+    assert response.json()["code"] == "BUSY"
     assert waited < 15, waited
     retried = api.post("meena", path, body)
     assert retried.status_code == 200, retried.text
