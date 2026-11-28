@@ -243,19 +243,19 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
       {
         id: "caseA",
         header: t("queue.col.caseA", lang),
-        cell: (r: Item) => r.ends[0]?.case.case_number,
+        cell: (r: Item) => <span className="admin-nowrap">{r.ends[0]?.case.case_number}</span>,
       },
       {
         id: "caseB",
         header: t("queue.col.caseB", lang),
-        cell: (r: Item) => r.ends[1]?.case.case_number,
+        cell: (r: Item) => <span className="admin-nowrap">{r.ends[1]?.case.case_number}</span>,
       },
     ];
     const item = {
       id: "item",
       header: t("queue.col.item", lang),
       sortable: !decided,
-      cell: itemText,
+      cell: (r: Item) => <span className="admin-nowrap">{itemText(r)}</span>,
     };
     if (!decided) {
       return [
@@ -267,6 +267,7 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
             <StrengthBadge
               strength={r.state === "AUTO" ? "strong" : "possible"}
               adminScore={r.score}
+              compact
             />
           ),
         },

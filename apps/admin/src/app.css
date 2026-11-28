@@ -305,25 +305,17 @@ body {
 }
 
 /*
- * Review queue (T-010): short rows so more links fit on one screen. The level is carried by the icon, the
- * words and the score in one line; the three-step bar only repeated it, so it is left out inside this table
- * (the link panel keeps it). The words above the list explain the two levels and the sort order.
+ * Review queue (T-010): short rows so more links fit on one screen. Cells are tight, the strength badge is the
+ * compact one-line form (icon, short word, score; no bar), item and case numbers stay on one line, and the
+ * reason is one clipped line. The words above the list explain the two levels and the sort order.
  */
 .admin-main[data-page="reviewQueue"] .tx-table th,
 .admin-main[data-page="reviewQueue"] .tx-table td {
   padding-block: var(--space-1);
 }
 
-.admin-main[data-page="reviewQueue"] .tx-table .tx-strength {
-  flex-direction: row;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-3);
-}
-
-.admin-main[data-page="reviewQueue"] .tx-table .tx-strength__bar {
-  display: none;
+.admin-main[data-page="reviewQueue"] .tx-table .admin-cell-clip {
+  max-inline-size: 11rem;
 }
 
 .admin-sortnote {
