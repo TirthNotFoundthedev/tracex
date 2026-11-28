@@ -104,7 +104,7 @@ def fx02_to_04(b: Builder, cs: dict[str, Case]) -> None:
     p2 = b.phn(cs["C-302"], "FX-03.PHN.B", "9000081194")
     b.note(cs["C-302"], "Mobile 9000081194 was noted from the call log.", [p2])
     b.link("EL-FX03-PHN", ["AC-03"], "PHONE", p1, p2, "SUGGESTED", "MEDIUM", 55, "band",
-           ["G1"], ["PHONE_TRANSPOSED"])  # fmt: skip
+           ["G1", "G3"], ["PHONE_TRANSPOSED"])  # fmt: skip
     # FX-04 same account digits, different bank
     a1 = b.acc(cs["C-106"], "FX-04.ACC.A", "5010000077345", IFSC_A)
     b.fir(cs["C-106"], "The money was sent to a/c 5010000077345 (IFSC SYNB0000123).", [a1])
@@ -137,7 +137,7 @@ def fx05_06(b: Builder, cs: dict[str, Case]) -> None:
            line=3, file="notes-02.txt")  # fmt: skip
     b.note(c8, "Number 9000079900 is used by Jasvinder Bhullar.", [n2, j2], [(j2, n2, "OWNS")],
            line=3, file="notes-02.txt")  # fmt: skip
-    b.ident_links("FX05-PHN", ["AC-15"], [n1, n2], batch_min="b02")
+    b.ident_links("FX05-PHN", ["AC-15"], [n1, n2], batch_min="b02", same_owner={(0, 1): 93.2})
     # FX-06 common-name trap
     k1 = b.per(cs["C-401"], "FX-06.PER.A", "Mohammed Khan", "mohammad khan")
     k2 = b.per(cs["C-402"], "FX-06.PER.B", "Mohd Khan", "mohammad khan")
@@ -234,6 +234,7 @@ def fx10(b: Builder, cs: dict[str, Case]) -> None:
                  mohalla="Shivpuri", line=12)  # fmt: skip
     b.fir_person(c2, a2, "accused", phone=p2, dob="1978-09-30", dob_text="30-09-1978",
                  mohalla="Shivpuri", line=12)  # fmt: skip
+    # Two Arjun Mehras with DOBs 12 years apart: a hard conflict, so no second signal.
     b.ident_links("FX10-PHN", ["AC-10"], [p1, p2])
     b.link("EL-FX10-PER", ["AC-10"], "PERSON", a1, a2, "SUGGESTED", "MEDIUM", 45.0, "exact",
            ["G1", "G4"], ["SHARED_PHONE", "PER_NAME_SIM", "PER_LOCALITY", "PER_DOB_CONFLICT"],
@@ -278,8 +279,8 @@ def fx12(b: Builder, cs: dict[str, Case]) -> None:
     b.fir_person(c3, s3, "accused", phone=p3b, dob="1999-07-15", dob_text="15-07-1999", line=12)
     b.ring("FX-12-A", ["AC-12"], [(c1, p1a), (c2, p2a)], b.phones.alloc(3))
     b.ring("FX-12-B", ["AC-12"], [(c2, p2b), (c3, p3b)], b.phones.alloc(2))
-    b.ident_links("FX12-PA", ["AC-12"], [p1a, p2a])
-    b.ident_links("FX12-PB", ["AC-12"], [p2b, p3b])
+    b.ident_links("FX12-PA", ["AC-12"], [p1a, p2a], same_owner={(0, 1): 95.0})
+    b.ident_links("FX12-PB", ["AC-12"], [p2b, p3b], same_owner={(0, 1): 95.0})
     _cross(b, "FX12-P1P2", s1, s2)
     kinds = ["SHARED_PHONE", "PER_NAME_SIM", "PER_SHARED_NETWORK"]
     b.link("EL-FX12-P1P2", ["AC-12"], "PERSON", s1, s2, "AUTO", "HIGH", 99.0, "exact", [], kinds)
@@ -320,9 +321,15 @@ def fx13(b: Builder, cs: dict[str, Case]) -> None:
     b.ring(
         "FX-13-C", ["AC-13"], [(q2, ph[("Q2", "P23")]), (q3, ph[("Q3", "P23")])], b.phones.alloc(2)
     )
-    b.ident_links("FX13-P12", ["AC-13"], [ph[("Q1", "P12")], ph[("Q2", "P12")]])
-    b.ident_links("FX13-P34", ["AC-13"], [ph[("Q3", "P34")], ph[("Q4", "P34")]])
-    b.ident_links("FX13-P23", ["AC-13"], [ph[("Q2", "P23")], ph[("Q3", "P23")]])
+    b.ident_links(
+        "FX13-P12", ["AC-13"], [ph[("Q1", "P12")], ph[("Q2", "P12")]], same_owner={(0, 1): 94.1}
+    )
+    b.ident_links(
+        "FX13-P34", ["AC-13"], [ph[("Q3", "P34")], ph[("Q4", "P34")]], same_owner={(0, 1): 93.5}
+    )
+    b.ident_links(
+        "FX13-P23", ["AC-13"], [ph[("Q2", "P23")], ph[("Q3", "P23")]], same_owner={(0, 1): 93.5}
+    )
     _cross(b, "FX13-Q1Q2", per["Q1"], per["Q2"])
     _cross(b, "FX13-Q3Q4", per["Q3"], per["Q4"])
     kinds = ["SHARED_PHONE", "PER_NAME_SIM", "PER_SHARED_NETWORK"]
@@ -351,8 +358,8 @@ def fx14(b: Builder, cs: dict[str, Case]) -> None:
     b.note(z, f"Number {p2} is used by Rakesh Dubey urf Monu.", [ph2z, r2], [(r2, ph2z, "OWNS")])
     b.ring("FX-14-A", ["AC-14"], [(y, ph1y), (z, ph1z)], b.phones.alloc(2))
     b.ring("FX-14-B", ["AC-14"], [(y, ph2y), (z, ph2z)], b.phones.alloc(3))
-    b.ident_links("FX14-P1", ["AC-14"], [ph1y, ph1z])
-    b.ident_links("FX14-P2", ["AC-14"], [ph2y, ph2z])
+    b.ident_links("FX14-P1", ["AC-14"], [ph1y, ph1z], same_owner={(0, 1): 95.0})
+    b.ident_links("FX14-P2", ["AC-14"], [ph2y, ph2z], same_owner={(0, 1): 87.5})
     _cross(b, "FX14-R1R2", r1, r2)
     kinds = ["SHARED_PHONE", "PER_NAME_SIM", "PER_SHARED_NETWORK"]
     b.link("EL-FX14-R1R2", ["AC-14"], "PERSON", r1, r2, "AUTO", "HIGH", 93.0, "exact", [], kinds)
@@ -370,7 +377,7 @@ def fx17_19(b: Builder, cs: dict[str, Case]) -> None:
     i2 = b.per(ab, "FX-17.PER.B", "Mohd Irfan", "mohammad irfan")
     b.fir_person(aa, i1, "accused", phone=p1, line=12)
     b.fir_person(ab, i2, "accused", phone=p2, line=12)
-    b.ident_links("FX17-PHN", ["AC-17"], [p1, p2])
+    b.ident_links("FX17-PHN", ["AC-17"], [p1, p2], same_owner={(0, 1): 95.0})
     _cross(b, "FX17-PER", i1, i2)
     b.link("EL-FX17-PER", ["AC-17"], "PERSON", i1, i2, "SUGGESTED", "MEDIUM", 75.0, "exact",
            ["G1"], ["SHARED_PHONE", "PER_NAME_SIM"])  # fmt: skip
@@ -386,8 +393,8 @@ def fx17_19(b: Builder, cs: dict[str, Case]) -> None:
     b.fir(c1, "The vehicle UP32CD9021 was seen leaving the spot.", [v1])
     b.note(c2, "Plate partly illegible, noted as UP32CD9021 (unverified)", [v2])
     _cross(b, "FX19-VEH", v1, v2)
-    b.link("EL-FX19-VEH", ["AC-19"], "VEHICLE", v1, v2, "SUGGESTED", "HIGH", 100, "band",
-           ["G5"], ["ID_EXACT"])  # fmt: skip
+    b.link("EL-FX19-VEH", ["AC-19"], "VEHICLE", v1, v2, "SUGGESTED", "MEDIUM", 65, "band",
+           ["G1", "G3", "G5"], ["ID_EXACT"])  # fmt: skip
 
 
 def fx21_22(b: Builder, cs: dict[str, Case]) -> None:
@@ -404,7 +411,7 @@ def fx21_22(b: Builder, cs: dict[str, Case]) -> None:
     b.bank(c2, a2, ifsc=IFSC_A, holder=h2)
     _within(b, "FX21-A", o1, h1)
     _within(b, "FX21-B", o2, h2)
-    b.ident_links("FX21-ACC", ["AC-21"], [a1, a2])
+    b.ident_links("FX21-ACC", ["AC-21"], [a1, a2], same_owner={(0, 1): 95.0})
     _cross(b, "FX21-ORG", o1, o2)
     b.link("EL-FX21-ORG", ["AC-21"], "ORG", o1, o2, "SUGGESTED", "HIGH", 90.0, "band",
            ["G7"], ["SHARED_ACCOUNT", "ORG_NAME_SIM", "PER_LOCALITY"])  # fmt: skip
@@ -417,7 +424,7 @@ def fx21_22(b: Builder, cs: dict[str, Case]) -> None:
     b.fir_person(rg, n1, "accused", phone=ph1, line=12)
     b.fir_person(hc, n2, "accused", phone=ph2, line=12)
     b.ring("FX-22", ["AC-22"], [(rg, ph1), (hc, ph2)], b.phones.alloc(3))
-    b.ident_links("FX22-PHN", ["AC-22"], [ph1, ph2])
+    b.ident_links("FX22-PHN", ["AC-22"], [ph1, ph2], same_owner={(0, 1): 95.0})
     _cross(b, "FX22-PER", n1, n2)
     b.link("EL-FX22-PER", ["AC-22"], "PERSON", n1, n2, "AUTO", "HIGH", 99.0, "exact", [],
            ["SHARED_PHONE", "PER_NAME_SIM", "PER_SHARED_NETWORK"])  # fmt: skip
@@ -432,10 +439,12 @@ def fx26(b: Builder, cs: dict[str, Case]) -> None:
         ents.append(acct)
     a1, a2, a3 = ents
     _cross(b, "FX26-A1A2", a1, a2)
-    b.link("EL-FX26-A1A2", ["AC-26"], "ACCOUNT", a1, a2, "AUTO", "HIGH", 100, "band", [],
-           ["ID_EXACT"])  # fmt: skip
-    b.link("EL-FX26-A2A3", ["AC-26"], "ACCOUNT", a2, a3, "SUGGESTED", "HIGH", 100, "band",
-           [("G6", "match.gate.cluster_conflict")], ["ID_EXACT"])  # fmt: skip
+    # Ruleset 1.2: no owners, so A1~A2 is SUGGESTED failing only G1 and G3; it still counts in
+    # the linked identifier graph, so A2~A3 keeps its cluster conflict.
+    b.link("EL-FX26-A1A2", ["AC-26"], "ACCOUNT", a1, a2, "SUGGESTED", "MEDIUM", 65, "band",
+           ["G1", "G3"], ["ID_EXACT"])  # fmt: skip
+    b.link("EL-FX26-A2A3", ["AC-26"], "ACCOUNT", a2, a3, "SUGGESTED", "MEDIUM", 65, "band",
+           ["G1", "G3", ("G6", "match.gate.cluster_conflict")], ["ID_EXACT"])  # fmt: skip
     b.non_link("NL-FX26", ["AC-26", "AC-04"], "TR-17", a1, a3, "ANY_EDGE",
                "Same digits at two different banks: veto, no edge")  # fmt: skip
 
@@ -536,7 +545,7 @@ def sf07_08(b: Builder, cs: dict[str, Case]) -> None:
     for c, person, phone in ((c1, d1, n1), (c2, d2, n2)):
         b.note(c, f"Number 9000089015 is used by {person.raw_text}.", [phone, person],
                [(person, phone, "OWNS")], line=3, file="notes-02.txt")  # fmt: skip
-    b.ident_links("SF07-PHN", [], [n1, n2], batch_min="b02")
+    b.ident_links("SF07-PHN", [], [n1, n2], batch_min="b02", same_owner={(0, 1): 95.0})
     _cross(b, "SF07-PER", d1, d2)
     b.link("EL-SF07-PER-B01", [], "PERSON", d1, d2, "SUGGESTED", "MEDIUM", 55.0, "band",
            ["G1", "G2", "G3"], ["PER_NAME_SIM", "PER_RELATIVE_NAME", "PER_LOCALITY"])  # fmt: skip
@@ -588,10 +597,10 @@ def access(b: Builder, cs: dict[str, Case]) -> None:
     ents = [ph_a, ph_b, e3, e8]
     ac_map = {(0, 1): ["AC-01"]}
     bmin = {(0, 3): "b02", (1, 3): "b02", (2, 3): "b02"}
-    b.ident_links("ACC-4471", ["AC-01"], ents, ac_map=ac_map, bmin=bmin)
+    b.ident_links("ACC-4471", ["AC-01"], ents, ac_map=ac_map, bmin=bmin, same_owner={(0, 1): 87.5})
     for x, y, tag in ((ph_a, e7, "E1E7"), (e3, e7, "E3E7"), (e8, e7, "E8E7")):
         b.link(f"EL-ACC-{tag}", [], "PHONE", x, y, "SUGGESTED", "MEDIUM", 55, "band",
-               ["G1", ("G6", "match.gate.cluster_same_case")],
+               ["G1", "G3", ("G6", "match.gate.cluster_same_case")],
                ["PHONE_TRANSPOSED"], batch_min="b02")  # fmt: skip
     e4 = b.veh(a, "ACC.VEH.E4", "UP32AC5678")
     b.fir(a, vehicle_seen("en", "UP32AC5678"), [e4], line=16)

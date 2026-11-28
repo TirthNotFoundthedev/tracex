@@ -10,6 +10,9 @@ case ties the identifier to a party whose names agree:
                  non-common token spelled alike (the MULTI_USER rule, errata 6), so names alike
                  only by sound (`kamal` / `kamla`) or only on common tokens (`ramesh yadav` /
                  `suresh yadav`) never agree; orgs: reduced names `name_sim` at least 0.85
+    no conflict  two owner persons with a hard conflict (DOB more than a year apart, different
+                 genders, stated ages more than 10 years apart: the C3 test) never agree, even
+                 when their names do (planted trap SF-06: two Pooja Vermas of different gender)
     strength     name strength (name_sim x completeness x rarity; orgs name_sim)
                  x min(attribution factors) x trap factor
 
@@ -22,6 +25,7 @@ from decimal import Decimal
 
 from tracex_engine.graph import Entity, EntityType
 from tracex_engine.matching.corpus import Corpus, Tie
+from tracex_engine.matching.evidence import hard_conflict
 from tracex_engine.matching.flags import best_name_sim
 from tracex_engine.matching.names import is_placeholder
 from tracex_engine.normalize.similarity import name_similarity, org_name_similarity
@@ -90,15 +94,28 @@ def _agreement(
     return best
 
 
+def names_agree_somewhere(corpus: Corpus, a: Entity, b: Entity) -> bool:
+    """Some owner of `a` and some owner of `b` have agreeing names (conflicts not looked at)."""
+    return any(
+        _agreement(corpus, ta.party_id, tb.party_id, frozenset()) is not None
+        for ta in owner_ties(corpus, a)
+        for tb in owner_ties(corpus, b)
+    )
+
+
 def owner_match(
     corpus: Corpus, a: Entity, b: Entity, frequent: frozenset[str] = frozenset()
 ) -> OwnerMatch | None:
-    """The agreeing owner pair with the highest name strength x attribution factor."""
+    """The agreeing owner pair, with no hard conflict between the two parties, with the
+    highest name strength x attribution factor."""
     best: tuple[Decimal, OwnerMatch] | None = None
     for ta in owner_ties(corpus, a):
         for tb in owner_ties(corpus, b):
             found = _agreement(corpus, ta.party_id, tb.party_id, frequent)
             if found is None:
+                continue
+            pa, pb = corpus.entities[ta.party_id], corpus.entities[tb.party_id]
+            if hard_conflict(corpus, pa, pb):
                 continue
             match = OwnerMatch(ta, tb, found[1], found[2], found[0])
             value = match.name_strength * match.factor
