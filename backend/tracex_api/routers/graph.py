@@ -15,6 +15,7 @@ from tracex_api.context import OFFICER, Ctx, authed_ctx, endpoint
 from tracex_api.policy import LinkAccess
 from tracex_api.views import (
     LinkFacts,
+    collapse_hidden,
     entity_row,
     entity_rows,
     entity_summaries,
@@ -119,7 +120,7 @@ def get_graph(
         {"entity": summaries[i], "degree": degree[i], "distance": d}
         for i, d in sorted(distance.items(), key=lambda kv: (kv[1], kv[0]))
     ]
-    stub_facts = [f for f in hidden.values() if _near_in(distance, f, ctx)]
+    stub_facts = collapse_hidden(ctx, [f for f in hidden.values() if _near_in(distance, f, ctx)])
     stubs = stubs_for(ctx, stub_facts)
     _audit_graph(
         ctx,
@@ -186,7 +187,9 @@ def get_cluster(entity_id: str, ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any
         degree[str(f.row["entity_a_id"])] += 1
         degree[str(f.row["entity_b_id"])] += 1
     best = max(degree.items(), key=lambda kv: (kv[1], kv[0]))[0] if len(members) > 1 else None
-    stub_facts = [f for f in hidden.values() if _near_in(dict.fromkeys(members, 0), f, ctx)]
+    stub_facts = collapse_hidden(
+        ctx, [f for f in hidden.values() if _near_in(dict.fromkeys(members, 0), f, ctx)]
+    )
     stubs = stubs_for(ctx, stub_facts)
     _audit_graph(
         ctx,
@@ -216,7 +219,11 @@ def get_paths(
     origin = _visible_entity_or_404(ctx, entity_id)
     origin_id = str(origin["id"])
     paths: list[list[tuple[str, LinkFacts]]] = []
-    hidden_ends: list[tuple[list[tuple[str, LinkFacts]], LinkFacts]] = []
+    # One terminal marker per visible path prefix and entity, whatever number of hidden links
+    # leave it (TIR-100): the link with the lowest id stands for them all.
+    hidden_ends: dict[
+        tuple[tuple[str, ...], str], tuple[list[tuple[str, LinkFacts]], LinkFacts]
+    ] = {}
 
     def walk(current: str, trail: list[tuple[str, LinkFacts]], seen: set[str]) -> None:
         if len(trail) >= max_hops or len(paths) + len(hidden_ends) >= limit:
@@ -225,7 +232,10 @@ def get_paths(
             if f.row["state"] not in ACTIVE and f.access is not LinkAccess.REDACTED:
                 continue
             if f.access is LinkAccess.REDACTED and f.row["state"] in ACTIVE | {"SUGGESTED"}:
-                hidden_ends.append((trail, f))
+                key = (tuple(lf.link_id for _, lf in trail), current)
+                held = hidden_ends.get(key)
+                if held is None or f.link_id < held[1].link_id:
+                    hidden_ends[key] = (trail, f)
                 continue
             if f.access is not LinkAccess.ALLOW or f.via_grant or f.row["state"] not in ACTIVE:
                 continue
@@ -249,9 +259,10 @@ def get_paths(
             for i, (e, _) in enumerate(p)
         ]
         out.append({"path_id": str(uuid.uuid4()), "segments": segments})
-    stub_facts = [f for _, f in hidden_ends]
+    ends = list(hidden_ends.values())
+    stub_facts = [f for _, f in ends]
     stub_by_link = {s["stub_id"]: s for s in stubs_for(ctx, stub_facts)}
-    for trail, f in hidden_ends:
+    for trail, f in ends:
         stub = stubs_for(ctx, [f])[0]
         stub_by_link.pop(stub["stub_id"], None)
         segments = []

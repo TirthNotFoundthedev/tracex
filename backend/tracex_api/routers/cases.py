@@ -14,6 +14,7 @@ from tracex_api.views import (
     case_ref,
     case_row,
     case_visible,
+    collapse_hidden,
     counts_as_connection,
     entity_group,
     entity_row,
@@ -229,7 +230,7 @@ def get_entity(entity_id: str, ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]
         f for f in facts_all if f.access is LinkAccess.ALLOW and f.row["state"] != "WITHDRAWN"
     ][:50]
     stubs = stubs_for(ctx, facts_all)
-    shown_stub_links = [f for f in facts_all if f.access is LinkAccess.REDACTED]
+    shown_stub_links = collapse_hidden(ctx, facts_all)
     cases_in_play = [case_id] + [c for f in allowed + shown_stub_links for c in link_cases(f)]
     ctx.audit(
         "ENTITY_VIEWED",

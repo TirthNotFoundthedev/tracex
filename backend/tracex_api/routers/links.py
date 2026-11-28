@@ -16,6 +16,7 @@ from tracex_api.policy import DECISIONS, LinkAccess, decision_block
 from tracex_api.views import (
     LinkFacts,
     as_uuid,
+    collapse_hidden,
     entity_row,
     explanation_payload,
     facts_for_links_of,
@@ -77,7 +78,7 @@ def list_links(
             "SELECT * FROM links WHERE state <> 'WITHDRAWN' ORDER BY updated_at DESC, link_id",
         )
         facts = link_facts(ctx, rows)
-    stub_facts = [f for f in facts if f.access is LinkAccess.REDACTED]
+    stub_facts = collapse_hidden(ctx, facts)
     visible = [f for f in facts if f.access is LinkAccess.ALLOW]
     wanted = {state} if state else {"AUTO", "SUGGESTED", "CONFIRMED"}
     visible = [f for f in visible if f.row["state"] in wanted]
