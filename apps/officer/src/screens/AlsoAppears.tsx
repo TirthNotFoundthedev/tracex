@@ -59,6 +59,28 @@ function CaseCard({
   );
 }
 
+/**
+ * The API sends one locked card per hidden link, so the explanation is written once for the page, not once per card (T-002).
+ * The second line follows the requests: ask when any card can still be asked, wait when one is waiting,
+ * nothing when every request was refused (the card itself says so and when to ask again).
+ */
+function HiddenMatchNote({ stubs }: { stubs: Stub[] }) {
+  const { tt } = useApp();
+  if (stubs.length === 0) return null;
+  const states = stubs.map((stub) => stub.access_request.status);
+  const second = states.some((s) => s === "NONE" || s === "EXPIRED")
+    ? "restricted.howToSee"
+    : states.some((s) => s === "PENDING")
+      ? "restricted.waitForAnswer"
+      : undefined;
+  return (
+    <>
+      <p className="tx-body">{tt("restricted.whyNoReason")}</p>
+      {second ? <p className="tx-body">{tt(second)}</p> : null}
+    </>
+  );
+}
+
 function StubCard({
   stub,
   entity,
@@ -76,10 +98,6 @@ function StubCard({
   const ask = () => nav.go(paths.ask(stub.stub_id, entity.id));
   return (
     <>
-      <p className="tx-body">{tt("restricted.whyNoReason")}</p>
-      <p className="tx-body">
-        {tt(status === "PENDING" ? "restricted.waitForAnswer" : "restricted.howToSee")}
-      </p>
       <RestrictedCard
         emphasis={emphasis}
         itemType={restrictedType[entity.type]}
@@ -161,6 +179,7 @@ export function AlsoAppears({ entityId }: { entityId: string }) {
                   primary={index === 0}
                 />
               ))}
+              <HiddenMatchNote stubs={entity.stubs} />
               {entity.stubs.map((stub) => (
                 <StubCard
                   key={stub.stub_id}

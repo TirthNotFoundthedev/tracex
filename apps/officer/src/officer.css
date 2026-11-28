@@ -98,3 +98,26 @@ body {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 18rem));
 }
+
+/* The decision buttons (Confirm, not the same, undo): side by side where they fit, each label on one line;
+   on a phone they stack at full width and a long label may wrap. */
+.officer-page .tx-actions.officer-decisions {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.officer-page .tx-actions.officer-decisions > .tx-button {
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+
+@media (max-width: 40em) {
+  .officer-page .tx-actions.officer-decisions {
+    flex-direction: column;
+  }
+
+  .officer-page .tx-actions.officer-decisions > .tx-button {
+    inline-size: 100%;
+    white-space: normal;
+  }
+}

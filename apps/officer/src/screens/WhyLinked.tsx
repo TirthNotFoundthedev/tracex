@@ -296,7 +296,7 @@ export function WhyLinked({ linkId, from }: { linkId: string; from: string | und
               {blocked ? <Message kind="info">{tt(blocked)}</Message> : null}
               {busy ? <Loading label={tt("why.saving")} /> : null}
               {canConfirm || canReject || canUndo || canReopen ? (
-                <div className="tx-actions">
+                <div className="tx-actions officer-decisions">
                   {canConfirm ? (
                     <Button
                       variant="primary"
