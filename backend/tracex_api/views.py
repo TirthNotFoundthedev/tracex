@@ -405,7 +405,8 @@ def explanation_payload(ctx: Ctx, f: LinkFacts) -> dict[str, Any]:
         for source in item.get("sources", []):
             fix_source(source)
     if "checks" in payload:
-        payload["checks"] = visible_checks(ctx, f, payload["checks"])
+        record_cases = [str(r["case_id"]) for r in payload.get("records", [])]
+        payload["checks"] = visible_checks(ctx, f, payload["checks"], record_cases)
         for check in payload["checks"]:
             for side in check["sides"]:
                 for source in side["sources"]:
@@ -435,14 +436,21 @@ SIDE_DEPENDENT_CHECKS = frozenset(
 SHOWN_ELSEWHERE = frozenset({"FOUND", "AGREE"})
 
 
-def visible_checks(ctx: Ctx, f: LinkFacts, checks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def visible_checks(
+    ctx: Ctx, f: LinkFacts, checks: list[dict[str, Any]], record_cases: list[str]
+) -> list[dict[str, Any]]:
     """The checks a viewer may see (D43): a side whose record is in a case the viewer cannot
     view is removed, so no name, value or line of a hidden case is shown; a check whose outcome
-    depends on that record is removed unless the outcome is FOUND or AGREE."""
-    seen = (
-        ctx.me.can_view_case(f.a.case_id, f.a.district_id),
-        ctx.me.can_view_case(f.b.case_id, f.b.district_id),
+    depends on that record is removed unless the outcome is FOUND or AGREE. `record_cases` are
+    the API case ids of `records[0]` and `records[1]`; a record whose case is unknown counts as
+    hidden."""
+    facts = {end.case_id: end for end in (f.a, f.b)}
+    seen = tuple(
+        case in facts and ctx.me.can_view_case(case, facts[case].district_id)
+        for case in record_cases
     )
+    if len(seen) != 2:
+        seen = (False, False)
     out = []
     for check in checks:
         depends = check["check"] in SIDE_DEPENDENT_CHECKS

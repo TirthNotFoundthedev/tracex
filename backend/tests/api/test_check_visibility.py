@@ -10,6 +10,7 @@ from tracex_api.policy import CaseFact
 from tracex_api.views import visible_checks
 
 VISIBLE, HIDDEN = CaseFact("case-near", "d-near"), CaseFact("case-far", "d-far")
+RECORD_CASES = ["case-near", "case-far"]
 
 
 def _ctx(*visible: str) -> Any:
@@ -43,11 +44,11 @@ CHECKS: list[dict[str, Any]] = [
 
 
 def test_a_viewer_who_sees_both_cases_gets_every_check_unchanged() -> None:
-    assert visible_checks(_ctx("case-near", "case-far"), _facts(), CHECKS) == CHECKS
+    assert visible_checks(_ctx("case-near", "case-far"), _facts(), CHECKS, RECORD_CASES) == CHECKS
 
 
 def test_a_hidden_side_is_removed_and_outcomes_about_it_are_dropped() -> None:
-    shown = visible_checks(_ctx("case-near"), _facts(), CHECKS)
+    shown = visible_checks(_ctx("case-near"), _facts(), CHECKS, RECORD_CASES)
 
     assert [(c["check"], c["outcome"]) for c in shown] == [
         ("OWNER_NAMES", "AGREE"),  # already shown by the ID_SAME_OWNER item
@@ -80,3 +81,6 @@ def test_a_grant_holder_never_sees_the_far_case_in_the_checks(world: World) -> N
         if check["check"] in ("OWNER_NAMES", "BANK", "DOB", "AGE", "GENDER", "RELATIVE_NAME"):
             assert check["outcome"] in ("FOUND", "AGREE"), check
     assert "C-201" not in repr(payload["checks"])
+    [owners] = [c for c in payload["checks"] if c["check"] == "OWNER_NAMES"]
+    assert owners["outcome"] == "AGREE"  # Irfan Khan in both cases: shown by ID_SAME_OWNER
+    assert [side["record"] for side in owners["sides"]] == [1 - far]  # the near side stays
