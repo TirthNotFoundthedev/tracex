@@ -25,3 +25,11 @@ test("parity check reports missing and blank Hindi keys", () => {
     "c",
   ]);
 });
+
+test("Hindi uses one word for link: लिंक, never जुड़ाव or कड़ी (TIR-108)", () => {
+  const all = Object.values(hi).join("\n");
+  expect(all).not.toContain("जुड़ाव");
+  expect(all).not.toContain("कड़ी");
+  expect(all).not.toContain("कड़ियाँ");
+  expect(all).toContain("लिंक");
+});

@@ -139,7 +139,7 @@ export const hi: Record<keyof typeof en, string> = {
     "यह {id_label} एक से ज़्यादा लोग इस्तेमाल करते हैं, इसलिए इसका वज़न कम है।",
 
   "graph.canvasLabel":
-    'नेटवर्क का चित्र: {nodes} चीज़ें और {links} कड़ियाँ। चीज़ों के बीच जाने के लिए Tab दबाएँ। लिखित रूप के लिए "सूची के रूप में दिखाएँ" चुनें।',
+    'नेटवर्क का चित्र: {nodes} चीज़ें और {links} लिंक। चीज़ों के बीच जाने के लिए Tab दबाएँ। लिखित रूप के लिए "सूची के रूप में दिखाएँ" चुनें।',
   "graph.empty": "अभी दिखाने के लिए कुछ नहीं है। किसी व्यक्ति, फ़ोन नंबर, खाते या वाहन को खोजें।",
   "graph.truncated": "सबसे नज़दीकी 150 दिख रहे हैं। बाकी देखने के लिए खोज को छोटा करें।",
   "graph.labelsHidden":
@@ -153,7 +153,7 @@ export const hi: Record<keyof typeof en, string> = {
   "graph.edge.strongShort": "पक्का",
   "graph.edge.possibleShort": "संभावित",
   "graph.edge.connectedLabel": "जुड़े हुए: {a} और {b}",
-  "graph.edge.restrictedLabel": "{a} से दूसरे थाना क्षेत्र की ओर एक कड़ी",
+  "graph.edge.restrictedLabel": "{a} से दूसरे थाना क्षेत्र की ओर एक लिंक",
   "graph.edge.sameAsLabel": "{strength}, {state}: {a} और {b}",
   "graph.state.auto": "अपने आप जोड़ा गया",
   "graph.state.suggested": "किसी के जाँचने की प्रतीक्षा में",
@@ -163,10 +163,10 @@ export const hi: Record<keyof typeof en, string> = {
   "graph.col.name": "नाम या नंबर",
   "graph.col.from": "से",
   "graph.col.to": "तक",
-  "graph.col.link": "कड़ी",
+  "graph.col.link": "लिंक",
   "graph.col.state": "स्थिति",
   "graph.nodesCaption": "नेटवर्क की चीज़ें",
-  "graph.linksCaption": "नेटवर्क की कड़ियाँ",
+  "graph.linksCaption": "नेटवर्क के लिंक",
   "graph.legend.title": "चित्र कैसे पढ़ें",
   "graph.legend.nodes": "आकार",
   "graph.legend.edges": "रेखाएँ",
@@ -179,5 +179,5 @@ export const hi: Record<keyof typeof en, string> = {
   "graph.legend.edge.strong": "ठोस मोटी रेखा: पक्का मेल, यह वही है",
   "graph.legend.edge.possible": "टूटी रेखा: संभावित मेल, किसी को जाँचना है",
   "graph.legend.edge.connected": "बिंदुओं वाली पतली रेखा: जुड़े हुए, जैसे व्यक्ति और उसका फ़ोन",
-  "graph.legend.edge.restricted": "ताले तक टूटी रेखा: दूसरे थाना क्षेत्र की कड़ी",
+  "graph.legend.edge.restricted": "ताले तक टूटी रेखा: दूसरे थाना क्षेत्र का लिंक",
 };
