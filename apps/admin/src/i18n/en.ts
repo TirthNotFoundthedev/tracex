@@ -287,6 +287,8 @@ export const en = {
   "users.status.off": "Turned off",
   "users.add": "Add user",
   "users.save": "Save user",
+  "users.approvalNote":
+    "A senior officer must approve this before it takes effect. Nothing changes until then.",
   "users.turnOff": "Turn off this user",
   "users.turnOff.confirm": "Turn off {name}?",
   "users.turnOn": "Turn on this user",

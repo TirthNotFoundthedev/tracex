@@ -288,6 +288,8 @@ export const hi: Record<keyof typeof en, string> = {
   "users.status.off": "बंद किया गया",
   "users.add": "उपयोगकर्ता जोड़ें",
   "users.save": "उपयोगकर्ता सहेजें",
+  "users.approvalNote":
+    "यह लागू होने से पहले किसी वरिष्ठ अधिकारी को इसे मंज़ूर करना होगा। तब तक कुछ नहीं बदलता।",
   "users.turnOff": "इस उपयोगकर्ता को बंद करें",
   "users.turnOff.confirm": "{name} को बंद करें?",
   "users.turnOn": "इस उपयोगकर्ता को चालू करें",
