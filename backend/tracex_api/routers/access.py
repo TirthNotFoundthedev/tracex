@@ -15,6 +15,7 @@ from tracex_api.policy import LinkAccess, link_access
 from tracex_api.views import (
     LinkFacts,
     as_uuid,
+    is_current_stub,
     link_cases,
     link_facts,
     link_row,
@@ -224,7 +225,12 @@ def get_stub(stub_id: str, ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]:
     if row is not None:
         link = link_row(ctx, str(row["link_id"]))
         f = link_facts(ctx, [link])[0] if link else None
-    if row is None or f is None or f.access is not LinkAccess.REDACTED:
+    if (
+        row is None
+        or f is None
+        or f.access is not LinkAccess.REDACTED
+        or not is_current_stub(ctx, f)
+    ):
         raise ctx.not_found(stub_id, resolved=stub_id if row else None)
     status, at = stub_request_state(ctx, row["stub_id"])
     near_case = ctx.case_facts([str(f.row["case_a_id"]), str(f.row["case_b_id"])])
@@ -273,7 +279,12 @@ def create_access_request(ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]:
     )
     link = link_row(ctx, str(stub["link_id"])) if stub else None
     f = link_facts(ctx, [link])[0] if link else None
-    if stub is None or f is None or f.access is not LinkAccess.REDACTED:
+    if (
+        stub is None
+        or f is None
+        or f.access is not LinkAccess.REDACTED
+        or not is_current_stub(ctx, f)
+    ):
         raise ctx.not_found(supplied, resolved=supplied if stub else None)
     body = ctx.body(CreateBody)
     near_case, far_case = _near_far(ctx, f)
