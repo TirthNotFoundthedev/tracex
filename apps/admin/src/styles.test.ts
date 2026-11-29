@@ -82,6 +82,11 @@ test("review queue rows are short: tight cells and a reason of at most two lines
   expect(clip).toMatch(/white-space:\s*normal/);
 });
 
+test("on a phone the sign-in fields and buttons use the full width (from the #93 review)", () => {
+  const block = phone(".admin-signin form {");
+  expect(block).toMatch(/\.admin-signin form\s*\{[^}]*align-items:\s*stretch/);
+});
+
 test("on a phone the whole reason shows, with no hover needed (T-010, section 11)", () => {
   const block = phone(`${QUEUE} .tx-table .admin-cell-clip`);
   expect(block).toMatch(/\.admin-cell-clip\s*\{[^}]*max-inline-size:\s*none/);

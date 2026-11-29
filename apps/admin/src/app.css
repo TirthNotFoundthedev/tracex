@@ -96,6 +96,13 @@ body {
   align-items: flex-start;
 }
 
+/* On a phone the fields and buttons use the full width, so the user ID and password are easy to hit. */
+@media (max-width: 40em) {
+  .admin-signin form {
+    align-items: stretch;
+  }
+}
+
 .admin-page {
   display: flex;
   flex-direction: column;
