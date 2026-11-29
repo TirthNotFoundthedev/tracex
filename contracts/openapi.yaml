@@ -3072,7 +3072,7 @@ components:
         - access_request
         - message_key
       description: |
-        The restricted marker of an entity: all of its hidden links collapse into this one stub, and it stands for the hidden link with the lowest link id (a choice that carries no information). Same shape whatever that link's state. It never carries a far case id, number, title, district or
+        The restricted marker of an entity: all of its hidden links collapse into this one stub, and it stands for one hidden link, chosen stably for each viewer: the link with the viewer's waiting request, then the link of the viewer's oldest stub, then the lowest link id. A new hidden link never changes the stub a viewer holds. Any other stub of the entity answers the normal 404, like an unknown id. Same shape whatever that link's state. It never carries a far case id, number, title, district or
         officer; a far entity id, type, name or value; or a link id, state, score, band, tier, signals, evidence count,
         creation time or run id.
       properties:
