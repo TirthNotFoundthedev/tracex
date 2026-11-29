@@ -412,7 +412,13 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
                 rowKey={(row) => row.link_id}
                 columns={columnsFor()}
                 onOpenRow={(row) => openLink(row.link_id)}
-                rowName={itemText}
+                rowName={(row) =>
+                  t("queue.rowName", lang, {
+                    item: itemText(row),
+                    a: row.ends[0]?.case.case_number ?? "",
+                    b: row.ends[1]?.case.case_number ?? "",
+                  })
+                }
                 {...(state === "SUGGESTED"
                   ? { sort: { columnId: sort.id, direction: sort.dir } }
                   : {})}

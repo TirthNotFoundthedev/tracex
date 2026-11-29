@@ -511,7 +511,7 @@ test("opening the page makes exactly one list request and no count-only request"
   fireEvent.click(screen.getByRole("button", { name: "Changes" }));
   await screen.findByText("Ravi Kumar: Supervisor to Senior officer");
   expect(senior.calls.filter((c) => c.path === "/pending-changes")).toHaveLength(1);
-  expect(screen.getByRole("button", { name: "Changes (1)" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Changes, Waiting (1)" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Access requests" })).toBeTruthy();
 });
 
@@ -770,4 +770,41 @@ test("two changes with the same words are both shown, told apart by date and tim
   const text = screen.getAllByRole("row").map((r) => r.textContent ?? "");
   expect(text.some((r) => r.includes(dateTime("2026-03-12T14:05:00Z", "en")))).toBe(true);
   expect(text.some((r) => r.includes(dateTime("2026-03-12T16:40:00Z", "en")))).toBe(true);
+});
+
+test("two changes with the same words get different Open names (T-018)", async () => {
+  const twice = [
+    change({ change_id: CHG, state: "APPROVED", proposed_at: "2026-03-12T14:05:00Z" }),
+    change({ change_id: CHG2, state: "APPROVED", proposed_at: "2026-03-12T16:40:00Z" }),
+  ];
+  setup("ADMIN", { "GET /pending-changes": page(twice) });
+  await screen.findAllByText("Ravi Kumar: Supervisor to Senior officer");
+  const names = screen
+    .getAllByRole("button", { name: /^Open / })
+    .map((b) => b.getAttribute("aria-label"));
+  expect(names).toHaveLength(2);
+  expect(new Set(names).size).toBe(2);
+  expect(names[0]).toContain(dateTime("2026-03-12T14:05:00Z", "en"));
+});
+
+test("two access requests for one case from one person get different Open names (T-018)", async () => {
+  const two = [
+    request({ request_id: REQ, requested_at: "2026-03-12T14:05:00Z" }),
+    request({ request_id: REQ2, requested_at: "2026-03-13T09:20:00Z" }),
+  ];
+  setup("SUPERVISOR", { "GET /access-requests": page(two) });
+  await screen.findAllByText("Meena Rao");
+  const names = screen
+    .getAllByRole("button", { name: /^Open / })
+    .map((b) => b.getAttribute("aria-label"));
+  expect(new Set(names).size).toBe(2);
+});
+
+test("the Changes tab count names the state it counts (T-015)", async () => {
+  setup("ADMIN", { "GET /pending-changes": page([change()], 12) });
+  expect(await screen.findByRole("button", { name: "Changes, Waiting (12)" })).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Status"), { target: { value: "APPROVED" } });
+  expect(await screen.findByRole("button", { name: "Changes, Approved (12)" })).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Status"), { target: { value: "ALL" } });
+  expect(await screen.findByRole("button", { name: "Changes, All states (12)" })).toBeTruthy();
 });

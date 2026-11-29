@@ -365,7 +365,9 @@ function AccessTab({
       empty={t("approvals.access.empty", lang)}
       rowKey={(row) => row.request_id}
       onOpen={setOpened}
-      rowName={(r) => `${r.requester.display_name}, ${r.far_case_number}`}
+      rowName={(r) =>
+        `${r.requester.display_name}, ${r.far_case_number}, ${dateTime(r.requested_at, lang)}`
+      }
       columns={[
         {
           id: "by",
@@ -729,6 +731,8 @@ function ChangesTab({
   areas,
   onRetryAreas,
   onTotal,
+  stateChoice,
+  setStateChoice,
 }: {
   api: AdminApi;
   lang: Language;
@@ -737,9 +741,10 @@ function ChangesTab({
   areas: Areas;
   onRetryAreas: () => void;
   onTotal: (n: number) => void;
+  /** The page keeps the choice: the tab count names the state it counts. */
+  stateChoice: StateChoice;
+  setStateChoice: (choice: StateChoice) => void;
 }) {
-  // The list opens on Waiting, so a waiting item is found first; the other states are one choice away (T-015).
-  const [stateChoice, setStateChoice] = useState<StateChoice>("PENDING");
   const fetchPage = useCallback(
     (cursor?: string) =>
       api.client.listPendingChanges({
@@ -821,7 +826,7 @@ function ChangeList({
       empty={empty}
       rowKey={(row) => row.change_id}
       onOpen={onOpen}
-      rowName={(r) => changeText(r, areas, lang)}
+      rowName={(r) => `${changeText(r, areas, lang)}, ${dateTime(r.proposed_at, lang)}`}
       columns={[
         {
           id: "by",
@@ -872,6 +877,8 @@ export function ApprovalsPage({ api, lang, role, userId }: ApprovalsPageProps) {
   const [total, setTotal] = useState<number | undefined>();
   const [areas, setAreas] = useState<Areas>({ status: "loading" });
   const [areasTry, setAreasTry] = useState(0);
+  // The changes list opens on Waiting, so a waiting item is found first (T-015).
+  const [stateChoice, setStateChoice] = useState<StateChoice>("PENDING");
   const wantsAreas = tabs.includes("changes");
 
   useEffect(() => {
@@ -905,8 +912,10 @@ export function ApprovalsPage({ api, lang, role, userId }: ApprovalsPageProps) {
           ? "approvals.show.access"
           : "approvals.tab.access"
         : open && total !== undefined
-          ? "approvals.show.changes"
+          ? "approvals.show.changesState"
           : "approvals.tab.changes";
+    // The number counts the chosen state, so the label says which one ("Changes, Waiting (12)").
+    const stateWord = t(`approvals.stateWord.${stateChoice}` as AnyMessageKey, lang);
     return (
       <Button
         key={which}
@@ -920,7 +929,7 @@ export function ApprovalsPage({ api, lang, role, userId }: ApprovalsPageProps) {
           setTab(which);
         }}
       >
-        {t(key, lang, { n: total ?? 0 })}
+        {t(key, lang, { n: total ?? 0, state: stateWord })}
       </Button>
     );
   };
@@ -942,6 +951,12 @@ export function ApprovalsPage({ api, lang, role, userId }: ApprovalsPageProps) {
           areas={areas}
           onRetryAreas={() => setAreasTry((n) => n + 1)}
           onTotal={setTotal}
+          stateChoice={stateChoice}
+          setStateChoice={(next) => {
+            // A new state is a new list, so the old number must not stay on the tab.
+            setTotal(undefined);
+            setStateChoice(next);
+          }}
         />
       )}
     </div>
