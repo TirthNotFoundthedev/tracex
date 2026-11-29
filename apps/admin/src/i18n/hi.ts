@@ -317,6 +317,7 @@ export const hi: Record<keyof typeof en, string> = {
   // A6
   "audit.title": "गतिविधि का रिकॉर्ड",
   "audit.cannotChange": "इस रिकॉर्ड को बदला नहीं जा सकता।",
+  "audit.namesMissing": "नाम लोड नहीं हो सके। सूची में नाम की जगह भूमिका दिखाई गई है।",
   "audit.col.time": "समय",
   "audit.col.person": "व्यक्ति",
   "audit.col.action": "उन्होंने क्या किया",

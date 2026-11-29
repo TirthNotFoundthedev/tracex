@@ -1032,6 +1032,12 @@ export interface components {
     Role: "JUNIOR" | "INVESTIGATOR" | "SUPERVISOR" | "SENIOR" | "ADMIN";
     /** @enum {string} */
     EntityType: "PERSON" | "ORG" | "PHONE" | "ACCOUNT" | "VEHICLE";
+    /**
+     * @description The heading an item is listed under. Matching treats a UPI ID that is a phone number as a PHONE entity (`type`),
+     *     but it is shown under UPI, not under phone numbers. Every other entity has the group of its type.
+     * @enum {string}
+     */
+    EntityGroup: "PERSON" | "ORG" | "PHONE" | "UPI" | "ACCOUNT" | "VEHICLE";
     /** @enum {string} */
     LinkState: "AUTO" | "SUGGESTED" | "CONFIRMED" | "REJECTED" | "UNDONE";
     /** @enum {string} */
@@ -1189,7 +1195,8 @@ export interface components {
       entity_id: components["schemas"]["Id"];
       case_id: components["schemas"]["Id"];
       type: components["schemas"]["EntityType"];
-      /** @description Name, number or registration as stored, or its masked form when `masked` is true. */
+      group: components["schemas"]["EntityGroup"];
+      /** @description Name, number or registration as stored, or its masked form when `masked` is true. A phone is masked to the same text however it was written (`98xxxx1234`); a UPI ID keeps its handle (`98xxxx1234@upi`). */
       display_value: string;
       /** @description True when any value in this object (`display_value`, a fact) was masked; the full value then appears nowhere in the response. */
       masked: boolean;
@@ -1208,8 +1215,12 @@ export interface components {
     };
     CaseEntitiesPage: components["schemas"]["PageBase"] & {
       case: components["schemas"]["CaseSummary"];
-      /** @description Entity count per type for the group headings. */
+      /** @description Entity count per `type` (a UPI ID counts as a PHONE here). For headings use `counts_by_group`. */
       counts_by_type?: {
+        [key: string]: number;
+      };
+      /** @description Entity count per `group` for the headings; a UPI ID is counted under UPI and not under PHONE. */
+      counts_by_group?: {
         [key: string]: number;
       };
       items: components["schemas"]["EntitySummary"][];

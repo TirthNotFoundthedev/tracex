@@ -215,11 +215,11 @@ def test_a_second_waiting_create_of_the_same_username_is_refused(world: World) -
 def test_assignment_changes_are_limited_per_case(world: World) -> None:
     api = world.api
     ids = Ids(api)
-    assert api.post("hari", "/pending-changes", assignment(ids, "C-101")).status_code == 201
-    same = api.post("hari", "/pending-changes", assignment(ids, "C-101"))
+    assert api.post("hari", "/pending-changes", assignment(ids, "C-201")).status_code == 201
+    same = api.post("hari", "/pending-changes", assignment(ids, "C-201"))
     assert same.status_code == 409, same.text
     assert same.json()["code"] == "PENDING_EXISTS"
-    assert api.post("hari", "/pending-changes", assignment(ids, "C-102")).status_code == 201
+    assert api.post("hari", "/pending-changes", assignment(ids, "C-301")).status_code == 201
 
 
 # Refused proposals leave no CHANGE_PROPOSED row.

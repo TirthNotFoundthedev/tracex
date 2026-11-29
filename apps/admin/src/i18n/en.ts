@@ -314,8 +314,9 @@ export const en = {
   "users.error.roleUnknown": "This role is not available now. Nothing can be saved.",
 
   // A6 Audit log
-  "audit.title": "Activity log",
+  "audit.title": "Audit log",
   "audit.cannotChange": "This log cannot be changed.",
+  "audit.namesMissing": "Names could not be loaded. The list shows roles instead.",
   "audit.col.time": "Time",
   "audit.col.person": "Person",
   "audit.col.action": "What they did",
@@ -387,7 +388,7 @@ export const en = {
   "audit.event.USER_CREATED": "Added a user",
   "audit.event.USER_ENABLED": "Turned a user on",
   "audit.event.USER_DISABLED": "Turned a user off",
-  "audit.event.AUDIT_VIEWED": "Looked at the activity log",
+  "audit.event.AUDIT_VIEWED": "Looked at the audit log",
   "audit.event.AUDIT_VERIFY_RUN": "Checked the log is intact",
   "audit.event.LINK_PROMOTED": "Link made strong",
   "audit.event.LINK_WITHDRAWN": "Link withdrawn",
@@ -409,7 +410,7 @@ export const en = {
   "audit.target.RUN": "Matching run",
   "audit.target.SETTING": "Match settings",
   "audit.target.CHANGE": "Change",
-  "audit.target.AUDIT": "Activity log",
+  "audit.target.AUDIT": "Audit log",
   "audit.target.UNRESOLVED": "Not known",
 
   // A7 Match settings
