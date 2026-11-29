@@ -19,13 +19,17 @@ from tracex_api.context import (
     public_ctx,
 )
 from tracex_api.db import Row, many, need, one
-from tracex_api.errors import ApiError
+from tracex_api.errors import ApiError, invalid
 from tracex_api.security import (
     TokenError,
     decode_token,
+    hash_password,
     issue_access_token,
     keyed_hash,
+    normalise_setup_code,
+    setup_digest,
     verify_password,
+    weak_password,
     well_formed_uuid,
 )
 
@@ -39,6 +43,13 @@ class LoginRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     username: str = Field(min_length=1, max_length=64)
     password: str = Field(min_length=1, max_length=256)
+
+
+class SetupRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    username: str = Field(min_length=1, max_length=64)
+    setup_code: str = Field(min_length=1, max_length=64)
+    new_password: str = Field(min_length=1, max_length=256)
 
 
 class RefreshRequest(BaseModel):
@@ -122,6 +133,84 @@ def _refresh_until(ctx: Ctx, sid: str, jti: str, expires: Any) -> str:
     return jwt.encode(claims, ctx.state.settings.jwt_key, algorithm="HS256")
 
 
+def _throttle(ctx: Ctx, username: str, ip: str) -> tuple[str, bool]:
+    """The sign-in throttle key for (username, address) and whether it is used up."""
+    key = keyed_hash(ctx.state.settings.hmac_key, f"{username}|{ip}")
+    failures = one(
+        ctx.conn,
+        "SELECT count(*) AS n FROM login_attempts WHERE key = %s AND at > %s",
+        (key, ctx.now() - THROTTLE_WINDOW),
+    )
+    return key, failures is not None and int(failures["n"]) >= THROTTLE_FAILURES
+
+
+def _sign_in_failure(ctx: Ctx, key: str, typed: str, user: Row | None, throttled: bool) -> ApiError:
+    """The one answer to a failed sign-in or a failed first-password setup. The typed name is
+    matched to an account after trimming and lower-casing, so "ASHA" and " asha" are recorded as
+    asha; any other text is stored only as a keyed hash."""
+    if not throttled:
+        ctx.conn.execute("INSERT INTO login_attempts (key, at) VALUES (%s, %s)", (key, ctx.now()))
+        ctx.conn.commit()
+    detail: dict[str, Any] = {
+        "claimed_username": user["username"]
+        if user is not None
+        else keyed_hash(ctx.state.settings.hmac_key, typed),
+        "throttled": throttled,
+    }
+    failed = ctx.event("AUTH_LOGIN_FAILED", outcome="FAILED", detail=detail, actor=audit.ANONYMOUS)
+    error = ApiError("TOO_MANY_REQUESTS" if throttled else "UNAUTHENTICATED", audits=[failed])
+    if throttled:
+        error.headers["Retry-After"] = str(int(THROTTLE_WINDOW.total_seconds()))
+    return error
+
+
+@endpoint(
+    router, "POST", "/auth/setup", policy=PUBLIC, audit_event="AUTH_PASSWORD_SET", status_code=204
+)
+def setup_password(ctx: Ctx = Depends(public_ctx)) -> Response:
+    """A new user's first password, with the setup code the approving senior was shown (T-014)."""
+    body = ctx.body(SetupRequest)
+    username = body.username.strip().lower()
+    key, throttled = _throttle(ctx, username, ctx.client_ip() or "unknown")
+    user = one(ctx.conn, "SELECT * FROM users WHERE username = %s", (username,))
+    plain = normalise_setup_code(body.setup_code)
+    user_id = None
+    digest = b""
+    if not throttled and plain is not None:
+        digest = setup_digest(username, plain)
+        found = one(
+            ctx.conn,
+            "SELECT check_setup_code(%s, %s, %s) AS user_id",
+            (username, digest, ctx.now()),
+        )
+        user_id = found["user_id"] if found else None
+        ctx.conn.commit()  # a wrong code counts against the account even though this answers 401
+    if user_id is None or user is None:
+        raise _sign_in_failure(ctx, key, body.username, user, throttled)
+    if weak_password(body.new_password, username):
+        raise invalid("new_password", "too_weak")
+    stored = one(
+        ctx.conn,
+        "SELECT set_initial_password(%s, %s, %s, %s) AS done",
+        (user_id, digest, hash_password(body.new_password), ctx.now()),
+    )
+    if not stored or not stored["done"]:
+        raise _sign_in_failure(ctx, key, body.username, user, False)
+    ctx.principal = None
+    ctx.audit(
+        "AUTH_PASSWORD_SET",
+        actor=Actor(
+            "USER",
+            str(user["id"]),
+            user["role"],
+            str(user["district_id"]) if user["district_id"] else None,
+        ),
+        target_type="USER",
+        target_id=str(user["id"]),
+    )
+    return Response(status_code=204)
+
+
 @endpoint(router, "POST", "/auth/login", policy=PUBLIC, audit_event="AUTH_LOGIN_SUCCESS")
 def login(ctx: Ctx = Depends(public_ctx)) -> dict[str, Any]:
     body = ctx.body(LoginRequest)
@@ -129,31 +218,11 @@ def login(ctx: Ctx = Depends(public_ctx)) -> dict[str, Any]:
     now = ctx.now()
     ip = ctx.client_ip() or "unknown"
     username = body.username.strip().lower()
-    key = keyed_hash(settings.hmac_key, f"{username}|{ip}")
-    failures = one(
-        ctx.conn,
-        "SELECT count(*) AS n FROM login_attempts WHERE key = %s AND at > %s",
-        (key, now - THROTTLE_WINDOW),
-    )
-    throttled = failures is not None and int(failures["n"]) >= THROTTLE_FAILURES
+    key, throttled = _throttle(ctx, username, ip)
     user = one(ctx.conn, "SELECT * FROM users WHERE username = %s", (username,))
     ok = verify_password(body.password, user["password_hash"] if user else None)
     if throttled or not ok or user is None or not user["active"]:
-        if not throttled:
-            ctx.conn.execute("INSERT INTO login_attempts (key, at) VALUES (%s, %s)", (key, now))
-            ctx.conn.commit()
-        claimed = body.username if user is not None and body.username == user["username"] else None
-        detail: dict[str, Any] = {
-            "claimed_username": claimed or keyed_hash(settings.hmac_key, body.username),
-            "throttled": throttled,
-        }
-        failed = ctx.event(
-            "AUTH_LOGIN_FAILED", outcome="FAILED", detail=detail, actor=audit.ANONYMOUS
-        )
-        error = ApiError("TOO_MANY_REQUESTS" if throttled else "UNAUTHENTICATED", audits=[failed])
-        if throttled:
-            error.headers["Retry-After"] = str(int(THROTTLE_WINDOW.total_seconds()))
-        raise error
+        raise _sign_in_failure(ctx, key, body.username, user, throttled)
     sid = str(uuid.uuid4())
     expires = now + timedelta(hours=settings.session_hours)
     ctx.conn.execute(

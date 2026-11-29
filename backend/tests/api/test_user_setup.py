@@ -140,14 +140,13 @@ def test_every_failure_answers_alike_and_is_audited(world: World) -> None:
 def test_an_expired_or_voided_or_disabled_account_answers_alike(world: World) -> None:
     api = world.api
     code = new_user_with_code(world)
-    api.clock.advance(hours=73)
-    expired = setup(api, "newbie", code)
-    assert expired.status_code == 401, expired.text
-    # a disabled account
     code2 = new_user_with_code(world, "second")
     with api.superuser() as conn:
         conn.execute("UPDATE users SET active = false WHERE username = 'second'")
-    assert setup(api, "second", code2).status_code == 401
+    assert setup(api, "second", code2).status_code == 401  # a disabled account
+    api.clock.advance(hours=73)
+    expired = setup(api, "newbie", code)
+    assert expired.status_code == 401, expired.text
 
 
 def test_setup_attempts_share_the_sign_in_throttle(world: World) -> None:
@@ -219,7 +218,7 @@ def test_the_api_role_cannot_write_codes_or_passwords_directly(world: World) -> 
             "DELETE FROM setup_codes",
         ):
             with pytest.raises(Exception, match="permission denied"):
-                conn.execute(statement)  # type: ignore[arg-type]
+                conn.execute(statement)
             conn.rollback()
 
 

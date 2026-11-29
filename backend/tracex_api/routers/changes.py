@@ -5,9 +5,11 @@ import json
 import re
 import unicodedata
 import uuid
+from datetime import timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import JSONResponse
 from psycopg import errors as pg_errors
 from psycopg.types.json import Jsonb
 
@@ -24,6 +26,12 @@ from tracex_api.context import (
 from tracex_api.db import Row, many, need, one
 from tracex_api.errors import ApiError, invalid
 from tracex_api.policy import ROLES
+from tracex_api.security import (
+    SETUP_CODE_HOURS,
+    make_setup_code,
+    normalise_setup_code,
+    setup_digest,
+)
 from tracex_api.views import as_uuid, page_slice
 
 router = APIRouter()
@@ -687,7 +695,30 @@ def approve_change(change_id: str, ctx: Ctx = Depends(authed_ctx)) -> dict[str, 
     _after_apply(ctx, c, subject)
     done = _change(ctx, change_id)
     done = need(done)
-    return change_out(ctx, done)
+    out = change_out(ctx, done)
+    if c["kind"] == "USER_CREATE":
+        # The approving senior is shown the new user's setup code once, here and nowhere else.
+        out["setup"] = _issue_setup_code(ctx, c)
+        return JSONResponse(out, headers={"Cache-Control": "no-store"})  # type: ignore[return-value]
+    return out
+
+
+def _issue_setup_code(ctx: Ctx, c: Row) -> dict[str, str]:
+    """A one-time code for the account a USER_CREATE just made. Only its digest is stored; the
+    code is returned to the approver and is in no log, audit row or later response."""
+    created = need(
+        one(ctx.conn, "SELECT id FROM users WHERE username = %s", (c["new_value"]["username"],))
+    )
+    code = make_setup_code()
+    expires = ctx.now() + timedelta(hours=SETUP_CODE_HOURS)
+    username = c["new_value"]["username"]
+    plain = need(normalise_setup_code(code))
+    ctx.conn.execute(
+        "SELECT issue_setup_code(%s, %s, %s, %s)",
+        (created["id"], setup_digest(username, plain), ctx.now(), expires),
+    )
+    ctx.audit("SETUP_CODE_ISSUED", target_type="USER", target_id=str(created["id"]))
+    return {"code": code, "expires_at": need(iso(expires))}
 
 
 def _after_apply(ctx: Ctx, c: Row, subject: Row | None) -> None:

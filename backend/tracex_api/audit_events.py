@@ -29,6 +29,8 @@ EVENTS: Final[dict[str, dict[str, str]]] = {
     "AUTH_REFRESHED": {},
     "AUTH_TOKEN_REJECTED": {"failure": A, "claimed_sub": A},
     "AUTH_REFRESH_REUSED": {},
+    "AUTH_PASSWORD_SET": {},
+    "SETUP_CODE_ISSUED": {},
     "CASE_LISTED": {"case_ids": S},
     "CASE_ENTITIES_VIEWED": {"entity_ids": S, **_VIEW},
     "ENTITY_VIEWED": {"link_ids_shown": J, "stub_ids_shown": J, **_VIEW},
