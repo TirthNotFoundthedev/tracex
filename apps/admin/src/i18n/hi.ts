@@ -16,7 +16,7 @@ export const hi: Record<keyof typeof en, string> = {
   "shell.notForRole": "यह पैनल सुपरवाइज़र, वरिष्ठ अधिकारियों और एडमिन के लिए है।",
   "shell.loadingUser": "आपका ब्योरा लोड हो रहा है...",
   "shell.menu": "मेन्यू",
-  "shell.noArea": "सभी क्षेत्र",
+  "area.all": "सभी क्षेत्र",
 
   // Sign in
   "signIn.title": "साइन इन करें",
@@ -274,8 +274,8 @@ export const hi: Record<keyof typeof en, string> = {
   "approvals.tab.access": "पहुँच के अनुरोध",
   "approvals.tab.changes": "बदलाव",
   "approvals.signInName": "साइन-इन नाम",
-  "approvals.area.none": "कोई क्षेत्र नहीं",
-  "approvals.area.unknown": "अज्ञात क्षेत्र",
+  "area.none": "कोई क्षेत्र नहीं",
+  "area.unknown": "अज्ञात क्षेत्र",
   "approvals.area.hidden":
     "कुछ क्षेत्रों के नाम अभी नहीं मिले, इसलिए नाम मिलने तक मंज़ूर करने का बटन छिपा है।",
   "approvals.change.assignmentAdd": "{name} को मामला {case} दें",

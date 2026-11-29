@@ -21,7 +21,7 @@ export const en = {
   "shell.notForRole": "This panel is for supervisors, senior officers and administrators.",
   "shell.loadingUser": "Loading your details...",
   "shell.menu": "Menu",
-  "shell.noArea": "All areas",
+  "area.all": "All areas",
 
   // Sign in
   "signIn.title": "Sign in",
@@ -272,8 +272,8 @@ export const en = {
   "approvals.tab.access": "Access requests",
   "approvals.tab.changes": "Changes",
   "approvals.signInName": "Sign-in name",
-  "approvals.area.none": "No area",
-  "approvals.area.unknown": "unknown area",
+  "area.none": "No area",
+  "area.unknown": "unknown area",
   "approvals.area.hidden":
     "Some area names are not known yet, so Approve is hidden until they load.",
   "approvals.change.assignmentAdd": "Give {name} case {case}",

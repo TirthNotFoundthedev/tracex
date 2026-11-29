@@ -157,6 +157,14 @@ test("header area: a district officer shows the district name (T-018)", async ()
   expect(await within(header).findByText("Rivergate")).toBeTruthy();
 });
 
+test("header area: a district that cannot be found says the same words as the lists (T-018)", async () => {
+  const lost = "99999999-9999-4999-8999-999999999999";
+  await signIn(setup(() => json(200, person("SUPERVISOR", lost))));
+  await screen.findByRole("navigation", { name: /Main sections/i });
+  const header = screen.getByText("Charu Singh").parentElement as HTMLElement;
+  expect(await within(header).findByText("unknown area")).toBeTruthy();
+});
+
 test("SENIOR sees approvals and the review queue, not upload", async () => {
   await signIn(setup(() => json(200, person("SENIOR", null))));
   await screen.findByRole("navigation", { name: /Main sections/i });
