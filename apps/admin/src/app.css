@@ -33,12 +33,26 @@ body {
 
   .admin-menu__toggle {
     display: block;
-    padding: var(--space-2) var(--space-3);
+    padding: var(--space-1) var(--space-3);
     background: var(--color-sunken);
   }
 
   .admin-menu[data-open="false"] .tx-sidenav {
     display: none;
+  }
+
+  /* A shorter header: tighter gaps and button padding so the name, the language and Sign out share one row. */
+  .tx-topbar {
+    gap: var(--space-2) var(--space-3);
+    padding-block: var(--space-2);
+  }
+
+  .tx-topbar .tx-button {
+    padding-inline: var(--space-3);
+  }
+
+  .tx-topbar__title {
+    font-size: var(--text-body);
   }
 }
 
@@ -50,6 +64,12 @@ body {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Several case numbers in one cell: the line breaks between numbers, never inside one, in a bounded column. */
+.admin-case-list {
+  display: block;
+  max-inline-size: 28rem;
 }
 
 /* Case numbers and dates stay on one line; the reason column takes the rest of the width. */

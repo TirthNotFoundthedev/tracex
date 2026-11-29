@@ -20,6 +20,10 @@ const isShared = (key: string): key is SharedMessageKey => key in sharedEn;
 const NAME_PARAMS = new Set(["name", "name_a", "name_b", "rel_a", "rel_b", "place"]);
 const DATE_PARAMS = new Set(["dob", "dob_a", "dob_b", "date"]);
 const VALUE_PARAMS = new Set(["value", "value_a", "value_b"]);
+const CASE_PARAMS = new Set(["case", "case_a", "case_b"]);
+
+/** A case number such as C-258 stays on one line: its hyphen becomes a non-breaking hyphen. */
+const unbreakable = (text: string) => text.replace(/-/g, "\u2011");
 
 /** Names and places arrive in lower case from matching. A capital starts each word; other scripts stay. */
 export function titleCase(value: string): string {
@@ -42,6 +46,7 @@ function wordsFor(name: string, value: unknown, lang: Language, isPhone: boolean
   if (Array.isArray(value)) return value.map(String).join(", ");
   const text = String(value);
   if (NAME_PARAMS.has(name)) return titleCase(text);
+  if (CASE_PARAMS.has(name)) return unbreakable(text);
   if (DATE_PARAMS.has(name)) return dateOnly(text, lang);
   if (VALUE_PARAMS.has(name) && isPhone) return groupPhone(text);
   const kind =
