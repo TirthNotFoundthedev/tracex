@@ -97,3 +97,27 @@ export const TARGET_WORDS: Record<TargetType, MessageKey> = {
   AUDIT: "audit.target.AUDIT",
   UNRESOLVED: "audit.target.UNRESOLVED",
 };
+
+type ChangeKind = components["schemas"]["ChangeKind"];
+
+/** What a change is, in words. `{name}` is the person it is about, or "a user" when the reader cannot name them. */
+export const CHANGE_WORDS: Record<ChangeKind, MessageKey> = {
+  USER_CREATE: "audit.change.USER_CREATE",
+  USER_ENABLE: "audit.change.USER_ENABLE",
+  USER_DISABLE: "audit.change.USER_DISABLE",
+  USER_ROLE: "audit.change.USER_ROLE",
+  USER_JURISDICTION: "audit.change.USER_JURISDICTION",
+  ASSIGNMENT_ADD: "audit.change.ASSIGNMENT_ADD",
+  ASSIGNMENT_REMOVE: "audit.change.ASSIGNMENT_REMOVE",
+  THRESHOLDS: "audit.change.THRESHOLDS",
+};
+
+/**
+ * The "What they did" filter. The six group words come first (sent as `event_group`). Signed in and Proposed a
+ * change are the two most common single events and go as `event_type`; their value starts with "type:".
+ */
+export const ACTION_OPTIONS: { value: string; label: MessageKey }[] = [
+  ...GROUPS.map((group) => ({ value: group, label: GROUP_WORDS[group] })),
+  { value: "type:AUTH_LOGIN_SUCCESS", label: EVENT_WORDS.AUTH_LOGIN_SUCCESS },
+  { value: "type:CHANGE_PROPOSED", label: EVENT_WORDS.CHANGE_PROPOSED },
+];

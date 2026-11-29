@@ -5,6 +5,7 @@ import "./app.css";
 import { createApi, type AdminApi } from "./api";
 import { SignIn } from "./SignIn";
 import { Shell } from "./Shell";
+import { safeTarget } from "./router";
 import { t, type Language } from "./i18n";
 import type { SessionState } from "./api/session";
 
@@ -20,6 +21,8 @@ export function App({ api: given, lang: initialLang = "en" }: AppProps) {
   const [state, setState] = useState<SessionState | undefined>(() => api.session.state());
   const everSignedIn = useRef(false);
   const [sessionEnded, setSessionEnded] = useState(false);
+  // The address the person typed or was on: the page stays on it while signed out, and opens after sign-in.
+  const [target] = useState(() => safeTarget(window.location.pathname, window.location.search));
   const choseSignOut = useRef(false);
 
   useEffect(() => api.session.subscribe(setState), [api]);
@@ -52,7 +55,12 @@ export function App({ api: given, lang: initialLang = "en" }: AppProps) {
       ) : (
         <>
           <TopBar title={t("title", lang)} onLanguageChange={setLang} />
-          <SignIn session={api.session} lang={lang} sessionEnded={sessionEnded} />
+          <SignIn
+            session={api.session}
+            lang={lang}
+            sessionEnded={sessionEnded}
+            hasTarget={target !== "/"}
+          />
         </>
       )}
     </UiProvider>

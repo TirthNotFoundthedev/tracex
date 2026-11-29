@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { dateTime } from "./format";
+import { dateTime, dateTimeExact } from "./format";
 
 const evening = "2026-03-12T18:43:00";
 
@@ -17,4 +17,17 @@ test("English and Hindi both use the 24-hour clock", () => {
 test("midnight is 00:xx, not 12:xx am, in both languages", () => {
   expect(dateTime("2026-03-12T00:05:00", "en")).toMatch(/00:05$/);
   expect(dateTime("2026-03-12T00:05:00", "hi")).toMatch(/00:05$/);
+});
+
+// Built from local parts so the test does not depend on the machine time zone.
+const exactEvening = new Date(2026, 2, 12, 19, 35, 7).toISOString();
+
+test("the exact time uses the 24-hour clock in Hindi", () => {
+  const text = dateTimeExact(exactEvening, "hi");
+  expect(text).toContain("19:35:07");
+  expect(text).not.toMatch(/\b(am|pm)\b/i);
+});
+
+test("the exact time uses the 24-hour clock in English", () => {
+  expect(dateTimeExact(exactEvening, "en")).toContain("19:35:07");
 });

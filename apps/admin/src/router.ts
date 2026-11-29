@@ -36,3 +36,16 @@ export function usePath(): {
 
   return { path: place.path, search: place.search, navigate, replace };
 }
+
+/**
+ * The address to come back to after sign-in. Only a plain path of this app is kept: it must start with a
+ * single "/" (not "//", not a scheme) and hold no backslash or control character. Anything else becomes "/".
+ * The browser's own address is the only source, never a value from a link or a form.
+ */
+export function safeTarget(path: string, search: string): string {
+  const whole = path + search;
+  if (!path.startsWith("/") || path.startsWith("//")) return "/";
+  // eslint-disable-next-line no-control-regex
+  if (/[\\\u0000-\u001f\u007f]/.test(whole)) return "/";
+  return whole;
+}
