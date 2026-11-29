@@ -610,6 +610,16 @@
   white-space: nowrap;
 }
 
+/* The small bar sits at the end of the line: three short steps, still filled 3 of 3 or 2 of 3. */
+.tx-strength[data-compact="true"] .tx-strength__bar {
+  flex: none;
+  inline-size: 2.25rem;
+}
+
+.tx-strength[data-compact="true"] .tx-strength__step {
+  block-size: var(--space-2);
+}
+
 .tx-strength__score {
   font-family: var(--font-mono);
   font-size: var(--text-secondary);

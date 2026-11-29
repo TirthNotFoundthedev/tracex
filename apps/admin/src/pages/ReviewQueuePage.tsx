@@ -255,7 +255,7 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
       id: "item",
       header: t("queue.col.item", lang),
       sortable: !decided,
-      cell: (r: Item) => <span className="admin-nowrap">{itemText(r)}</span>,
+      cell: itemText,
     };
     if (!decided) {
       return [

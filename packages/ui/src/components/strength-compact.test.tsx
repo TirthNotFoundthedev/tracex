@@ -14,9 +14,13 @@ function badge(lang: Language, strength: "strong" | "possible", compact: boolean
 }
 
 describe("StrengthBadge compact (admin tables, T-010)", () => {
-  test("compact is one short line: icon, one short word and the score, no bar", () => {
+  test("compact is one short line: icon, one short word, the score and a small 3-step bar (section 8 keeps its bar)", () => {
     const c = badge("en", "possible", true);
-    expect(c.querySelector(".tx-strength__bar")).toBeNull();
+    const bar = c.querySelector(".tx-strength__bar");
+    expect(bar).not.toBeNull();
+    expect(bar?.getAttribute("aria-label")).toBe(en["strength.bar2"]);
+    expect(bar?.querySelectorAll(".tx-strength__step")).toHaveLength(3);
+    expect(bar?.querySelectorAll('.tx-strength__step[data-filled="true"]')).toHaveLength(2);
     expect(c.querySelector(".tx-strength__words")?.textContent).toBe(
       en["graph.edge.possibleShort"],
     );
