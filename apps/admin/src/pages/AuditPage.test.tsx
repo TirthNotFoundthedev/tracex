@@ -406,11 +406,12 @@ test("a network failure shows the no-connection message with Try again", async (
   expect(screen.getAllByRole("button", { name: "Try again" }).length).toBeGreaterThan(0);
 });
 
-test("if the names do not load, the log still shows and the failure is told", async () => {
+test("if the names do not load, the log still shows and one plain line says so", async () => {
   setup("SENIOR", { "GET /users": json(503) });
-  expect(await screen.findByText(t("error.safetyPause", "en"))).toBeTruthy();
+  expect(await screen.findByText(t("audit.namesMissing", "en"))).toBeTruthy();
   expect(await inTable("Confirmed")).toBeTruthy();
   expect(screen.queryByLabelText("Person")).toBeNull();
+  expect(screen.queryByText(t("error.safetyPause", "en"))).toBeNull();
 });
 
 test("a 422 on a filter shows the shared message and keeps the filters", async () => {
@@ -535,10 +536,37 @@ test("when the users and the log both fail (server error), the page shows one me
   expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(1);
 });
 
-test("when only the users cannot be read, their message still shows, once", async () => {
+test("when only the users cannot be read, the list shows with one plain line and no error box", async () => {
   setup("SENIOR", { "GET /users": json(500, { code: "X" }) });
+  expect(await inTable("Officer")).toBeTruthy();
+  expect(await screen.findByText(t("audit.namesMissing", "en"))).toBeTruthy();
+  expect(screen.queryByText(t(messageKeyFor({ kind: "serverError" }), "en"))).toBeNull();
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  expect(document.querySelector("[data-kind='error'], [role='alert']")).toBeNull();
+});
+
+test("when both reads fail and then work, one press of Try again loads both, with no error left", async () => {
+  let down = true;
+  const fake = setup("SENIOR", {
+    "GET /audit": () => (down ? json(500, { code: "X" }) : auditPage([row()])),
+    "GET /users": () =>
+      down
+        ? json(500, { code: "X" })
+        : json(200, {
+            items: [user(ASHA, "Asha Devi", "JUNIOR")],
+            next_cursor: null,
+            total: 1,
+          }),
+  });
   const message = t(messageKeyFor({ kind: "serverError" }), "en");
   expect(await screen.findByText(message)).toBeTruthy();
-  expect(screen.getAllByText(message)).toHaveLength(1);
-  expect(await inTable("Officer")).toBeTruthy();
+  down = false;
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await inTable("Asha Devi")).toBeTruthy();
+  await waitFor(() => expect(screen.getByLabelText("Person")).toBeTruthy());
+  expect(screen.queryByText(message)).toBeNull();
+  expect(screen.queryByText(t("audit.namesMissing", "en"))).toBeNull();
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  expect(calls(fake).filter((c) => c === "GET /users")).toHaveLength(2);
+  expect(calls(fake).filter((c) => c === "GET /audit")).toHaveLength(2);
 });

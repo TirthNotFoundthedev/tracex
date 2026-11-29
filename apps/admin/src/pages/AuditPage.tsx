@@ -119,11 +119,21 @@ export function AuditPage({ api, lang, role }: AuditPageProps) {
       }),
     [api, applied, pageSize],
   );
-  const list = usePagedList<Row>(fetchPage);
+  const paged = usePagedList<Row>(fetchPage);
+  const namesFailed = names.state === "failed";
+  // One Try again repeats both reads: after a failure of the log, the names are read again too.
+  const list = {
+    ...paged,
+    refresh: async () => {
+      if (namesFailed) setNamesAttempt((n) => n + 1);
+      await paged.refresh();
+    },
+  };
 
   const show = () => {
     if (draft.from && draft.to && draft.from > draft.to) return setDateProblem(true);
     setDateProblem(false);
+    if (namesFailed) setNamesAttempt((n) => n + 1);
     setApplied(draft);
   };
 
@@ -208,13 +218,10 @@ export function AuditPage({ api, lang, role }: AuditPageProps) {
     <div className="admin-page">
       <h2 className="admin-panel-title">{t("audit.title", lang)}</h2>
       <p>{t("audit.cannotChange", lang)}</p>
-      {/* One failure, one box: when the log itself failed to load, its message already says it (and it retries). */}
-      {names.state === "failed" && list.load.state !== "failed" ? (
-        <FailureView
-          result={names.result}
-          lang={lang}
-          onRetry={() => setNamesAttempt((n) => n + 1)}
-        />
+      {/* No error box above a working list: the Person column falls back to the role in words. When the
+          log itself failed, its message and its one Try again cover both reads. */}
+      {namesFailed && list.load.state !== "failed" ? (
+        <Message kind="info">{t("audit.namesMissing", lang)}</Message>
       ) : null}
       <form
         className="admin-filters"

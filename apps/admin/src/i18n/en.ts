@@ -316,6 +316,7 @@ export const en = {
   // A6 Audit log
   "audit.title": "Audit log",
   "audit.cannotChange": "This log cannot be changed.",
+  "audit.namesMissing": "Names could not be loaded. The list shows roles instead.",
   "audit.col.time": "Time",
   "audit.col.person": "Person",
   "audit.col.action": "What they did",
