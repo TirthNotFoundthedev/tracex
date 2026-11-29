@@ -8,13 +8,13 @@ import { FailureView } from "../components/FailureView";
 import { dateTime } from "../format";
 import { t, type AnyMessageKey, type Language } from "../i18n";
 import type { Role } from "../nav";
+import { usePageSize } from "../pageSize";
 import { PagedView, usePagedList } from "../usePagedList";
 import { EVENT_WORDS, GROUPS, GROUP_WORDS, TARGET_WORDS } from "./auditWords";
 
 type Row = components["schemas"]["AuditRow"];
 type User = components["schemas"]["User"];
 
-const PAGE = 50;
 const USERS_PAGE = 100;
 /** Names for the Person column: at most this many pages of users, read once. */
 const USERS_MAX_PAGES = 10;
@@ -104,10 +104,11 @@ export function AuditPage({ api, lang, role }: AuditPageProps) {
     return map;
   }, [names]);
 
+  const pageSize = usePageSize();
   const fetchPage = useCallback(
     (cursor?: string) =>
       api.client.listAudit({
-        limit: PAGE,
+        limit: pageSize,
         sort: "occurred_at",
         order: "desc",
         ...(applied.from ? { occurred_from: startOf(applied.from) } : {}),
@@ -116,13 +117,23 @@ export function AuditPage({ api, lang, role }: AuditPageProps) {
         ...(applied.action ? { event_group: applied.action as (typeof GROUPS)[number] } : {}),
         ...(cursor ? { cursor } : {}),
       }),
-    [api, applied],
+    [api, applied, pageSize],
   );
-  const list = usePagedList<Row>(fetchPage);
+  const paged = usePagedList<Row>(fetchPage);
+  const namesFailed = names.state === "failed";
+  // One Try again repeats both reads: after a failure of the log, the names are read again too.
+  const list = {
+    ...paged,
+    refresh: async () => {
+      if (namesFailed) setNamesAttempt((n) => n + 1);
+      await paged.refresh();
+    },
+  };
 
   const show = () => {
     if (draft.from && draft.to && draft.from > draft.to) return setDateProblem(true);
     setDateProblem(false);
+    if (namesFailed) setNamesAttempt((n) => n + 1);
     setApplied(draft);
   };
 
@@ -156,7 +167,7 @@ export function AuditPage({ api, lang, role }: AuditPageProps) {
     {
       id: "time",
       header: t("audit.col.time", lang),
-      cell: (r: Row) => dateTime(r.occurred_at, lang),
+      cell: (r: Row) => <span className="admin-nowrap">{dateTime(r.occurred_at, lang)}</span>,
     },
     { id: "person", header: t("audit.col.person", lang), cell: person },
     {
@@ -182,7 +193,18 @@ export function AuditPage({ api, lang, role }: AuditPageProps) {
             id: "case",
             header: t("audit.col.case", lang),
             cell: (r: Row) =>
-              r.refs.length > 0 ? r.refs.map((ref) => ref.case_number).join(", ") : NO_VALUE,
+              r.refs.length > 0 ? (
+                <span className="admin-case-list">
+                  {r.refs.map((ref, i) => (
+                    <span key={ref.case_id}>
+                      {i > 0 ? ", " : ""}
+                      <span className="admin-nowrap">{ref.case_number}</span>
+                    </span>
+                  ))}
+                </span>
+              ) : (
+                NO_VALUE
+              ),
           },
         ]),
     {
@@ -196,12 +218,10 @@ export function AuditPage({ api, lang, role }: AuditPageProps) {
     <div className="admin-page">
       <h2 className="admin-panel-title">{t("audit.title", lang)}</h2>
       <p>{t("audit.cannotChange", lang)}</p>
-      {names.state === "failed" ? (
-        <FailureView
-          result={names.result}
-          lang={lang}
-          onRetry={() => setNamesAttempt((n) => n + 1)}
-        />
+      {/* No error box above a working list: the Person column falls back to the role in words. When the
+          log itself failed, its message and its one Try again cover both reads. */}
+      {namesFailed && list.load.state !== "failed" ? (
+        <Message kind="info">{t("audit.namesMissing", lang)}</Message>
       ) : null}
       <form
         className="admin-filters"

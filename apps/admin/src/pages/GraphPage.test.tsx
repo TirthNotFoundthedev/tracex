@@ -483,3 +483,39 @@ test("Hindi shows the Show network button", async () => {
   open(routes(), "SENIOR", "hi");
   expect(screen.getByRole("button", { name: "नेटवर्क दिखाएँ" })).toBeTruthy();
 });
+
+// ------------------------------------------------------------------ TIR-95
+
+test("a stub that carries far-side fields never puts them in the card or the page", async () => {
+  const hostile = {
+    redacted: true,
+    stub_id: STUB,
+    near_entity_id: E1,
+    connection_exists: true,
+    access_request: { status: "NONE", requested_at: null },
+    message_key: "access.stub.connection_exists",
+    far_display_value: "FAR-SIDE-NAME",
+    far_case_number: "FAR-CASE-99",
+    far_entity_id: "far-entity-id-1",
+    far_district: "Hidden district",
+    case_number: "HIDDEN-31/207",
+  };
+  open(
+    routes({
+      [`GET /entities/${E1}/graph`]: json(200, graph({ stubs: [hostile] })),
+    }),
+  );
+  await showNetwork();
+  fireEvent.click(nodeEl("stub-1"));
+  const card = await screen.findByRole("region", { name: "Another police area" });
+  for (const secret of [
+    "FAR-SIDE-NAME",
+    "FAR-CASE-99",
+    "far-entity-id-1",
+    "Hidden district",
+    "HIDDEN-31/207",
+  ]) {
+    expect(card.textContent).not.toContain(secret);
+    expect(document.body.innerHTML).not.toContain(secret);
+  }
+});
