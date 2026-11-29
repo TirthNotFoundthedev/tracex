@@ -107,17 +107,14 @@ body {
 }
 
 .officer-page .tx-actions.officer-decisions > .tx-button {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   white-space: nowrap;
 }
 
-/* The two main labels need about 740px at the normal button padding, and the column is 720px. The row uses the
-   page's side padding and a smaller button padding, so "Confirm they are the same" and "They are not the same"
-   sit side by side with each label on one line. */
+/* Equal width buttons. The padding is smaller so the two main labels sit on one line each. */
 @media (min-width: 40.01em) {
   .officer-page .tx-actions.officer-decisions {
     --control-pad-x: var(--space-3);
-    margin-inline: calc(var(--space-4) * -1);
   }
 }
 

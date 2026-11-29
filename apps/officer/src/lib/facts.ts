@@ -76,15 +76,13 @@ export function factRows(
     .find((f) => f.key === "relative_relation")
     ?.value.trim()
     .toLowerCase();
-  const relationWords = relation ? words(`item.relation.${relation}`) : undefined;
+  const relationKey = relation ? `item.relative.${relation}` : undefined;
   const rows: FactRow[] = [];
   for (const fact of facts) {
     if (HIDDEN_FACT_KEYS.has(fact.key)) continue;
     const name = factValue(fact.key, fact.value, lang);
     const value =
-      fact.key === "relative_name" && relationWords
-        ? (words("item.relative.value", { relation: relationWords, name }) ?? name)
-        : name;
+      fact.key === "relative_name" && relationKey ? (words(relationKey, { name }) ?? name) : name;
     const label = fact.key === "relative_name" ? "relative" : fact.key;
     const same = rows.find((row) => row.label === label);
     if (!same) rows.push({ label, value });

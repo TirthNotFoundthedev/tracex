@@ -10,6 +10,7 @@ export type ApiResult<T> =
   | { kind: "notFound" }
   | { kind: "notAllowed" }
   | { kind: "tryAgainShortly" }
+  | { kind: "busy" }
   | { kind: "conflict"; code: ApiError["code"] | undefined }
   | { kind: "invalid"; fieldErrors: FieldError[] }
   | { kind: "tooManyAttempts" }
@@ -65,6 +66,7 @@ export async function toResult<T>(response: Response): Promise<HttpResult<T>> {
   if (status === 409) {
     const error = await readError(response);
     if (error?.code === "RUN_IN_PROGRESS") return { kind: "tryAgainShortly" };
+    if (error?.code === "BUSY") return { kind: "busy" };
     return { kind: "conflict", code: error?.code };
   }
   if (status === 422) {

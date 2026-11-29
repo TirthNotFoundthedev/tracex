@@ -559,7 +559,7 @@ describe("a failed Show more", () => {
     render(<App fetchImpl={api.fetch} />);
     await signIn();
     fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
-    await screen.findByText("Phone numbers (1)");
+    await screen.findByText("Phone numbers and UPI IDs (1)");
     click("Show more");
     await screen.findByText(text);
     expect(screen.queryByText(/No connection/)).toBeNull();
@@ -629,7 +629,7 @@ describe("reopen, allowed actions, wording and the access form", () => {
     render(<App fetchImpl={api.fetch} />);
     await signIn();
     fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
-    await screen.findByText("Phone numbers (1)");
+    await screen.findByText("Phone numbers and UPI IDs (1)");
     expect(screen.queryByText("Another police area")).toBeNull();
     expect(screen.getByText("Also in another police area")).toBeTruthy();
   });
@@ -991,7 +991,7 @@ describe("T-006: sign-in returns to the page the officer asked for", () => {
     fireEvent.change(screen.getByLabelText("Your user ID"), { target: { value: "demo" } });
     fireEvent.change(screen.getByLabelText("Your password"), { target: { value: "secret-pass" } });
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
-    await screen.findByText("Phone numbers (1)");
+    await screen.findByText("Phone numbers and UPI IDs (1)");
     expect(window.location.pathname).toBe("/cases/C-1");
     expect(screen.queryByText(en["signIn.needed"])).toBeNull();
   });
@@ -1076,7 +1076,7 @@ describe("T-016: small fixes", () => {
     await signIn();
     expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
-    await screen.findByText("Phone numbers (1)");
+    await screen.findByText("Phone numbers and UPI IDs (1)");
     expect(screen.getByRole("button", { name: "Back" })).toBeTruthy();
   });
 
@@ -1327,8 +1327,23 @@ describe("Pillai round: facts, dialog wording, Hindi agreement", () => {
       ],
       "hi",
     );
-    expect(screen.getByText("Ravi Kumar के पुत्री")).toBeTruthy();
+    expect(screen.getByText("Ravi Kumar की पुत्री")).toBeTruthy();
     expect(screen.getAllByText(hi["item.fact.relative"])).toHaveLength(1);
+  });
+
+  test.each([
+    ["son", "Ravi Kumar के पुत्र"],
+    ["daughter", "Ravi Kumar की पुत्री"],
+    ["wife", "Ravi Kumar की पत्नी"],
+  ])("(a) Hindi: %s uses the right word between name and relation", async (relation, text) => {
+    await openFacts(
+      [
+        { key: "relative_name", value: "ravi kumar" },
+        { key: "relative_relation", value: relation },
+      ],
+      "hi",
+    );
+    expect(screen.getByText(text)).toBeTruthy();
   });
 
   test("(b) a birth year alone shows as the year only", async () => {
@@ -1404,7 +1419,7 @@ describe("T-005 / T-008 / T-016 on the Hindi screen", () => {
     const help = await screen.findByText(/FIR यानी पुलिस की रिपोर्ट/);
     expect(help.textContent).toMatch(/CDR यानी फ़ोन कंपनी/);
     expect(help.textContent).toMatch(/SDR यानी/);
-    expect(help.textContent).toMatch(/लाइन यानी/);
+    expect(help.textContent).toMatch(/पंक्ति यानी/);
   });
 
   test("T-005: a BANK source is shown as 'Bank record' and the SDR line is in English too", async () => {
@@ -1495,14 +1510,14 @@ describe("T-006 (Pillai): a refused address and sign-out then sign-in", () => {
     await submit();
     await screen.findByText("Choose a case to open.");
     fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
-    await screen.findByText("Phone numbers (1)");
+    await screen.findByText("Phone numbers and UPI IDs (1)");
     fireEvent.click(screen.getByRole("button", { name: "My cases" }));
     click("Sign out");
     await screen.findByRole("heading", { name: "Sign in" });
     expect(screen.queryByText(en["signIn.needed"])).toBeNull();
     await submit();
     await screen.findByText("Choose a case to open.");
-    expect(screen.queryByText("Phone numbers (1)")).toBeNull();
+    expect(screen.queryByText("Phone numbers and UPI IDs (1)")).toBeNull();
     expect(window.location.pathname).toBe("/");
   });
 

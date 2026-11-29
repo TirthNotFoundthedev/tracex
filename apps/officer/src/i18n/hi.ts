@@ -42,7 +42,7 @@ export const hi: Record<keyof typeof en, string> = {
   "case.title": "मामला {number}",
   "case.subtitle": "इस मामले के लोग, फ़ोन नंबर, बैंक खाते और वाहन",
   "case.group.person": "लोग ({n})",
-  "case.group.phone": "फ़ोन नंबर ({n})",
+  "case.group.phone": "फ़ोन नंबर और UPI आईडी ({n})",
   "case.group.account": "बैंक खाते ({n})",
   "case.group.vehicle": "वाहन ({n})",
   "case.groupEmpty": "इस मामले में कोई नहीं है।",
@@ -83,7 +83,7 @@ export const hi: Record<keyof typeof en, string> = {
   "why.autoAskSupervisor":
     "यह अपने आप जुड़ा था। अगर ये वही नहीं हैं, तो पर्यवेक्षक से इसे वापस लेने को कहें।",
   "why.sourcesHelp":
-    "FIR यानी पुलिस की रिपोर्ट। CDR यानी फ़ोन कंपनी का कॉल रिकॉर्ड। SDR यानी फ़ोन कंपनी का रिकॉर्ड कि नंबर किसके नाम है। लाइन यानी उस काग़ज़ की लाइन का नंबर।",
+    "FIR यानी पुलिस की रिपोर्ट। CDR यानी फ़ोन कंपनी का कॉल रिकॉर्ड। SDR यानी फ़ोन कंपनी का रिकॉर्ड कि नंबर किसके नाम है। पंक्ति यानी उस काग़ज़ की पंक्ति का नंबर।",
   "why.saving": "आपका फ़ैसला सेव हो रहा है...",
   "why.cannot.lookOnly":
     "आप इस लिंक को देख सकते हैं, पर फ़ैसला नहीं कर सकते। अपने जाँच अधिकारी या पर्यवेक्षक से कहें।",
@@ -172,6 +172,7 @@ export const hi: Record<keyof typeof en, string> = {
   "state.problemTitle": "कुछ गड़बड़ हो गई",
   "state.changedMeanwhile":
     "आपके देखते-देखते यह लिंक बदल गया। कुछ भी नहीं बदला। कृपया इसे फिर से जाँचें।",
+  "state.busy": "सिस्टम अभी व्यस्त है। कृपया थोड़ी देर में फिर कोशिश करें।",
   "state.somethingMissing": "कुछ कमी है। कृपया जो लिखा है उसे जाँचें।",
   "state.sessionEnding":
     "2 मिनट में आप साइन आउट हो जाएँगे। आपके फ़ैसले पहले ही सहेजे जा चुके हैं। बाद में फिर साइन इन करें।",
@@ -182,10 +183,9 @@ export const hi: Record<keyof typeof en, string> = {
   "item.fact.dob": "जन्म तिथि",
   "item.fact.gender": "लिंग",
   "item.fact.relative": "रिश्तेदार",
-  "item.relative.value": "{name} के {relation}",
-  "item.relation.son": "पुत्र",
-  "item.relation.daughter": "पुत्री",
-  "item.relation.wife": "पत्नी",
+  "item.relative.son": "{name} के पुत्र",
+  "item.relative.daughter": "{name} की पुत्री",
+  "item.relative.wife": "{name} की पत्नी",
   "item.fact.role": "मामले में भूमिका",
   "item.fact.locality": "इलाका",
   "item.fact.district": "ज़िला",

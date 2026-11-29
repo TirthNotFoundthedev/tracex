@@ -70,6 +70,12 @@ describe("error mapping", () => {
       { kind: "tryAgainShortly" },
     ],
     [
+      "409 BUSY, the lock wait ran out (Retry-After 2)",
+      409,
+      { code: "BUSY", message_key: "error.busy" },
+      { kind: "busy" },
+    ],
+    [
       "409 other conflict",
       409,
       { code: "INVALID_TRANSITION", message_key: "error.invalid_transition" },
