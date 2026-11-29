@@ -28,7 +28,8 @@ def load_seed(seed_dir: Path) -> tuple[dict[str, Any], list[dict[str, Any]], lis
     with (seed_dir / "case_assignments.csv").open(encoding="utf-8", newline="") as handle:
         extra = [(r["username"], r["case_id"]) for r in csv.DictReader(handle)]
     named = [(u["username"], case) for u in users for case in u.get("assigned_cases", [])]
-    return jurisdictions, users, named + extra
+    # users.json and the CSV list some of the same pairs; give each pair once, in first-seen order.
+    return jurisdictions, users, list(dict.fromkeys(named + extra))
 
 
 def seed_jurisdictions(conn: Conn, jurisdictions: Mapping[str, Any]) -> None:

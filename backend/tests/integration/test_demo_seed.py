@@ -114,6 +114,17 @@ def test_seed_writes_audit_rows_through_the_api(seeded: Api) -> None:
     assert chain.status_code == 200
 
 
+def test_seed_makes_one_assignment_change_per_assignment_row(seeded: Api) -> None:
+    with seeded.owner() as conn:
+        row = conn.execute(
+            "SELECT (SELECT count(*) FROM pending_changes "
+            "WHERE kind = 'ASSIGNMENT_ADD' AND state = 'APPROVED') AS changes, "
+            "(SELECT count(*) FROM case_assignments) AS assigned"
+        ).fetchone()
+    assert row is not None
+    assert row["changes"] == row["assigned"]
+
+
 def test_seed_refuses_an_environment_off_the_allow_list(api: Api, small_dataset: Path) -> None:
     with pytest.raises(SeedError, match="TRACEX_ENV"):
         seed(api, small_dataset, ENV | {"TRACEX_ENV": "production"})
