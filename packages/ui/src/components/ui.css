@@ -613,7 +613,7 @@
 /* The small bar sits at the end of the line: three short steps, still filled 3 of 3 or 2 of 3. */
 .tx-strength[data-compact="true"] .tx-strength__bar {
   flex: none;
-  inline-size: 2.25rem;
+  inline-size: 3rem;
 }
 
 .tx-strength[data-compact="true"] .tx-strength__step {
