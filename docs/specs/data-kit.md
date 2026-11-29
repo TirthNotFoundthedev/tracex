@@ -2,7 +2,7 @@
 
 Owner: Bose (Graph & Data Engineer) · Task P1.5 · Kit version: `data-kit/1.0` · Reviewer: Iyer (Engine Lead) · Readers: NLP (parsers, extraction), Backend (seed, access tests), QA, Release Manager (CI). Implemented by task 2.1.
 
-Canonical inputs: `docs/specs/engine-matching.md` (ruleset `engine-matching/1.1`, "matching spec") and `docs/specs/api-access-control.md` ("access spec"). This spec adds no matching or access rules; where the two documents and this kit cannot all hold, §13 states the question.
+Canonical inputs: `docs/specs/engine-matching.md` (ruleset `engine-matching/1.2`, "matching spec") and `docs/specs/api-access-control.md` ("access spec"). This spec adds no matching or access rules; where the two documents and this kit cannot all hold, §13 states the question.
 
 **Errata 1 (2026-11-12, from the P2.1 generator review, PR #16, and the P2.2 extraction review, PR #15).** §2 `cases.csv` columns; §4.1 complainant line without a trailing comma; §4.3 landlines in CDR rows are a named follow-up; §4.4 registration wording gives MENTIONED_WITH (REGISTERED_TO only from `sdr.csv`), account, vehicle-cue, romanised fact, Hindi `द्वारा उपयोग`, shared-note and mixed-case shapes added, and the catalogue stated as the generator–extractor contract; §5 AC-19 gating and AC-21 `gates_failed` [G7]; §6 noise lines around pinned lines; §7 and §8.2 optional `trap` on expected links and informational `why` on non-links; §8.1 and §8.2 one entity per distinct writing, joined by a `within_case` group; §8.1 PERSON and ORG map on a shared mention plus equal `raw_text`, not equal normalized form (ground truth and generator tests follow with the G-16 scorer, before the P2.4 end-to-end gate); ground truth does not record noise vehicle ownership or non-planted bank-row ownership; §9 SENIORs get no noise-case assignments; §11 G-08 exemptions, G-10 12-digit wording and follow-up deadlines; §13 Q7 resolved. No planted value changed, so the kit version stays `data-kit/1.0`.
 
@@ -289,7 +289,7 @@ The scorer reads an engine result in the `engine-result/1` format (`data-kit/sch
 
 ### 8.2 Schema
 
-Top level: `schema_version` (`data-kit-gt/1`), `kit_version`, `tier`, `seed`, `ruleset_version` (`engine-matching/1.1`), `batches` (`["b01","b02"]`), `entities[]`, `groups[]`, `attributions[]`, `expected_links[]`, `expected_non_links[]`, `scenarios[]`.
+Top level: `schema_version` (`data-kit-gt/1`), `kit_version`, `tier`, `seed`, `ruleset_version` (`engine-matching/1.2`), `batches` (`["b01","b02"]`), `entities[]`, `groups[]`, `attributions[]`, `expected_links[]`, `expected_non_links[]`, `scenarios[]`.
 
 | Object              | Field            | Type / values                                                                                                                  | Meaning                                                                                                 |
 | ------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |

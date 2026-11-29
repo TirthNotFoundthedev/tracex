@@ -6,6 +6,7 @@ from typing import Any
 
 from tests.api.conftest import World
 from tests.api.test_access import request_access
+from tests.engine.matching.support import build, owns, person, phone, store_of
 from tracex_api.policy import CaseFact
 from tracex_api.views import visible_checks
 
@@ -59,6 +60,39 @@ def test_a_hidden_side_is_removed_and_outcomes_about_it_are_dropped() -> None:
     text = repr(shown)
     assert "tanvi oberoi" not in text and "case-far" not in text
     assert all(side["record"] == 0 for c in shown for side in c["sides"])
+
+
+def _transposed_pair_checks() -> list[dict[str, Any]]:
+    from tracex_engine.matching import InMemoryLinkStore, Matcher
+    from tracex_engine.matching.tier2 import Tier2Provider
+
+    def graph(case: str, number: str) -> Any:
+        mention = owns(person("Irfan Qureshi", 12, "fir.txt"), phone(number, 12, "fir.txt"))
+        return build(case, attributions=[mention])
+
+    matcher = Matcher(
+        store_of(graph("C-401", "9000081914"), graph("C-402", "9000081194")),
+        InMemoryLinkStore(),
+        providers=(Tier2Provider(),),
+        clock=lambda: "2026-11-20T10:00:00Z",
+        new_id=lambda: "00000000-0000-4000-8000-000000000001",
+    )
+    matcher.run_matching(input_case_ids=(), triggered_by="u-admin")
+    [edge] = matcher.links.edges()
+    return list(edge.evidence["checks"])
+
+
+def test_a_transposed_pair_shows_no_owner_names_to_either_viewer() -> None:
+    """Review of PR 90: owners that agree on a transposed pair have no item behind them, so
+    neither the full viewer nor the grant holder gets an OWNER_NAMES check."""
+    checks = _transposed_pair_checks()
+
+    full = visible_checks(_ctx("case-near", "case-far"), _facts(), checks, RECORD_CASES)
+    grant = visible_checks(_ctx("case-near"), _facts(), checks, RECORD_CASES)
+
+    for shown in (full, grant):
+        assert "OWNER_NAMES" not in [c["check"] for c in shown]
+        assert "irfan qureshi" not in repr(shown)
 
 
 def test_a_grant_holder_never_sees_the_far_case_in_the_checks(world: World) -> None:

@@ -141,7 +141,7 @@ export const hi: Record<keyof typeof en, string> = {
   "match.evidence.id_same_owner":
     "दोनों केस में यह {id_label} एक ही नाम से जुड़ा है: {name_a} ({case_a} में {how_a}) और {name_b} ({case_b} में {how_b})।",
   "match.gate.id_single_signal":
-    "अधिकारी को जाँचना होगा: सिर्फ़ नंबर मिलता है। दोनों केस में और कुछ अभी मेल नहीं खाता।",
+    "अधिकारी को जाँचना होगा: नंबर मिलता है, पर दोनों केस में और कुछ अभी इतनी मज़बूती से मेल नहीं खाता।",
   "match.gate.low_extraction.record":
     "अधिकारी को जाँचना होगा: केस {case} में {record} अस्पष्ट या बिना पुष्टि के लिखा है।",
   "match.check.owner_names.agree": "हर केस में इस नंबर से जुड़े नाम जाँचे: वे मेल खाते हैं।",

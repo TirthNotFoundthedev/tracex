@@ -6,7 +6,7 @@ shows a bare "nothing found".
 
     check            outcome                          entity types
     OWNER_NAMES      AGREE / DIFFER / CONFLICT /      PHONE, ACCOUNT, VEHICLE
-                     NO_DATA
+                     NO_DATA                          (identical values only)
     BANK             FOUND / NONE / NO_DATA           ACCOUNT
     DOB              FOUND / NONE / NO_DATA           PERSON
     AGE              FOUND / NONE / NO_DATA           PERSON
@@ -126,11 +126,13 @@ def checks_json(
     kinds = _kinds(breakdown)
     out: list[dict[str, Any]] = []
     if a.type in IDENTIFIER_TYPES:
-        out.append(owner_names_check(ctx, a, b))
+        if a.normalized == b.normalized:
+            # Only an identical value can carry ID_SAME_OWNER, so only there can this check
+            # be backed by a score item; a transposed pair has no second signal to show.
+            out.append(owner_names_check(ctx, a, b))
         if a.type is EntityType.ACCOUNT:
             banks = (bool(a.ifsc), bool(b.ifsc))
             out.append(_fact_check("BANK", "ACCT_BANK_CONFLICT" in kinds, banks))
-        trap = bool(ctx.flags.get((a.type, a.normalized)))
     else:
         if a.type is EntityType.PERSON:
             out.append(
@@ -155,7 +157,9 @@ def checks_json(
                     _pair(_has_relative, ctx, a, b),
                 )
             )
-        trap = any(i.modifiers for t in breakdown.support for i in t.items)
+    # Found only when the trap modifier cut an item in this link; flags computed over other
+    # cases are never read here, so nothing about a case the viewer cannot see leaks (D43).
+    trap = any(i.modifiers for t in breakdown.support for i in t.items)
     out.append(_check("TRAP_IDENTIFIER", FOUND if trap else NONE))
     unclear = [r for g in failed if g.gate == "G5" for r in g.records]
     out.append(

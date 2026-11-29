@@ -142,7 +142,7 @@ export const en = {
   "match.evidence.id_same_owner":
     "In both cases this {id_label} is tied to the same name: {name_a} ({how_a} in {case_a}) and {name_b} ({how_b} in {case_b}).",
   "match.gate.id_single_signal":
-    "Needs officer review: only the number matches. Nothing else in the two cases agrees yet.",
+    "Needs officer review: the number matches, but nothing else in the two cases agrees strongly enough yet.",
   "match.gate.low_extraction.record":
     "Needs officer review: {record} in case {case} is written as unclear or unverified.",
   "match.check.owner_names.agree":

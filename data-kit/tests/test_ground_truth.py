@@ -40,7 +40,7 @@ def test_ground_truth_validates_against_its_schema(gt: dict[str, Any]) -> None:
     schema = json.loads((KIT_ROOT / "schema" / "ground_truth.schema.json").read_text("utf-8"))
     Draft202012Validator(schema).validate(gt)
     assert gt["schema_version"] == "data-kit-gt/1"
-    assert gt["ruleset_version"] == "engine-matching/1.1"
+    assert gt["ruleset_version"] == "engine-matching/1.2"
     assert gt["batches"] == ["b01", "b02"]
     assert gt["tier"] == "small"
 

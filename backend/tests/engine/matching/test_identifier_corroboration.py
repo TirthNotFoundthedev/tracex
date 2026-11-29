@@ -182,6 +182,53 @@ def test_ac31_a_family_phone_counts_for_less_even_when_one_owner_agrees() -> Non
     assert check(edge, "TRAP_IDENTIFIER")["outcome"] == "FOUND"
 
 
+def owned_number(case: str, name: str, number: str) -> CaseGraph:
+    return build(
+        case,
+        attributions=[owns(person(name, 12, "fir.txt"), phone(number, 12, "fir.txt"))],
+    )
+
+
+def test_a_transposed_pair_has_no_owner_names_check_because_no_item_backs_it() -> None:
+    """Review of PR 90: only identical values can carry ID_SAME_OWNER, so a transposed pair
+    shows no "names agree" next to the single-signal text, and a grant holder cannot learn it."""
+    m = run(
+        owned_number("C-401", "Irfan Qureshi", "9000081914"),
+        owned_number("C-402", "Irfan Qureshi", "9000081194"),
+    )
+
+    edge = the_phone(m)
+    assert "ID_SAME_OWNER" not in items(edge)
+    assert "PHONE_TRANSPOSED" in items(edge)
+    assert "OWNER_NAMES" not in [c["check"] for c in edge.evidence["checks"]]
+    assert ("G3", "match.gate.id_single_signal") in [
+        (g.gate, g.template_key) for g in edge.gates_failed
+    ]
+
+
+def test_the_trap_check_reads_only_the_items_of_this_link_not_other_cases() -> None:
+    """Review of PR 90: a third case makes the number SHARED, but on a link where no item was
+    cut by the trap modifier the check says NONE; it never leaks facts of another case."""
+    family = build(
+        "C-109",
+        attributions=[
+            owns(person("Ramesh Yadav", 3, "notes.txt"), phone(NUMBER, 3, "notes.txt")),
+            owns(person("Sunita Yadav", 4, "notes.txt"), phone(NUMBER, 4, "notes.txt")),
+        ],
+    )
+    m = run(
+        family,
+        build("C-501", identifiers=[phone(NUMBER, 33, "cdr.csv")]),
+        build("C-502", identifiers=[phone(NUMBER, 34, "cdr.csv")]),
+    )
+
+    edges = of_type(m, "PHONE")
+    assert len(edges) == 3
+    for edge in edges:
+        assert "ID_SAME_OWNER" not in items(edge)
+        assert check(edge, "TRAP_IDENTIFIER")["outcome"] == "NONE"
+
+
 def test_ac19_the_unclear_record_is_named_by_its_index() -> None:
     """T-011: G5 says which record was written as unclear or unverified."""
     m = run(
