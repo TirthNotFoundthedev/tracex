@@ -248,6 +248,7 @@ export const hi: Record<keyof typeof en, string> = {
   "approvals.turnoff.warn": "वरिष्ठ अधिकारी के मंज़ूर करने के बाद वे साइन इन नहीं कर पाएँगे।",
   "approvals.change.empty": "कोई बदलाव प्रतीक्षा में नहीं है।",
   "approvals.change.userCreate": "उपयोगकर्ता {name} जोड़ें",
+  "approvals.change.setupReissue": "{name} के लिए नया सेटअप कोड",
   "approvals.change.userActive": "{name} को {state} करें",
   "approvals.change.userRole": "{name}: {from} से {to}",
   "approvals.change.userArea": "{name}: क्षेत्र {from} से {to}",

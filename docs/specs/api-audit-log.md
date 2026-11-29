@@ -30,8 +30,8 @@ The row commits in the same transaction as the action unless noted. Detail keys 
 |---|---|---|---|
 | AUDIT_CHAIN_STARTED | Once, by migration | none | `schema_version` |
 | AUTH_LOGIN_SUCCESS / _LOGOUT / _REFRESHED | Login, logout, refresh rotated | USER | none |
-| AUTH_LOGIN_FAILED | Login or first-password setup (`POST /auth/setup`) rejected or throttled | none | `claimed_username` (the account's username when the typed text, trimmed and lower-cased, equals one; otherwise a keyed hash, section 6), `throttled` |
-| SETUP_CODE_ISSUED | A setup code was made when a USER_CREATE was approved | USER | none (never the code) |
+| AUTH_LOGIN_FAILED | Login or first-password setup (`POST /auth/setup`) rejected or throttled | none | `claimed_username` (the account's username when the typed text, trimmed and lower-cased, equals one; otherwise a keyed hash, section 6), `throttled`, `route` (`setup` on a failed first-password setup; absent on a failed sign-in) |
+| SETUP_CODE_ISSUED | A setup code was made when a USER_CREATE or a SETUP_REISSUE was approved | USER | none (never the code) |
 | AUTH_PASSWORD_SET | A new user set a first password with a setup code | USER | none |
 | AUTH_TOKEN_REJECTED | Token missing, malformed, expired, bad signature, stale `ver`, dead `sid` | none | `failure`, `claimed_sub` |
 | AUTH_REFRESH_REUSED | A rotated refresh token is presented again; `sid` revoked | USER | none |
@@ -201,6 +201,8 @@ Users and seed as in `api-access-control.md` section 7. "Tamper" tests use a sup
 | U58 | A wrong password for `ASHA` and for ` asha `; a wrong password for a name that is no account | `claimed_username` `asha` for the first two; `hmac:...` for the third |
 | U59 | deepak reads with `event_group` SIGNED_IN and CHANGES | Only AUTH_LOGIN_SUCCESS, AUTH_LOGIN_FAILED, AUTH_LOGOUT rows (resp. CHANGE_PROPOSED, CHANGE_APPROVED, CHANGE_DENIED rows), each only under the row-level rule |
 | U60 | meena approves a USER_CREATE; the new user sets a password | SETUP_CODE_ISSUED then AUTH_PASSWORD_SET; no row, detail or log line holds the code |
+| U61 | A wrong setup code for a new user; a wrong password for the same user | Two AUTH_LOGIN_FAILED rows: the first has `route` `setup`, the second has no `route` |
+| U62 | meena approves a SETUP_REISSUE | A second SETUP_CODE_ISSUED row (actor meena, target the user); no row, detail or log line holds the code |
 | U52 | hari uploads to C-101 | DATA_UPLOADED has `refs` [C-101]; charu sees it under (c) |
 
 ## 8.1 Keys

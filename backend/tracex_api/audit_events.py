@@ -24,7 +24,7 @@ _VIEW = {"via_grant": A}
 EVENTS: Final[dict[str, dict[str, str]]] = {
     "AUDIT_CHAIN_STARTED": {"schema_version": A},
     "AUTH_LOGIN_SUCCESS": {},
-    "AUTH_LOGIN_FAILED": {"claimed_username": A, "throttled": A},
+    "AUTH_LOGIN_FAILED": {"claimed_username": A, "throttled": A, "route": A},
     "AUTH_LOGOUT": {},
     "AUTH_REFRESHED": {},
     "AUTH_TOKEN_REJECTED": {"failure": A, "claimed_sub": A},
