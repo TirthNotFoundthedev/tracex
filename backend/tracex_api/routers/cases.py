@@ -15,6 +15,7 @@ from tracex_api.views import (
     case_row,
     case_visible,
     counts_as_connection,
+    entity_group,
     entity_row,
     entity_summaries,
     entity_summary,
@@ -118,8 +119,11 @@ def list_case_entities(
         (case["id"],),
     )
     by_type: dict[str, int] = {}
+    by_group: dict[str, int] = {}
     for r in rows:
         by_type[r["type"]] = by_type.get(r["type"], 0) + 1
+        group = entity_group(r["type"], r["display_value"])
+        by_group[group] = by_group.get(group, 0) + 1
     if type:
         rows = [r for r in rows if r["type"] == type]
     chunk, token = page_slice(
@@ -140,6 +144,7 @@ def list_case_entities(
     return {
         "case": case_summary(ctx, case, counts[str(case["id"])]),
         "counts_by_type": by_type,
+        "counts_by_group": by_group,
         "items": items,
         "next_cursor": token,
         "total": len(rows),
