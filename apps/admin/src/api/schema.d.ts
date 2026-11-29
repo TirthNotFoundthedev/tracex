@@ -882,7 +882,7 @@ export interface paths {
     /**
      * Approve a pending change and apply it
      * @description The approver presents the `change_hash` they saw. A changed proposal is a new record needing new approval
-     *     (409 `CHANGE_HASH_STALE`). If the current value no longer equals `old_value`, 409 `OLD_VALUE_CHANGED`; for a coverage change the current value is the user's whole coverage.
+     *     (409 `CHANGE_HASH_STALE`). If the current value no longer equals `old_value`, 409 `OLD_VALUE_CHANGED`; for a coverage change the current value is the user's whole coverage. Every change with a subject user records that user's role with the district (or, for a SENIOR, the coverage) in `old_value`, so a change goes stale when the user moves, is promoted or changes role while it waits.
      *     Disabling or moving the last SENIOR able to approve a jurisdiction is refused (409 `LAST_APPROVER`). Not the
      *     proposer and not the subject (403). Applying a change that alters a user's role, jurisdiction, assignment or
      *     active flag bumps that user's `authz_version`: old tokens 401, refresh tokens revoked, grants closed.
@@ -1020,6 +1020,7 @@ export interface components {
       | "NOT_PENDING"
       | "CHANGE_HASH_STALE"
       | "OLD_VALUE_CHANGED"
+      | "BUSY"
       | "PENDING_EXISTS"
       | "LAST_APPROVER"
       | "RUN_IN_PROGRESS"
@@ -2724,7 +2725,7 @@ export interface components {
         "application/json": components["schemas"]["Error"];
       };
     };
-    /** @description The state does not allow it (invalid transition, stale hash, cooldown, last approver, run in progress). */
+    /** @description The state does not allow it (invalid transition, stale hash, cooldown, last approver, run in progress), or the request waited too long for a lock (`BUSY`, with `Retry-After`; nothing was applied and the same request can be sent again). A request that was saved is never answered `BUSY`, and a refused request whose audit row could not be written answers 500, not `BUSY`. */
     Conflict: {
       headers: {
         [name: string]: unknown;
@@ -2787,6 +2788,28 @@ export interface components {
          * @example {
          *       "code": "TOO_MANY_REQUESTS",
          *       "message_key": "error.too_many_requests"
+         *     }
+         */
+        "application/json": components["schemas"]["Error"];
+      };
+    };
+    /**
+     * @description The request waited more than 5 seconds for a lock another request holds, or was chosen as a deadlock victim.
+     *     Nothing was applied and no data is returned: the same request can be sent again after `Retry-After` seconds.
+     *     This is not a sign-out (it is not a 401) and not the safety pause (that is a 503). A statement that runs over
+     *     30 seconds is cut off and answers 500 `INTERNAL`.
+     */
+    Busy: {
+      headers: {
+        /** @description Seconds to wait before sending the same request again. */
+        "Retry-After"?: number;
+        [name: string]: unknown;
+      };
+      content: {
+        /**
+         * @example {
+         *       "code": "BUSY",
+         *       "message_key": "error.busy"
          *     }
          */
         "application/json": components["schemas"]["Error"];
@@ -2901,6 +2924,7 @@ export interface operations {
         };
       };
       401: components["responses"]["Unauthorized"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       429: components["responses"]["TooManyRequests"];
       500: components["responses"]["ServerError"];
@@ -2930,6 +2954,7 @@ export interface operations {
         };
       };
       401: components["responses"]["Unauthorized"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
@@ -2952,6 +2977,7 @@ export interface operations {
         content?: never;
       };
       401: components["responses"]["Unauthorized"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
     };
@@ -2975,6 +3001,7 @@ export interface operations {
         };
       };
       401: components["responses"]["Unauthorized"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
     };
@@ -3006,6 +3033,7 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
@@ -3038,6 +3066,7 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
@@ -3065,6 +3094,7 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
     };
@@ -3095,6 +3125,7 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
@@ -3126,6 +3157,7 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
@@ -3159,6 +3191,7 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
@@ -3186,6 +3219,7 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
     };
@@ -3212,6 +3246,7 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
     };
@@ -3380,6 +3415,7 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
@@ -3410,6 +3446,7 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
@@ -3437,6 +3474,7 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
     };
@@ -3466,6 +3504,7 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
@@ -3493,6 +3532,7 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
     };
@@ -3524,6 +3564,7 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
@@ -3582,6 +3623,7 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
     };
@@ -3706,6 +3748,7 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
@@ -3733,6 +3776,7 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
     };
@@ -3789,6 +3833,7 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
@@ -3818,6 +3863,7 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
@@ -3846,6 +3892,7 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
     };
@@ -3874,6 +3921,7 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
@@ -3932,6 +3980,7 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
     };
@@ -3955,6 +4004,7 @@ export interface operations {
         };
       };
       401: components["responses"]["Unauthorized"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
     };
@@ -3978,6 +4028,7 @@ export interface operations {
         };
       };
       401: components["responses"]["Unauthorized"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
     };
@@ -4008,6 +4059,7 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
@@ -4036,6 +4088,7 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
     };
@@ -4060,6 +4113,7 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
     };
@@ -4090,6 +4144,7 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
@@ -4148,6 +4203,7 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
     };
@@ -4254,6 +4310,7 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
@@ -4279,6 +4336,7 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
     };
   };
@@ -4303,6 +4361,7 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       /** @description Any non-ADMIN caller. */
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
       503: components["responses"]["SafetyPause"];
     };

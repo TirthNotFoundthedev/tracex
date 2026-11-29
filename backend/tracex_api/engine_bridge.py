@@ -18,6 +18,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
+from psycopg import errors as pg_errors
 from psycopg.types.json import Jsonb
 
 from tracex_api import audit
@@ -650,11 +651,18 @@ def send_decision(state: "AppState", conn: Conn, decision_id: str) -> DecisionOu
     if isinstance(answer, DecisionError):
         state.alert(f"engine answered {answer.value} for decision {decision_id}")
         return DecisionOutcome(False, answer.value)
-    conn.execute(
-        "UPDATE decision_outbox SET acked_at = %s WHERE decision_id = %s",
-        (state.now(), uuid.UUID(decision_id)),
-    )
-    conn.commit()
+    try:
+        conn.execute(
+            "UPDATE decision_outbox SET acked_at = %s WHERE decision_id = %s",
+            (state.now(), uuid.UUID(decision_id)),
+        )
+        conn.commit()
+    except (pg_errors.LockNotAvailable, pg_errors.DeadlockDetected):
+        # The decision is saved and the engine has applied it. A lock held by the retry worker on
+        # this row must not turn that into a "nothing applied" answer: leave the acknowledgement
+        # to the replay (the engine call is idempotent on `decision_id`).
+        conn.rollback()
+        logger.warning("outbox acknowledgement for decision %s left to the replay", decision_id)
     return DecisionOutcome(True)
 
 

@@ -193,7 +193,9 @@ def test_a_failing_apply_does_not_block_the_next_request(world: World) -> None:
         conn.execute(
             "INSERT INTO pending_changes (kind, subject_user_id, old_value, new_value, proposer_id,"
             " change_hash, state, proposed_at, subject_district_ids, needs_all_states) "
-            'SELECT \'USER_ROLE\', u.id, \'{"role": "SUPERVISOR"}\', \'{"role": "BOGUS"}\', '
+            "SELECT 'USER_ROLE', u.id, "
+            "jsonb_build_object('role', u.role, 'district_id', u.district_id::text), "
+            '\'{"role": "BOGUS"}\', '
             "p.id, decode(repeat('ab', 32), 'hex'), 'PENDING', now(), '{}', true "
             "FROM users u, users p WHERE u.username = 'charu' AND p.username = 'hari'"
         )
@@ -251,7 +253,8 @@ def test_a_decision_never_waits_long_on_a_held_lock(world: World) -> None:
         holder.rollback()
         holder.close()
         pool.shutdown(wait=True)
-    assert response.status_code == 500, response.text
+    assert response.status_code == 409, response.text
+    assert response.json()["code"] == "BUSY"
     assert waited < 15, waited
     retried = api.post("meena", path, body)
     assert retried.status_code == 200, retried.text
