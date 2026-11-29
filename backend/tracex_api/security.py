@@ -48,6 +48,50 @@ def verify_password(password: str, stored: str | None) -> bool:
     return scheme == "scrypt" and stored is not None and hmac.compare_digest(derived, unb64(digest))
 
 
+# Setup codes (T-014): 26 characters of 5 bits, 130 bits, from an alphabet without look-alikes
+# (no I, L, O, U). The code is random, so an unkeyed digest cannot be searched: no extra key.
+SETUP_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+SETUP_CODE_LENGTH = 26
+SETUP_CODE_HOURS = 72
+_COMMON_PASSWORDS = frozenset(
+    {
+        "passwordpassword",
+        "password1234",
+        "123456789012",
+        "qwertyuiopas",
+        "iloveyou1234",
+        "letmein12345",
+        "welcome12345",
+        "administrator",
+        "changemechangeme",
+        "tracextracex",
+    }
+)
+
+
+def make_setup_code() -> str:
+    raw = "".join(SETUP_ALPHABET[b & 31] for b in secrets.token_bytes(SETUP_CODE_LENGTH))
+    return "-".join(raw[i : i + 4] for i in range(0, len(raw), 4))
+
+
+def normalise_setup_code(text: str) -> str | None:
+    """The code as typed (any case, with or without dashes and spaces; O, I, L read as 0, 1, 1)."""
+    plain = re.sub(r"[\s-]", "", text).upper().translate(str.maketrans("OIL", "011"))
+    if len(plain) != SETUP_CODE_LENGTH or any(c not in SETUP_ALPHABET for c in plain):
+        return None
+    return plain
+
+
+def setup_digest(username: str, plain_code: str) -> bytes:
+    return hashlib.sha256(f"tracex-setup-code\0{username}\0{plain_code}".encode()).digest()
+
+
+def weak_password(password: str, username: str) -> bool:
+    """At least 12 characters, not the username, not a common password. No composition rules."""
+    lowered = password.strip().lower()
+    return len(password) < 12 or lowered == username.lower() or lowered in _COMMON_PASSWORDS
+
+
 def keyed_hash(key: bytes, value: str) -> str:
     """The `hmac:<16 hex>` form of a raw string that must not be stored (audit spec section 6)."""
     return "hmac:" + hmac.new(key, value.encode(), hashlib.sha256).hexdigest()[:16]

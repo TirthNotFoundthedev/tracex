@@ -23,7 +23,7 @@ EXAMPLES = sorted((CONTRACTS / "examples").glob("*.json"))
 ARCHITECTURE = REPO / "docs" / "architecture.md"
 
 HTTP_METHODS = ("get", "post", "put", "patch", "delete")
-PUBLIC_OPERATIONS = {"getHealth", "getReady", "login", "refreshToken"}
+PUBLIC_OPERATIONS = {"getHealth", "getReady", "login", "refreshToken", "setupPassword"}
 NO_STORED_FIELDS = {
     "seq",
     "event_id",
@@ -97,6 +97,8 @@ AUDIT_EVENTS = {
     "GRANT_VIEWED",
     "CHANGE_VIEWED",
     "ENGINE_DIVERGENCE_REVERTED",
+    "AUTH_PASSWORD_SET",
+    "SETUP_CODE_ISSUED",
 }
 
 # Every evidence kind and gate in docs/specs/engine-matching.md sections 3 and 5.
@@ -450,12 +452,14 @@ def test_error_examples_use_declared_codes_and_message_keys() -> None:
         assert example["message_key"].startswith("error.")
 
 
-def test_no_route_sets_or_resets_a_password() -> None:
+def test_no_route_changes_a_password_that_is_set() -> None:
+    """The only password route is the first-password setup with a one-time code (T-014)."""
     for _, path, _ in _operations():
-        assert "password" not in path and "reset" not in path, path
+        assert "reset" not in path, path
+        assert "password" not in path, path
     schemas = _load_openapi()["components"]["schemas"]
     for name, schema in schemas.items():
-        if name != "LoginRequest":
+        if name not in {"LoginRequest", "SetupRequest"}:
             assert "password" not in json.dumps(schema), name
 
 

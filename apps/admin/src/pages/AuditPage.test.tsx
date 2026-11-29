@@ -234,6 +234,8 @@ test("the action filter holds exactly the six group words of the design, in word
     "Asked for access",
     "Approved access",
     "Uploaded",
+    "Signed in or tried to",
+    "Proposed or decided a change",
   ]);
   expect(labels.join(" ")).not.toMatch(/[A-Z]{3,}/);
 });
@@ -255,6 +257,8 @@ test("each action option sends its group word as event_group and never an event 
     "Asked for access": "REQUESTED",
     "Approved access": "APPROVED",
     Uploaded: "UPLOADED",
+    "Signed in or tried to": "SIGNED_IN",
+    "Proposed or decided a change": "CHANGES",
   };
   for (const [words, group] of Object.entries(expected)) {
     const option = within(select)

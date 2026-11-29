@@ -46,9 +46,36 @@ export interface paths {
      * Sign in with a seeded username and password
      * @description Access token 15 minutes, refresh token 8 hours absolute. Claims: `sub`, `sid`, `iat`, `exp`, `jti`, `ver`;
      *     role and jurisdiction are never claims. Five failed logins per (username string, IP) in 15 minutes give 429 for
-     *     15 minutes, whether or not the username exists. There is no route to set or reset a password.
+     *     15 minutes, whether or not the username exists. A new user's first password is set with `POST /auth/setup`; no route changes a password that is already set.
      */
     post: operations["login"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/auth/setup": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Set a new user's first password with the setup code
+     * @description When a SENIOR approves a USER_CREATE, the approve response carries a one-time setup code (`setup.code`),
+     *     shown once to the approver and never to the proposing ADMIN. The new user sends it here with a new password.
+     *     The code is 26 characters (case and dashes do not matter), valid for 72 hours, used once, and voided after ten
+     *     wrong attempts for the account. It works only for an account that has no password yet. Every failure (unknown
+     *     user, wrong, used, voided or expired code, disabled user) answers 401 exactly as a failed sign-in does, and
+     *     counts in the sign-in throttle (429 as for sign-in). A weak password (under 12 characters, equal to the
+     *     username, or a common one) is 422 on `new_password`, answered only after the code was accepted. Success is
+     *     204 with no body; the user then signs in with `POST /auth/login`.
+     */
+    post: operations["setupPassword"];
     delete?: never;
     options?: never;
     head?: never;
@@ -883,6 +910,7 @@ export interface paths {
      * Approve a pending change and apply it
      * @description The approver presents the `change_hash` they saw. A changed proposal is a new record needing new approval
      *     (409 `CHANGE_HASH_STALE`). If the current value no longer equals `old_value`, 409 `OLD_VALUE_CHANGED`; for a coverage change the current value is the user's whole coverage. Every change with a subject user records that user's role with the district (or, for a SENIOR, the coverage) in `old_value`, so a change goes stale when the user moves, is promoted or changes role while it waits.
+     *     Approving a USER_CREATE also returns `setup`: the new user's one-time setup code, shown once to the approver (never to the proposing ADMIN, never in a GET or the audit log), with `Cache-Control: no-store`. The new user sets a first password with `POST /auth/setup`.
      *     Disabling or moving the last SENIOR able to approve a jurisdiction is refused (409 `LAST_APPROVER`). Not the
      *     proposer and not the subject (403). Applying a change that alters a user's role, jurisdiction, assignment or
      *     active flag bumps that user's `authz_version`: old tokens 401, refresh tokens revoked, grants closed.
@@ -1059,6 +1087,23 @@ export interface components {
       username: string;
       /** Format: password */
       password: string;
+    };
+    SetupRequest: {
+      username: string;
+      /** @description The code the approving senior was shown. Case, spaces and dashes do not matter. */
+      setup_code: string;
+      /**
+       * Format: password
+       * @description At least 12 characters, not the username, not a common password.
+       */
+      new_password: string;
+    };
+    /** @description Shown once, in the approve response of a USER_CREATE only. It is in no other response and no log. */
+    SetupCode: {
+      /** @description Groups of four characters, for example K7QM-2XPD-9TVA-HC4R-ZJ8N-6B. */
+      code: string;
+      /** Format: date-time */
+      expires_at: string;
     };
     RefreshRequest: {
       refresh_token: string;
@@ -1570,6 +1615,7 @@ export interface components {
       proposed_at: string;
       /** Format: date-time */
       decided_at?: string | null;
+      setup?: components["schemas"]["SetupCode"];
     };
     PendingChangePage: components["schemas"]["PageBase"] & {
       items: components["schemas"]["PendingChange"][];
@@ -1630,9 +1676,19 @@ export interface components {
       | "ACCESS_REQUEST_VIEWED"
       | "GRANT_VIEWED"
       | "CHANGE_VIEWED"
-      | "ENGINE_DIVERGENCE_REVERTED";
+      | "ENGINE_DIVERGENCE_REVERTED"
+      | "AUTH_PASSWORD_SET"
+      | "SETUP_CODE_ISSUED";
     /** @enum {string} */
-    AuditEventGroup: "VIEWED" | "CONFIRMED" | "REJECTED" | "REQUESTED" | "APPROVED" | "UPLOADED";
+    AuditEventGroup:
+      | "VIEWED"
+      | "CONFIRMED"
+      | "REJECTED"
+      | "REQUESTED"
+      | "APPROVED"
+      | "UPLOADED"
+      | "SIGNED_IN"
+      | "CHANGES";
     AuditActor: {
       /** @enum {string} */
       kind: "USER" | "SYSTEM" | "ANONYMOUS";
@@ -2933,6 +2989,34 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["TokenPair"];
         };
+      };
+      401: components["responses"]["Unauthorized"];
+      409: components["responses"]["Busy"];
+      422: components["responses"]["Unprocessable"];
+      429: components["responses"]["TooManyRequests"];
+      500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
+    };
+  };
+  setupPassword: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SetupRequest"];
+      };
+    };
+    responses: {
+      /** @description The password is set. Nothing is returned. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       401: components["responses"]["Unauthorized"];
       409: components["responses"]["Busy"];
@@ -4287,7 +4371,7 @@ export interface operations {
         /**
          * @description One of the six action words of the Activity log. VIEWED: CASE_LISTED, LINKS_LISTED, SEARCH_RUN and every
          *     event named `*_VIEWED`. CONFIRMED: LINK_CONFIRMED. REJECTED: LINK_REJECTED. REQUESTED: ACCESS_REQUEST_CREATED.
-         *     APPROVED: ACCESS_REQUEST_APPROVED. UPLOADED: DATA_UPLOADED. A filter like the others: it runs over the rows the
+         *     APPROVED: ACCESS_REQUEST_APPROVED. UPLOADED: DATA_UPLOADED. SIGNED_IN: AUTH_LOGIN_SUCCESS, AUTH_LOGIN_FAILED, AUTH_LOGOUT. CHANGES: CHANGE_PROPOSED, CHANGE_APPROVED, CHANGE_DENIED. A filter like the others: it runs over the rows the
          *     reader can see; with `event_type` too, both must match. An unknown value is 422.
          */
         event_group?: components["schemas"]["AuditEventGroup"];

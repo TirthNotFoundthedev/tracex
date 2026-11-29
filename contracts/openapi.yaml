@@ -117,12 +117,12 @@ paths:
       description: |
         Access token 15 minutes, refresh token 8 hours absolute. Claims: `sub`, `sid`, `iat`, `exp`, `jti`, `ver`;
         role and jurisdiction are never claims. Five failed logins per (username string, IP) in 15 minutes give 429 for
-        15 minutes, whether or not the username exists. There is no route to set or reset a password.
+        15 minutes, whether or not the username exists. A new user's first password is set with `POST /auth/setup`; no route changes a password that is already set.
       security: []
       x-required-role: none (unauthenticated)
       x-jurisdiction: not applicable
       x-audit-event: AUTH_LOGIN_SUCCESS
-      x-audit-note: Failure writes AUTH_LOGIN_FAILED (with `throttled`); `claimed_username` is stored raw only if it equals an existing username, else as hmac:<16 hex>.
+      x-audit-note: Failure writes AUTH_LOGIN_FAILED (with `throttled`); `claimed_username` is the account's username when the typed text, trimmed and lower-cased, equals one (so `ASHA` and ` asha` are recorded as `asha`), else hmac:<16 hex>.
       requestBody:
         required: true
         content:
@@ -144,6 +144,47 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "409":
           $ref: "#/components/responses/Busy"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/SafetyPause"
+  /auth/setup:
+    post:
+      tags:
+        - auth
+      operationId: setupPassword
+      summary: Set a new user's first password with the setup code
+      description: |
+        When a SENIOR approves a USER_CREATE, the approve response carries a one-time setup code (`setup.code`),
+        shown once to the approver and never to the proposing ADMIN. The new user sends it here with a new password.
+        The code is 26 characters (case and dashes do not matter), valid for 72 hours, used once, and voided after ten
+        wrong attempts for the account. It works only for an account that has no password yet. Every failure (unknown
+        user, wrong, used, voided or expired code, disabled user) answers 401 exactly as a failed sign-in does, and
+        counts in the sign-in throttle (429 as for sign-in). A weak password (under 12 characters, equal to the
+        username, or a common one) is 422 on `new_password`, answered only after the code was accepted. Success is
+        204 with no body; the user then signs in with `POST /auth/login`.
+      security: []
+      x-required-role: none (unauthenticated; the setup code is the credential)
+      x-jurisdiction: not applicable
+      x-audit-event: AUTH_PASSWORD_SET
+      x-audit-note: Failure writes AUTH_LOGIN_FAILED like a failed sign-in. The code is in no audit row.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetupRequest"
+      responses:
+        "204":
+          description: The password is set. Nothing is returned.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Busy"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -1777,6 +1818,7 @@ paths:
       description: |
         The approver presents the `change_hash` they saw. A changed proposal is a new record needing new approval
         (409 `CHANGE_HASH_STALE`). If the current value no longer equals `old_value`, 409 `OLD_VALUE_CHANGED`; for a coverage change the current value is the user's whole coverage. Every change with a subject user records that user's role with the district (or, for a SENIOR, the coverage) in `old_value`, so a change goes stale when the user moves, is promoted or changes role while it waits.
+        Approving a USER_CREATE also returns `setup`: the new user's one-time setup code, shown once to the approver (never to the proposing ADMIN, never in a GET or the audit log), with `Cache-Control: no-store`. The new user sets a first password with `POST /auth/setup`.
         Disabling or moving the last SENIOR able to approve a jurisdiction is refused (409 `LAST_APPROVER`). Not the
         proposer and not the subject (403). Applying a change that alters a user's role, jurisdiction, assignment or
         active flag bumps that user's `authz_version`: old tokens 401, refresh tokens revoked, grants closed.
@@ -1883,7 +1925,7 @@ paths:
           description: |
             One of the six action words of the Activity log. VIEWED: CASE_LISTED, LINKS_LISTED, SEARCH_RUN and every
             event named `*_VIEWED`. CONFIRMED: LINK_CONFIRMED. REJECTED: LINK_REJECTED. REQUESTED: ACCESS_REQUEST_CREATED.
-            APPROVED: ACCESS_REQUEST_APPROVED. UPLOADED: DATA_UPLOADED. A filter like the others: it runs over the rows the
+            APPROVED: ACCESS_REQUEST_APPROVED. UPLOADED: DATA_UPLOADED. SIGNED_IN: AUTH_LOGIN_SUCCESS, AUTH_LOGIN_FAILED, AUTH_LOGOUT. CHANGES: CHANGE_PROPOSED, CHANGE_APPROVED, CHANGE_DENIED. A filter like the others: it runs over the rows the
             reader can see; with `event_type` too, both must match. An unknown value is 422.
           schema:
             $ref: "#/components/schemas/AuditEventGroup"
@@ -2344,6 +2386,45 @@ components:
           maxLength: 256
           format: password
           writeOnly: true
+    SetupRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - username
+        - setup_code
+        - new_password
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 64
+        setup_code:
+          type: string
+          minLength: 1
+          maxLength: 64
+          writeOnly: true
+          description: The code the approving senior was shown. Case, spaces and dashes do not matter.
+        new_password:
+          type: string
+          minLength: 1
+          maxLength: 256
+          format: password
+          writeOnly: true
+          description: At least 12 characters, not the username, not a common password.
+    SetupCode:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - expires_at
+      description: Shown once, in the approve response of a USER_CREATE only. It is in no other response and no log.
+      properties:
+        code:
+          type: string
+          description: Groups of four characters, for example K7QM-2XPD-9TVA-HC4R-ZJ8N-6B.
+        expires_at:
+          type: string
+          format: date-time
     RefreshRequest:
       type: object
       additionalProperties: false
@@ -3790,6 +3871,8 @@ components:
             - string
             - "null"
           format: date-time
+        setup:
+          $ref: "#/components/schemas/SetupCode"
     PendingChangePage:
       allOf:
         - $ref: "#/components/schemas/PageBase"
@@ -3865,6 +3948,8 @@ components:
         - GRANT_VIEWED
         - CHANGE_VIEWED
         - ENGINE_DIVERGENCE_REVERTED
+        - AUTH_PASSWORD_SET
+        - SETUP_CODE_ISSUED
     AuditEventGroup:
       type: string
       enum:
@@ -3874,6 +3959,8 @@ components:
         - REQUESTED
         - APPROVED
         - UPLOADED
+        - SIGNED_IN
+        - CHANGES
     AuditActor:
       type: object
       additionalProperties: false

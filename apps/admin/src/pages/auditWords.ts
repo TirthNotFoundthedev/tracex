@@ -61,6 +61,8 @@ export const EVENT_WORDS: Record<EventType, MessageKey> = {
   GRANT_VIEWED: "audit.event.GRANT_VIEWED",
   CHANGE_VIEWED: "audit.event.CHANGE_VIEWED",
   ENGINE_DIVERGENCE_REVERTED: "audit.event.ENGINE_DIVERGENCE_REVERTED",
+  AUTH_PASSWORD_SET: "audit.event.AUTH_PASSWORD_SET",
+  SETUP_CODE_ISSUED: "audit.event.SETUP_CODE_ISSUED",
 };
 
 type Group = components["schemas"]["AuditEventGroup"];
@@ -76,6 +78,8 @@ export const GROUP_WORDS: Record<Group, MessageKey> = {
   REQUESTED: "audit.action.requested",
   APPROVED: "audit.action.approved",
   UPLOADED: "audit.action.uploaded",
+  SIGNED_IN: "audit.group.signedIn",
+  CHANGES: "audit.group.changes",
 };
 
 export const GROUPS = Object.keys(GROUP_WORDS) as Group[];
