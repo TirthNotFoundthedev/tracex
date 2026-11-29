@@ -220,9 +220,10 @@ def get_paths(
     origin_id = str(origin["id"])
     paths: list[list[tuple[str, LinkFacts]]] = []
     # One terminal marker per visible path prefix and entity, whatever number of hidden links
-    # leave it (TIR-100): the link with the lowest id stands for them all.
+    # leave it (TIR-100). collapse_hidden picks the link, so paths shows the same stub as the
+    # entity, links, graph and cluster views.
     hidden_ends: dict[
-        tuple[tuple[str, ...], str], tuple[list[tuple[str, LinkFacts]], LinkFacts]
+        tuple[tuple[str, ...], str], tuple[list[tuple[str, LinkFacts]], list[LinkFacts]]
     ] = {}
 
     def walk(current: str, trail: list[tuple[str, LinkFacts]], seen: set[str]) -> None:
@@ -233,9 +234,7 @@ def get_paths(
                 continue
             if f.access is LinkAccess.REDACTED and f.row["state"] in ACTIVE | {"SUGGESTED"}:
                 key = (tuple(lf.link_id for _, lf in trail), current)
-                held = hidden_ends.get(key)
-                if held is None or f.link_id < held[1].link_id:
-                    hidden_ends[key] = (trail, f)
+                hidden_ends.setdefault(key, (trail, []))[1].append(f)
                 continue
             if f.access is not LinkAccess.ALLOW or f.via_grant or f.row["state"] not in ACTIVE:
                 continue
@@ -259,7 +258,11 @@ def get_paths(
             for i, (e, _) in enumerate(p)
         ]
         out.append({"path_id": str(uuid.uuid4()), "segments": segments})
-    ends = list(hidden_ends.values())
+    ends = [
+        (trail, chosen[0])
+        for trail, candidates in hidden_ends.values()
+        if (chosen := collapse_hidden(ctx, candidates))
+    ]
     stub_facts = [f for _, f in ends]
     stub_by_link = {s["stub_id"]: s for s in stubs_for(ctx, stub_facts)}
     for trail, f in ends:
