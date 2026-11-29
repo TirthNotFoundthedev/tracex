@@ -87,4 +87,10 @@ describe("t", () => {
     expect(t("role.senior", "en")).toBe("Senior officer");
     expect(t("error.safetyPause", "hi").length).toBeGreaterThan(0);
   });
+
+  test("Hindi uses one word for link: लिंक, never जुड़ाव (TIR-108)", () => {
+    const all = Object.values(hi).join("\n");
+    expect(all).not.toContain("जुड़ाव");
+    expect(all).not.toContain("कड़ी");
+  });
 });

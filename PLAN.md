@@ -123,6 +123,7 @@ Usage right now: 5-hour window 15%, weekly all-models 5%, weekly Fable 2%. Extra
 
 - Expected split of agent tokens: about 75% Sonnet, 20% Opus, 5% Haiku. My own share is kept to planning, briefs and review of short reports.
 - Opus is used for exactly four things: the matching spec, the scoring core (2.4, 3.3), security review gates, and anything Sonnet has failed at twice.
+- Default to Sonnet. Use Opus only for work that requires high intelligence; do not use Opus merely because a task is important or unfamiliar.
 - Largest spend, in order: officer + admin UI build and screenshot iterations, engine tiers 2 and 3, tester rounds.
 - Cut order if limits tighten: (1) all stretch items, (2) Urdu / regional data, keeping English + Hindi, (3) admin panel reduced to review queue + audit log + access requests, (4) Tier 3 reduced to the shared-contacts signal only, (5) tester personas reduced to low-literacy officer + hostile user, (6) graph view polish.
 - Never cut: the end-to-end Irfan flow, the explanation panel, the audit log, access control and their tests.

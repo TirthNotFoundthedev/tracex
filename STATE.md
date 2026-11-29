@@ -1,6 +1,6 @@
 # STATE
 
-Last updated: 2026-11-28, session S5 (P5 testing and fixes), first checkpoint: tester round 1 done, 18 tickets merged (#86), fixes in progress. All agents stopped by the weekly usage limit until 2026-12-03 20:30 Asia/Kolkata.
+Last updated: 2026-11-29, session S5 (P5 testing and fixes), usage rules checkpoint: agent concurrency and review scope capped to reduce token use. Fixes for round 1 continue; open PRs #90 to #100.
 
 ## Done
 - PLAN.md approved by the owner (2026-11-11). Governance files in place.
@@ -78,6 +78,8 @@ Last updated: 2026-11-28, session S5 (P5 testing and fixes), first checkpoint: t
 - None.
 
 ## Working notes for Fable
+- 2026-11-29 usage rules adopted: at most 3 active agents; fresh agent for a different task or before resuming past roughly 250k tokens; one combined PR review; Security Reviewer only for auth/access/audit/data changes; screenshots limited to changed screens in English and Hindi at phone width; tester rounds after round 1 use 3 testers unless Fable identifies a coverage gap. Decision D85.
+- 2026-11-29 model policy adopted: Opus only for tasks requiring high intelligence (core matching/scoring design or complex security/architecture review); Sonnet for normal implementation and review. Decision D86.
 - Merging: sub-agents cannot run `gh pr merge` (permission check). Fable may merge only PRs the owner has explicitly OK'd by number; ask in one batch at each milestone. Force-push is blocked too: after a squash merge, rebase a stacked branch and push it as a new branch + new PR.
 - Branch every PR from `main`, never from another open PR.
 - Agents share one GitHub account, so GitHub approvals are not used; reviews are PR comments.

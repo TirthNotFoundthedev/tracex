@@ -46,6 +46,10 @@ Before a session or usage window ends: park or finish in-flight work, update STA
 ## 7. Hiring and retiring
 Hire only when no existing role covers the work: add a card to ROSTER.md and a line in DECISIONS.md saying why. Retire a role when its work is finished: mark the card RETIRED with the date. Testers are the one exception: a new one every run, never reused, no card.
 
+Fable keeps active agents at 3 or fewer. Resume an author or reviewer for the same task and fix round; hire a fresh agent for a materially different task or before resuming past roughly 250k tokens.
+
+Use Opus only when a task requires high intelligence; use Sonnet for normal implementation and review work. Escalate to Opus only after the task is bounded and Sonnet has genuinely failed or the risk warrants it.
+
 ## 8. Independent testing round
 1. QA Lead confirms the build is running from a clean seed.
 2. One brand-new tester per persona. Tester brief contains only: persona, app URL and login, goal in plain words, and the report format (tried / expected / happened / stuck). Nothing about the code, design or earlier rounds.

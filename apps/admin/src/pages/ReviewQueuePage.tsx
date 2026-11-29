@@ -17,6 +17,7 @@ import { FailureView } from "../components/FailureView";
 import { renderTemplate, groupPhone } from "../explain";
 import { dateOnly } from "../format";
 import { t, type AnyMessageKey, type Language } from "../i18n";
+import { usePageSize } from "../pageSize";
 import { LinkPanel } from "./LinkPanel";
 
 type Item = components["schemas"]["ReviewQueueItem"];
@@ -24,7 +25,6 @@ type EntityType = components["schemas"]["EntityType"];
 type State = "SUGGESTED" | "REJECTED" | "UNDONE";
 type SortId = "strength" | "item" | "waiting";
 
-const PAGE = 50;
 const BASE = "/review";
 const SHOW: Record<string, State> = { rejected: "REJECTED", undone: "UNDONE" };
 const SHOW_PARAM: Record<State, string | undefined> = {
@@ -96,10 +96,11 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
 
   // Rejected and undone links list newest first.
   const direction = state === "SUGGESTED" ? sort.dir : "down";
+  const pageSize = usePageSize();
   const queryFor = useCallback(
     (cursor?: string) => ({
       state,
-      limit: PAGE,
+      limit: pageSize,
       ...(entityType ? { entity_type: entityType } : {}),
       ...(area ? { district_id: area } : {}),
       ...(old ? { waiting_days_min: 7 } : {}),
@@ -107,7 +108,7 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
       order: direction === "up" ? ("asc" as const) : ("desc" as const),
       ...(cursor ? { cursor } : {}),
     }),
-    [state, entityType, area, old, sort.id, direction],
+    [state, entityType, area, old, sort.id, direction, pageSize],
   );
 
   const refresh = useCallback(async () => {
@@ -242,12 +243,12 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
       {
         id: "caseA",
         header: t("queue.col.caseA", lang),
-        cell: (r: Item) => r.ends[0]?.case.case_number,
+        cell: (r: Item) => <span className="admin-nowrap">{r.ends[0]?.case.case_number}</span>,
       },
       {
         id: "caseB",
         header: t("queue.col.caseB", lang),
-        cell: (r: Item) => r.ends[1]?.case.case_number,
+        cell: (r: Item) => <span className="admin-nowrap">{r.ends[1]?.case.case_number}</span>,
       },
     ];
     const item = {
