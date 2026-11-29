@@ -19,6 +19,7 @@ import { FailureView } from "../components/FailureView";
 import { panelContent, groupPhone } from "../explain";
 import { dateOnly } from "../format";
 import { t, type Language, type MessageKey } from "../i18n";
+import { strengthOf } from "../strength";
 import { lastDecision, reopeningOf, roleLabel, type Actor } from "../linkHistory";
 
 type LinkDetail = components["schemas"]["LinkDetail"];
@@ -31,8 +32,8 @@ const REASON_MAX = 1000;
 type Outcome = "confirmed" | "rejected" | "undone" | "reopened";
 type View =
   | { name: "panel" }
-  | { name: "reject" | "undo" | "reopen" }
-  | { name: "decided"; outcome: Outcome };
+  | { name: "confirm" | "reject" | "undo" | "reopen" }
+  | { name: "decided"; outcome: Outcome; canUndo: boolean };
 
 type Load =
   | { state: "loading" }
@@ -79,6 +80,7 @@ export function LinkPanel({ api, lang, linkId, position, onBack, onOpen }: LinkP
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [view, setView] = useState<View>({ name: "panel" });
   const [busy, setBusy] = useState(false);
+  const [stateOverride, setStateOverride] = useState<LinkDetail["state"] | undefined>();
   const [failure, setFailure] = useState<FailureResult | undefined>();
 
   const refresh = useCallback(async () => {
@@ -122,6 +124,8 @@ export function LinkPanel({ api, lang, linkId, position, onBack, onOpen }: LinkP
   }
 
   const { detail, explanation } = load;
+  // After a decision the link has a new state; a follow-up decision (Undo) sends the state the officer now sees.
+  const stateNow = stateOverride ?? detail.state;
   async function decide(
     outcome: Outcome,
     run: () => Promise<ApiResult<LinkDetail>>,
@@ -130,8 +134,10 @@ export function LinkPanel({ api, lang, linkId, position, onBack, onOpen }: LinkP
     setFailure(undefined);
     const result = await run();
     setBusy(false);
-    if (result.kind === "ok") setView({ name: "decided", outcome });
-    else setFailure(result);
+    if (result.kind === "ok") {
+      setStateOverride(result.data.state);
+      setView({ name: "decided", outcome, canUndo: result.data.allowed_actions.includes("UNDO") });
+    } else setFailure(result);
   }
 
   const nameOf = (actor: Actor | null | undefined): string =>
@@ -156,6 +162,29 @@ export function LinkPanel({ api, lang, linkId, position, onBack, onOpen }: LinkP
   // A link that is gone, or changed under us, has nothing more to do here.
   if (failure && (failure.kind === "notFound" || failure.kind === "conflict")) return problem;
 
+  if (view.name === "confirm") {
+    return (
+      <div className="admin-page">
+        {problem}
+        {busy ? (
+          <Loading label={t("queue.saving", lang)} />
+        ) : (
+          <ConfirmStep
+            title={t("queue.confirm.title", lang)}
+            body={t("queue.confirm.body", lang)}
+            confirmLabel={t("queue.confirm.yes", lang)}
+            onConfirm={() =>
+              void decide("confirmed", () =>
+                api.client.confirmLink(linkId, { expected_state: stateNow }),
+              )
+            }
+            onCancel={() => setView({ name: "panel" })}
+          />
+        )}
+      </div>
+    );
+  }
+
   if (view.name === "reject" || view.name === "undo" || view.name === "reopen") {
     const reasonLabel = {
       reject: "reject.reasonLabel",
@@ -168,7 +197,7 @@ export function LinkPanel({ api, lang, linkId, position, onBack, onOpen }: LinkP
       reopen: { title: "queue.reopen.title", body: "queue.reopen.body", yes: "queue.reopen.yes" },
     } as const;
     const run = (reason: string) => {
-      const body = { reason, expected_state: detail.state };
+      const body = { reason, expected_state: stateNow };
       if (view.name === "reject")
         return decide("rejected", () => api.client.rejectLink(linkId, body));
       if (view.name === "undo") return decide("undone", () => api.client.undoLink(linkId, body));
@@ -217,6 +246,11 @@ export function LinkPanel({ api, lang, linkId, position, onBack, onOpen }: LinkP
               {position?.nextId ? t("queue.next", lang) : t("queue.backToList", lang)}
             </Button>
           )}
+          {view.outcome === "confirmed" && view.canUndo ? (
+            <Button variant="secondary" onClick={() => setView({ name: "undo" })}>
+              {t("queue.undo", lang)}
+            </Button>
+          ) : null}
           {view.outcome === "reopened" || position?.nextId ? (
             <Button variant="secondary" onClick={onBack}>
               {t("queue.backToList", lang)}
@@ -239,7 +273,7 @@ export function LinkPanel({ api, lang, linkId, position, onBack, onOpen }: LinkP
   const blocked = anyAction ? undefined : blockedKey(detail);
   const decided = detail.state === "REJECTED" || detail.state === "UNDONE";
   const suggested = detail.state === "SUGGESTED";
-  const strength = detail.state === "AUTO" || detail.state === "CONFIRMED" ? "strong" : "possible";
+  const strength = strengthOf(detail.state, detail.band);
   const primary = canConfirm ? "confirm" : canUndo ? "undo" : canReopen ? "reopen" : undefined;
   const variant = (which: string) => (primary === which ? "primary" : "secondary");
   const record = (id: string) => explanation.records.find((r) => r.case_id === id);
@@ -356,11 +390,7 @@ export function LinkPanel({ api, lang, linkId, position, onBack, onOpen }: LinkP
             variant={variant("confirm")}
             icon="confirm"
             disabled={busy}
-            onClick={() =>
-              void decide("confirmed", () =>
-                api.client.confirmLink(linkId, { expected_state: detail.state }),
-              )
-            }
+            onClick={() => setView({ name: "confirm" })}
           >
             {t("queue.confirm", lang)}
           </Button>

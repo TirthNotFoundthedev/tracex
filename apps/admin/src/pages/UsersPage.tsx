@@ -276,7 +276,8 @@ function areaKindOf(
   role: Role | "",
   scopeOf: (role: Role) => Scope,
 ): "district" | "coverage" | "later" | "none" {
-  if (!role) return "none";
+  // A new user is asked for the area together with the role: before a role is chosen the district list shows.
+  if (!role) return user ? "none" : "district";
   if (!user || role === user.role) return KIND_OF_SCOPE[scopeOf(role)];
   const needed = areaNeededForRoleChange(user.role, role, scopeOf);
   if (needed !== "none") return needed;
@@ -393,7 +394,8 @@ function UserForm({
 
   const changeRole = (next: string) => {
     const nextRole = (next || "") as Role | "";
-    const scopeNow = role ? scopeOf(role) : undefined;
+    // Before a role is chosen, a new user is shown the district list, so a district picked then is kept for a district role.
+    const scopeNow = role ? scopeOf(role) : !user ? ("DISTRICT" as const) : undefined;
     setRole(nextRole);
     setBad((b) => ({ ...b, role: false, area: false }));
     if (user && nextRole === user.role) return setArea(initialArea);
@@ -613,6 +615,7 @@ function UserForm({
           ) : null}
           {areaPicker}
           {role === "ADMIN" ? <p className="admin-hint">{t("users.noCaseContent", lang)}</p> : null}
+          <p className="admin-hint">{t("users.approvalNote", lang)}</p>
           <div className="admin-actions">
             <Button
               variant="primary"

@@ -891,3 +891,49 @@ test("the status word and its tag sit in one group with the token gap, in Hindi 
   expect(group).not.toBeNull();
   expect(group.querySelector(".tx-badge")).not.toBeNull();
 });
+
+// ------------------------------------------------------------------ T-014: the form says what it needs, up front
+
+const APPROVAL_NOTE =
+  "A senior officer must approve this before it takes effect. Nothing changes until then.";
+
+test("a new user form asks for the area together with the role, before any role is chosen", async () => {
+  setup("ADMIN");
+  fireEvent.click(await screen.findByRole("button", { name: "Add user" }));
+  expect(screen.getByLabelText("Role")).toBeTruthy();
+  expect(screen.getByLabelText("Area")).toBeTruthy();
+  // The area follows the role: several areas for a senior officer, none for an administrator.
+  pick("Role", "SENIOR");
+  expect(screen.getByRole("group", { name: "Area" })).toBeTruthy();
+  expect(screen.queryByLabelText("Area")).toBeNull();
+  pick("Role", "ADMIN");
+  expect(screen.queryByRole("group", { name: "Area" })).toBeNull();
+  expect(screen.queryByLabelText("Area")).toBeNull();
+  pick("Role", "SUPERVISOR");
+  expect(screen.getByLabelText("Area")).toBeTruthy();
+});
+
+test("the area picked before the role is kept for a district role and sent with the user", async () => {
+  const { calls } = setup("ADMIN");
+  fireEvent.click(await screen.findByRole("button", { name: "Add user" }));
+  fireEvent.change(field("Name"), { target: { value: "Sunil Rao" } });
+  fireEvent.change(field("User ID"), { target: { value: "sunil" } });
+  pick("Area", D2);
+  pick("Role", "SUPERVISOR");
+  expect((screen.getByLabelText("Area") as HTMLSelectElement).value).toBe(D2);
+  save();
+  await screen.findByText(SENT);
+  expect(bodyOf(posts(calls)[0])).toMatchObject({
+    kind: "USER_CREATE",
+    new_value: { role: "SUPERVISOR", district_id: D2 },
+  });
+});
+
+test("the form says before Save that a senior officer must approve, for a new user and for an existing one", async () => {
+  setup("ADMIN");
+  fireEvent.click(await screen.findByRole("button", { name: "Add user" }));
+  expect(screen.getByText(APPROVAL_NOTE)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Back to the list" }));
+  await openRow("Ravi Kumar");
+  expect(screen.getByText(APPROVAL_NOTE)).toBeTruthy();
+});
