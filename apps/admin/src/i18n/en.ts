@@ -27,6 +27,7 @@ export const en = {
 
   // Sign in
   "signIn.title": "Sign in",
+  "signIn.returnNote": "Sign in to open this page.",
   "signIn.userId": "Your user ID",
   "signIn.password": "Your password",
   "signIn.show": "Show",

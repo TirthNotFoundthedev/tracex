@@ -22,6 +22,7 @@ export const hi: Record<keyof typeof en, string> = {
 
   // Sign in
   "signIn.title": "साइन इन करें",
+  "signIn.returnNote": "इस पेज को खोलने के लिए साइन इन करें।",
   "signIn.userId": "आपकी यूज़र आईडी",
   "signIn.password": "आपका पासवर्ड",
   "signIn.show": "दिखाएँ",
