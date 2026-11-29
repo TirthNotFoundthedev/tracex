@@ -1,6 +1,6 @@
 # Engine spec: cross-case matching and scoring
 
-Owner: Iyer (Engine Lead) · Task P1.1 · Ruleset version: `engine-matching/1.1` · Readers: NLP (comparators), Graph (blocking, Tier 3 signals, flags), Backend (contract, review queue), app leads (explanation panel), QA.
+Owner: Iyer (Engine Lead) · Task P1.1 · Ruleset version: `engine-matching/1.2` · Readers: NLP (comparators), Graph (blocking, Tier 3 signals, flags), Backend (contract, review queue), app leads (explanation panel), QA.
 
 **Purpose.** Decide whether two entities from different cases are the same real-world thing, say why, and never lose the originals. A wrong link costs more than a missed one: when in doubt, no link or a human review, never an automatic link.
 
@@ -34,6 +34,13 @@ Owner: Iyer (Engine Lead) · Task P1.1 · Ruleset version: `engine-matching/1.1`
 - §2 rarity: a token pair matched only by phonetic key (ratio < 85) never makes a name rare; rarity 1.0 needs a matched non-common token with `ratio` ≥ 85. `Kamal Singh` / `Kamla Singh`: name_sim 0.90, rarity 0.4, PER_NAME_SIM 10.8. Phonetic-only pairs still count in `name_sim` (`Salim` ~ `Saleem` stays a must-pass match).
 - §3 providers read the run's context: the Tier 1 exclusion of PER_SHARED_NETWORK is exactly the identifier values of the pair's SHARED_* items, co-location reads MULTI_USER with the run's CONFIRMED pairs, and PER_NEAR_PHONE is emitted for phones one adjacent swap apart with a CONFIRMED SAME_AS.
 - §3.2 a person's district is the stated one, else the district on the case's FIR header line; a district-only PER_LOCALITY cites that line. This closes the P3.1 district limitation.
+
+**Ruleset 1.2 (2026-11-29, TIR-101, from tester tickets T-004 and T-011; Fable's rulings).** One identical identifier with nothing else is weak proof: family phones, reused SIMs and recycled numbers. A missed link is acceptable, a wrong link is not. Changes, so the ruleset version is now `engine-matching/1.2`:
+- §3.1: ID_EXACT weight 100 → **65**, identifier Tier 1 cap 100 → **65**: one shared value alone stays below every allowed high_min (70). New Tier 2 item **ID_SAME_OWNER** (weight 30), the second signal: each case ties the identifier to a party whose names agree. Applies to phones, accounts and vehicles alike.
+- §5: G3 (two kinds of check) applies to identifier pairs too, with its own text (`match.gate.id_single_signal`). A failed G5 names the unclear record(s).
+- §4 rule 2, §6 C5: person and org scores do not change. An identifier link that fails only G1 and G3 still feeds SHARED_* items and the identifier cluster checks; identifier pairs settle in the order of their score without ID_SAME_OWNER. Measured: every person and org edge on the small and demo kits is identical to ruleset 1.1.
+- §7: the payload lists the checks that ran (`checks`), including what could not be checked. A check never changes the score; "names differ" is shown, never counted (§3.2). The API shows a viewer nothing about a record in a case they cannot see (D43).
+- A rerun on a 1.1 store DEMOTES every identifier edge with no second signal (one transition record each).
 
 ## 1. Entity types and linkable pairs
 
@@ -95,11 +102,12 @@ Over main names and aliases, the highest `name_sim` is used. Must-pass vectors: 
 
 Each item has contribution `c = round(weight × strength, 1)` with strength in [0, 1]; opposing items subtract. **Template key** is `match.evidence.<id lowercase>`; the English below is that key's text and is not in the payload. **Params** hold only values (ids, numbers, normalized values, dates) and codes, never display text; an attribution code renders via `match.attribution.<code lowercase>` (English: "stated user", "SIM registered in this name", "mentioned together"). **Provenance:** an item's `sources` list every line it relies on (for PER_SHARED_NETWORK and PER_CO_LOCATION, each listed identifier or place-date on both sides). Every source belongs to one of the link's two end cases; no item cites or names a third case.
 
-### 3.1 Identifier pairs (PHONE, ACCOUNT, VEHICLE). Caps: T1 100, T2 55, so a transposed phone never reaches High.
+### 3.1 Identifier pairs (PHONE, ACCOUNT, VEHICLE). Caps: T1 65, T2 55, so one identical value alone and a transposed phone never reach High.
 
 | Id | Tier | Trigger | Strength | Weight | Dir | English template |
 |---|---|---|---|---|---|---|
-| ID_EXACT | 1 | identical normalized value | 1.0 | 100 | + | The same {id_label} {value} appears in both cases. |
+| ID_EXACT | 1 | identical normalized value | 1.0 | 65 | + | The same {id_label} {value} appears in both cases. |
+| ID_SAME_OWNER | 2 | identical normalized value, and each case ties the identifier (`owns` or `registered to`, attribution confidence ≥ 0.7) to a party whose names agree: persons by best `name_sim` ≥ 0.80 counting only names that share a non-common token spelled alike (the MULTI_USER rule, errata 6), orgs by reduced-name `name_sim` ≥ 0.85; two owner persons with a hard conflict (C3: DOB, gender, ages more than 10 years apart) never agree; placeholder names never agree | name strength (name_sim × completeness × rarity; orgs name_sim) × min(a_A, a_B) × t | 30 | + | In both cases this {id_label} is tied to the same name: {name_a} ({how_a} in {case_a}) and {name_b} ({how_b} in {case_b}). |
 | PHONE_TRANSPOSED | 2 | phones equal except one pair of adjacent digits swapped | 1.0 | 55 | + | Phone numbers {value_a} and {value_b} differ only by two swapped digits. This may be a writing mistake. |
 | ACCT_BANK_CONFLICT | – | same account digits, both banks/IFSC known and different | – | veto | − | Same account number but at different banks ({bank_a}, {bank_b}). These are different accounts. |
 
@@ -134,8 +142,8 @@ Each item has contribution `c = round(weight × strength, 1)` with strength in [
 
 ## 4. Identifier links vs person links
 
-1. Identifier pairs are scored and settled first in every run. Identical numbers are linked even when the identifier is a trap: the phone *is* the same phone. The flag only limits what it says about people.
-2. A person or org gets Tier 1 evidence from an identifier only through attribution edges, and only when the identifier pair is AUTO or CONFIRMED. If the phone link is undone, every person item built on it disappears on the next run.
+1. Identifier pairs are scored and settled first in every run. Identical numbers always get an edge (Medium at least) even when the identifier is a trap: the number *is* the same number. Alone it is SUGGESTED (65); only ID_SAME_OWNER can make it AUTO, and a trap flag cuts that signal to 0.2 (a family phone whose owners agree scores 71, SUGGESTED).
+2. A person or org gets Tier 1 evidence from an identifier only through attribution edges, and only when the identifier pair is in the **linked identifier graph**: AUTO or CONFIRMED, or SUGGESTED, never reopened, with ID_EXACT and no failed gate other than G1 and G3. That is exactly the set that was AUTO under ruleset 1.1, so person and org scores did not change in 1.2. If the phone link is rejected or undone, every person item built on it disappears on the next run; an unreadable number (G5) or a cluster conflict (G6) gives persons nothing. If an admin sets medium_min above 65, a single identical value is not stored and gives persons nothing (the safe side).
 3. Traps and their guards:
 
 | Trap | Guard |
@@ -169,13 +177,16 @@ Caps for PERSON and ORG pairs: T1 60, T2 55, T3 35. No single tier reaches 80, s
 |---|---|---|
 | G1 score | score ≥ high_min | `match.gate.below_high`: The evidence is not strong enough for an automatic link. |
 | G2 anchor | PERSON: at least one SHARED_* item with both attributions OWNS and t = 1.0 | `match.gate.no_anchor`: Needs officer review: no phone, account or vehicle clearly belongs to both. |
-| G3 two tiers | PERSON: at least two tiers each contributing ≥15 after caps | `match.gate.single_tier`: Needs officer review: the evidence comes from only one kind of check. |
+| G3 two tiers | PERSON and identifier pairs: at least two tiers each contributing ≥15 after caps | PERSON: `match.gate.single_tier`: Needs officer review: the evidence comes from only one kind of check. PHONE, ACCOUNT, VEHICLE: `match.gate.id_single_signal`: Needs officer review: only the number matches. Nothing else in the two cases agrees yet. |
 | G4 no hard conflict | no hard or veto item | `match.gate.hard_conflict`: Needs officer review: some evidence disagrees. |
-| G5 legible | both entities' extraction confidence ≥ 0.7 (an entity's confidence is the highest among its mentions; an attribution with confidence below 0.7 is never an anchor for G2) | `match.gate.low_extraction`: Needs officer review: one record was hard to read. |
+| G5 legible | both entities' extraction confidence ≥ 0.7 (an entity's confidence is the highest among its mentions; an attribution with confidence below 0.7 is never an anchor for G2) | `match.gate.low_extraction`: Needs officer review: one record was hard to read. The failed gate carries `records`, the indices of the unclear records, so the client can name each one (`match.gate.low_extraction.record`: Needs officer review: {record} in case {case} is written as unclear or unverified). |
 | G6 cluster safe | C3 and C4 (§6) pass | `match.gate.cluster_conflict` / `_bridge` / `_same_case`: Needs officer review: this would join records that may not belong together. |
 | G7 type | ORG pairs never AUTO in this version | `match.gate.org_review_only`: Organisation links always need officer review. |
 
-Identifier pairs need G1, G4, G5 and G6; ID_EXACT alone scores 100 and becomes AUTO. Medium → SUGGESTED. Low → no edge, only a count in the run record.
+Identifier pairs need G1, G3, G4, G5 and G6; ID_EXACT alone scores 65 and is SUGGESTED (G1 and G3 fail); with ID_SAME_OWNER of 15 or more it reaches 80 or more and can be AUTO.
+
+**Later option (not in 1.2, Fable's ruling):** a third identifier signal ID_CASE_OVERLAP: the same two cases also share another identical, non-trap identifier. On the small kit it would lift about 41 single-number links back to AUTO. It is case context, not about the number's user, so it waits until round 2 shows whether the review queue is too long.
+ Medium → SUGGESTED. Low → no edge, only a count in the run record.
 
 **Worked numbers (AC-01, person pair):** T1 SHARED_PHONE 45 × min(1.0, 1.0) × 1.0 = 45.0; T2 PER_NAME_SIM "mohammad irfan" vs "irfan", 1.0 × completeness 0.75 × rarity 1.0 → 22.5; T3 PER_SHARED_NETWORK k = 2 → 0.6 × 30 = 18.0. No caps hit, nothing against: 85.5 → High; anchor present, three tiers ≥15, no conflicts → AUTO.
 
@@ -219,7 +230,7 @@ Identifier pairs need G1, G4, G5 and G6; ID_EXACT alone scores 100 and becomes A
 - C2. No implied links: A~B and B~C never create an A~C edge. The API builds cluster and path responses per viewer. Any link with an end case the viewer lacks ALLOW on is a hideable segment and becomes a stub (`api-access-control.md` §4). Members beyond that segment are not listed.
 - C3. Before an edge becomes AUTO, the engine checks every cross-case pair in the resulting cluster for opposing items (§3.3 and ACCT_BANK_CONFLICT), whether or not that pair has an edge. A hard or veto item on any pair makes the new edge SUGGESTED (`match.gate.cluster_conflict`). A veto between the edge's own two ends means no edge.
 - C4. An AUTO edge may not join two clusters that each have ≥2 members (`match.gate.cluster_bridge`). It may not put two distinct entities from the same case into one cluster (`match.gate.cluster_same_case`). A human may still confirm such an edge.
-- C5. Run order: identifier pairs first, then person and org pairs; within each group by score descending, ties by (`entity_a_id`, `entity_b_id`). Entity ids are assigned by ingest, increasing in load order (case id compared numerically, then file, then line), and are stable across runs; random entity ids would break AC-23 and AC-26.
+- C5. Run order: identifier pairs first, then person and org pairs; within each group by score descending, ties by (`entity_a_id`, `entity_b_id`). Identifier pairs sort on their score without ID_SAME_OWNER, so the second signal changes a pair's state, never which earlier pairs a cluster check sees. Identifier cluster checks (C3, C4) read the linked identifier graph of §4 rule 2. Entity ids are assigned by ingest, increasing in load order (case id compared numerically, then file, then line), and are stable across runs; random entity ids would break AC-23 and AC-26.
 
 ## 7. Explanation payload (one link, `GET` by `link_id`)
 
@@ -249,6 +260,16 @@ Identifier pairs need G1, G4, G5 and G6; ID_EXACT alone scores 100 and becomes A
 ```
 Other shapes: **modifier** `{ "code": "SHARED" | "HUB" | "MULTI_USER", "factor": 0.2, "template_key": "match.modifier.trap_identifier" }`; **`against` item** = a support item plus `"severity": "soft" | "hard" | "veto"`, with a negative `contribution`; **failed gate** `{ "gate": "G2", "template_key": "match.gate.no_anchor" }`. The payload carries no English text; the client renders every line from `template_key` + `params`. Payload `history` entries carry only `from`, `to`, `at` and `reason_code`; `actor` and `reason_text` stay on the edge and are never in the explanation payload. The engine emits sources as `{case_id, document_id, line}` only; the API may add `page`, `document_type` and `case_number` of that same source document when it serves the payload. The **cited-line set** of a link (what an access grant exposes) is the union of `records[].source` and every `items[].sources`.
 
+**Checks (ruleset 1.2).** `checks` lists every check of the entity type in a fixed order, with an outcome: FOUND (an item or failed gate says what), NONE (looked, nothing found), AGREE / DIFFER / CONFLICT (owner names: agree; differ; agree but the people have a hard conflict), NO_DATA (one or both records do not state the fact). Shape: `{ "check", "outcome", "template_key": "match.check.<check>.<outcome>", "sides": [ { "record": 0 | 1, "values": [..], "sources": [..] } ] }`.
+
+| Entity type | Checks |
+|---|---|
+| PHONE, ACCOUNT, VEHICLE | OWNER_NAMES, BANK (accounts), TRAP_IDENTIFIER, LEGIBLE, CLUSTER |
+| PERSON | DOB, AGE, GENDER, RELATIVE_NAME, TRAP_IDENTIFIER, LEGIBLE, CLUSTER |
+| ORG | TRAP_IDENTIFIER, LEGIBLE, CLUSTER |
+
+A check never changes the score. Facts about one record (owner names, a missing fact) sit in its side; each side source is a line of that record's own case. Side sources are not in the cited-line set: the API serves them only to a viewer who may see that case. For a viewer who cannot see one end (a grant holder, D43) the API removes that side, and removes a check whose outcome depends on that record (OWNER_NAMES, BANK, DOB, AGE, GENDER, RELATIVE_NAME, LEGIBLE) unless the outcome is FOUND or AGREE, which an item or failed gate already shows. TRAP_IDENTIFIER never says which other cases raised a flag. Payloads stored under 1.1 carry no `checks`.
+
 **Invariant:** Σ `support[].subtotal` + Σ `against[].contribution` + `clamp_adjustment.value` = `score`, where `subtotal` = `raw` + `cap_adjustment.value`, by exact decimal equality. Masking identifier values, and returning 404 for a link the viewer may not fully see, are the API's job (`api-access-control.md` §2.4 R2, §4).
 
 ## 8. Acceptance criteria
@@ -257,15 +278,15 @@ Comparator outputs (name_sim, flags, k) are fixtures, so scoring tests do not de
 
 | # | Synthetic input | Expected |
 |---|---|---|
-| AC-01 | **Worked scenario.** CASE-A FIR line 12: "Mohd. Irfan … mobile 90000 14471 … a/c 5010000019082 (IFSC SYNB0000123)". CASE-A bank statement: a/c …9082 transfers to UPI 9000021203@upi (line 4) and 9000028816@upi (line 7). CASE-B CDR: 9000021203 → 9000014471 (line 33), 9000028816 → 9000014471 (line 41). CASE-B note line 3: "Number 9000014471 is used by Irfan bhai." | Phone pairs …4471, …1203, …8816: ID_EXACT 100 → AUTO (three edges). Person: SHARED_PHONE 45.0 + PER_NAME_SIM 22.5 + PER_SHARED_NETWORK (k=2) 18.0 = **85.5 High, AUTO**, all gates pass. Four SAME_AS edges in all, in a run on a store holding only CASE-A and CASE-B; entities untouched. |
-| AC-02 | Vehicle `UP32AB1234` in CASE-C FIR and `up 32 ab 1234` in CASE-D note | Vehicle pair 100 High AUTO |
-| AC-03 | Phones 9000081914 (CASE-E) and 9000081194 (CASE-F) (adjacent swap) | PHONE_TRANSPOSED 55 → Medium SUGGESTED |
+| AC-01 | **Worked scenario.** *(1.2: phone …4471 has ID_SAME_OWNER, Irfan in both cases: 65 + 22.5 = 87.5 AUTO; …1203 and …8816 have no owners: 65 SUGGESTED; the person stays 85.5 AUTO; two AUTO and two SUGGESTED edges.)* CASE-A FIR line 12: "Mohd. Irfan … mobile 90000 14471 … a/c 5010000019082 (IFSC SYNB0000123)". CASE-A bank statement: a/c …9082 transfers to UPI 9000021203@upi (line 4) and 9000028816@upi (line 7). CASE-B CDR: 9000021203 → 9000014471 (line 33), 9000028816 → 9000014471 (line 41). CASE-B note line 3: "Number 9000014471 is used by Irfan bhai." | Phone pairs …4471, …1203, …8816: ID_EXACT 100 → AUTO (three edges). Person: SHARED_PHONE 45.0 + PER_NAME_SIM 22.5 + PER_SHARED_NETWORK (k=2) 18.0 = **85.5 High, AUTO**, all gates pass. Four SAME_AS edges in all, in a run on a store holding only CASE-A and CASE-B; entities untouched. |
+| AC-02 | Vehicle `UP32AB1234` in CASE-C FIR and `up 32 ab 1234` in CASE-D note | Vehicle pair 65 Medium SUGGESTED (1.2: no owner named; G1, G3) |
+| AC-03 | Phones 9000081914 (CASE-E) and 9000081194 (CASE-F) (adjacent swap) | PHONE_TRANSPOSED 55 → Medium SUGGESTED (G1, G3) |
 | AC-04 | Account 5010000077345 at IFSC SYNB0000123 (CASE-G) and at IFSC FAKE0000456 (CASE-H) | ACCT_BANK_CONFLICT veto → Low, no edge |
 | AC-05 | "Jaswinder Bhullar", age 34, Village Kherapur (CASE-J) vs "Jasvinder Bhullar", age 35, Kherapur (CASE-K); fixture name_sim 0.94 | 28.2 + 10 + 10 = **48.2 Medium** SUGGESTED (no anchor) |
 | AC-06 | **Trap, common name same city.** "Mohammed Khan" (CASE-L) vs "Mohd Khan" (CASE-M), both district Rampur only; name_sim 1.0, rarity 0.4 | 12.0 + 4.0 = **16.0 Low**, no edge |
-| AC-07 | **Trap, family phone.** 9000022310 `owns` by "Ramesh Yadav" and "Sunita Yadav" in CASE-N (SHARED); `owns` by "Suresh Yadav" in CASE-P; network k=3 | Phone pair AUTO. Ramesh~Suresh: 45 × 0.2 = 9.0 + 24.0 = **33.0 Low**, no edge |
+| AC-07 | **Trap, family phone.** 9000022310 `owns` by "Ramesh Yadav" and "Sunita Yadav" in CASE-N (SHARED); `owns` by "Suresh Yadav" in CASE-P; network k=3 | Phone pair SUGGESTED 65 (1.2: owner names differ). Ramesh~Suresh: 45 × 0.2 = 9.0 + 24.0 = **33.0 Low**, no edge |
 | AC-08 | **Trap, SIM in another's name.** "Vikram Chauhan" `owns` 9000035562 (CASE-Q); subscriber record "Kamla Devi" `registered to` it (CASE-R); same district; genders not recorded; network k=4 | 22.5 + 4.0 + 30.0 = **56.5 Medium** SUGGESTED; never AUTO (no anchor) |
-| AC-09 | **Trap, mule account.** a/c 5010000055501 (same IFSC) `owns` by "Ajay Pal" (CASE-S), "Imran Qureshi" (CASE-T), "Deepak Rawat" (CASE-U) → MULTI_USER; Ajay~Imran network k=3 | Account pairs AUTO. Ajay~Imran: 50 × 0.2 = 10.0 + 24.0 = **34.0 Low** |
+| AC-09 | **Trap, mule account.** a/c 5010000055501 (same IFSC) `owns` by "Ajay Pal" (CASE-S), "Imran Qureshi" (CASE-T), "Deepak Rawat" (CASE-U) → MULTI_USER; Ajay~Imran network k=3 | Account pairs SUGGESTED 65 (1.2: owner names differ). Ajay~Imran: 50 × 0.2 = 10.0 + 24.0 = **34.0 Low** |
 | AC-10 | **Trap, same name, different DOB.** "Arjun Mehra" DOB 1990-04-12 vs "Arjun Mehra" DOB 1978-09-30, same locality, both `owns` 9000046120 | 45 + 30 + 10 − 40 = **45.0 Medium** (boundary inclusive); G4 fails, never AUTO |
 | AC-11 | **Trap, pile of weak evidence.** No shared identifier. name_sim 0.95 rare, same DOB, same locality, relative name_sim 0.9, network k=4, co-location k=3 | T2 raw 72.0, cap −17.0 → 55; T3 raw 50.0, cap −15.0 → 35; **score 90.0**, G2 fails → **SUGGESTED** |
 | AC-12 | **Trap, weak chain.** P1 "Sohan Rawat" DOB 1985-02-01 (CASE-V) ~ P2 "Sohan Rawat" no DOB (CASE-W) passes, 88; P2 ~ P3 "Sohan Rawat" DOB 1999-07-15 (CASE-X) passes pairwise, 84 | P1~P2 AUTO; P2~P3 **SUGGESTED** (`match.gate.cluster_conflict`); no P1~P3 edge; cluster {P1, P2} |
@@ -275,15 +296,19 @@ Comparator outputs (name_sim, flags, k) are fixtures, so scoring tests do not de
 | AC-16 | AC-01 person link UNDONE by a SUPERVISOR with reason | State UNDONE, history 2 entries; entities and phone link unchanged; cluster splits; payload still retrievable; one transition record |
 | AC-17 | "मोहम्मद इरफ़ान" (Devanagari, CASE-AA) vs "Mohd Irfan" (CASE-AB), both `owns` 9000051234 | name_sim 1.0 → 30.0 + 45.0 = **75.0 Medium** SUGGESTED |
 | AC-18 | high_min set to 90 (thresholds_version 2). Rerun AC-01; separately, rerun AC-01 after its person link was CONFIRMED. | AUTO person link → SUGGESTED with transition record `reason_code DEMOTED`, edge `thresholds_version` 2; phone links stay AUTO. A CONFIRMED link is untouched, with no record. Setting high_min 65 fails validation. |
-| AC-19 | AC-02 but one vehicle entity has extraction confidence 0.5 | Score 100, G5 fails → **SUGGESTED** |
+| AC-19 | AC-02 but one vehicle entity has extraction confidence 0.5 | Score 65; G1, G3 and G5 fail, and G5 names that record (`records`) → **SUGGESTED** |
 | AC-20 | Every edge in AC-01…AC-27 | Invariant (§7) holds by decimal equality. Every item has ≥1 source, all in the two end cases. Every `how_*` param is an attribution code. No English in the payload. |
 | AC-21 | ORG "Shree Balaji Traders" vs "Shri Balaji Trading Co", both `owns` a/c 5010000066602, same locality | Score ≥ 80 possible but G7 → **SUGGESTED** only |
 | AC-22 | **Cross-district.** "Naveen Tomar" `owns` 9000062201 in CASE-RG (district Rivergate); "Naveen Tomar" `owns` it in CASE-HC (district Hillcrest); network k=3 | 45 + 30 + 24 = **99.0 AUTO**. A Rivergate INVESTIGATOR with no grant sees a stub only; the link by id is 404. Only a SENIOR covering both districts may undo it. |
 | AC-23 | **Determinism.** AC-01…AC-22 inputs run twice on empty stores; then run again on the same store | Identical pairs, states, scores, evidence and transitions (ids and timestamps aside). The rerun creates no edges, keeps every `link_id` and emits no transition records. |
 | AC-24 | **Illegal transitions.** REJECTED → CONFIRMED; CONFIRMED → REJECTED; AUTO → REJECTED; an INVESTIGATOR tries AUTO → UNDONE | 409 for each, or 403 for the role case (`api-access-control.md` R2). Edge, history and audit unchanged. |
 | AC-25 | **Reopen then confirm.** AC-15 pair reopened by a SUPERVISOR with reason, then confirmed by an INVESTIGATOR; then a rerun | REJECTED → SUGGESTED → CONFIRMED, two transition records; the rerun never makes it AUTO |
-| AC-26 | **Veto inside a cluster.** Entity ids A1 < A2 < A3, a/c 5010000088801: A1 at IFSC SYNB0000123 (CASE-1), A2 bank unknown (CASE-2), A3 at IFSC FAKE0000456 (CASE-3) | A1~A2 AUTO; A2~A3 **SUGGESTED** (`match.gate.cluster_conflict`, since A1 vs A3 is a veto); A1~A3 no edge |
-| AC-27 | AC-01 run record | Has every §6 run-record field: `thresholds_version` 1, counts AUTO 4, `status` SUCCEEDED |
+| AC-26 | **Veto inside a cluster.** Entity ids A1 < A2 < A3, a/c 5010000088801: A1 at IFSC SYNB0000123 (CASE-1), A2 bank unknown (CASE-2), A3 at IFSC FAKE0000456 (CASE-3) | A1~A2 SUGGESTED 65 (1.2: no owners; G1, G3), still in the linked identifier graph; A2~A3 **SUGGESTED** (G1, G3 and `match.gate.cluster_conflict`, since A1 vs A3 is a veto); A1~A3 no edge |
+| AC-27 | AC-01 run record | Has every §6 run-record field: `thresholds_version` 1, counts AUTO 2 and SUGGESTED 2 (1.2), `status` SUCCEEDED |
+| AC-28 | **One shared number** (T-004): 9000014471 stated user "Mohd. Irfan" in CASE-A; the same number only in a CDR row of CASE-B | 65 Medium SUGGESTED, G1 and G3 (`match.gate.id_single_signal`); `checks`: OWNER_NAMES NO_DATA (side: record 1), TRAP_IDENTIFIER NONE, LEGIBLE NONE, CLUSTER NONE |
+| AC-29 | **Recycled number:** 9000089990 stated user "Girish Bhatt" in CASE-A, "Tanvi Oberoi" in CASE-B | 65 SUGGESTED; OWNER_NAMES DIFFER with both names and their lines; no against item, score not lowered |
+| AC-30 | **Corroborated number:** stated user "Irfan Qureshi" in both cases; or stated user in one case and SIM registered to the same name in the other | 65 + 30 = **95 AUTO**; 65 + 15 = **80 AUTO** |
+| AC-31 | **Family phone, owner agrees:** "Ramesh Yadav" and "Sunita Yadav" both stated users in CASE-A (SHARED), "Ramesh Yadav" in CASE-B; separately, two "Pooja Verma" owners recorded as different genders | 65 + 30 × 0.2 = **71 SUGGESTED** with the trap modifier; 65 SUGGESTED with OWNER_NAMES CONFLICT. A rerun of a 1.1 store DEMOTES each uncorroborated AUTO identifier edge, one transition record each |
 
 ## 9. Out of scope, and open risks for Fable
 
