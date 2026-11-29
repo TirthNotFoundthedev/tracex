@@ -1881,8 +1881,11 @@ export interface components {
     gate_g3: {
       /** @constant */
       gate: "G3";
-      /** @constant */
-      template_key: "match.gate.single_tier";
+      /**
+       * @description match.gate.id_single_signal on PHONE, ACCOUNT and VEHICLE links (ruleset 1.2), match.gate.single_tier on PERSON links.
+       * @enum {unknown}
+       */
+      template_key: "match.gate.single_tier" | "match.gate.id_single_signal";
     };
     gate_g4: {
       /** @constant */
@@ -1895,6 +1898,8 @@ export interface components {
       gate: "G5";
       /** @constant */
       template_key: "match.gate.low_extraction";
+      /** @description Indices into `records` of the records written as unclear or unverified (ruleset 1.2). Absent on payloads stored under 1.1. */
+      records?: (0 | 1)[];
     };
     gate_g6: {
       /** @constant */
@@ -1975,6 +1980,24 @@ export interface components {
      * @enum {unknown}
      */
     attribution_code: "OWNS" | "REGISTERED_TO" | "MENTIONED_WITH";
+    p_id_same_owner: {
+      id_label: components["schemas"]["id_label_code"];
+      name_a: string;
+      how_a: components["schemas"]["attribution_code"];
+      case_a: string;
+      name_b: string;
+      how_b: components["schemas"]["attribution_code"];
+      case_b: string;
+    };
+    /** @description Ruleset 1.2: the second signal for one identical identifier value. Each case ties the identifier (owns or registered to) to a party whose names agree. Tier 2 of an identifier pair. */
+    i_id_same_owner: {
+      /** @constant */
+      kind?: "ID_SAME_OWNER";
+      /** @constant */
+      template_key?: "match.evidence.id_same_owner";
+      params?: components["schemas"]["p_id_same_owner"];
+      contribution?: unknown;
+    } & components["schemas"]["item_base"];
     p_shared_identifier: {
       value: string;
       how_a: components["schemas"]["attribution_code"];
@@ -2114,6 +2137,7 @@ export interface components {
     support_item:
       | components["schemas"]["i_id_exact"]
       | components["schemas"]["i_phone_transposed"]
+      | components["schemas"]["i_id_same_owner"]
       | components["schemas"]["i_shared_phone"]
       | components["schemas"]["i_shared_account"]
       | components["schemas"]["i_shared_vehicle"]
@@ -2201,6 +2225,17 @@ export interface components {
     } & components["schemas"]["item_base"];
     /** @enum {unknown} */
     link_state: "AUTO" | "SUGGESTED" | "CONFIRMED" | "REJECTED" | "UNDONE";
+    check_side: {
+      /**
+       * @description Index into `records`.
+       * @enum {unknown}
+       */
+      record: 0 | 1;
+      /** @description Values this record states for the check (owner names). Empty for NO_DATA and LEGIBLE sides. */
+      values: string[];
+      /** @description Lines of this record's own case; may be empty. */
+      sources: components["schemas"]["source"][];
+    };
     uuid: string;
     score: number;
     failed_gate:
@@ -2252,9 +2287,30 @@ export interface components {
       /** @description DEMOTED, PROMOTED, WITHDRAWN for engine transitions; null for a first creation or a human decision. */
       reason_code: string | null;
     };
+    check: {
+      /** @enum {unknown} */
+      check:
+        | "OWNER_NAMES"
+        | "BANK"
+        | "DOB"
+        | "AGE"
+        | "GENDER"
+        | "RELATIVE_NAME"
+        | "TRAP_IDENTIFIER"
+        | "LEGIBLE"
+        | "CLUSTER";
+      /**
+       * @description FOUND: something was found (an item or failed gate says what). NONE: looked, nothing found. AGREE / DIFFER: owner names (DIFFER never lowers the score). CONFLICT: owner names agree but other facts about those people (DOB, gender, age) clearly disagree. NO_DATA: one or both records do not state the fact.
+       * @enum {unknown}
+       */
+      outcome: "FOUND" | "NONE" | "AGREE" | "DIFFER" | "CONFLICT" | "NO_DATA";
+      /** @description match.check.<check>.<outcome>, lower case. */
+      template_key: string;
+      sides: components["schemas"]["check_side"][];
+    };
     /**
      * TraceX link explanation payload
-     * @description Why two entities were linked (docs/specs/engine-matching.md section 7). Carries codes, numbers, ids and values only: no wording. Clients render every line from template_key plus params; wording lives in the shared i18n files (en, hi). Produced by the engine, stored on the link, served by GET /links/{link_id}/explanation after the access check. Invariant, tested by exact decimal equality: sum(support[].subtotal) + sum(against[].contribution) + clamp_adjustment.value = score, where subtotal = raw + cap_adjustment.value. A non-numeric `weight` never occurs; a veto item carries weight 0 and contribution 0. Identifier values in params may be masked by the API (masking rules are the API's, see docs/architecture.md); the schema treats them as opaque strings. Tiers with no items may be omitted (an identifier pair has tiers 1 and 2 at most; AC-02 has only tier 1), so clients must not expect three tier blocks. When the caller may not read the source lines of a case, the API masks PHONE and ACCOUNT values in every param, `raw_text` and `normalized`, and sets `masked` true; the full value then appears nowhere in the payload (access spec section 4.1).
+     * @description Why two entities were linked (docs/specs/engine-matching.md section 7). Carries codes, numbers, ids and values only: no wording. Clients render every line from template_key plus params; wording lives in the shared i18n files (en, hi). Produced by the engine, stored on the link, served by GET /links/{link_id}/explanation after the access check. Invariant, tested by exact decimal equality: sum(support[].subtotal) + sum(against[].contribution) + clamp_adjustment.value = score, where subtotal = raw + cap_adjustment.value. A non-numeric `weight` never occurs; a veto item carries weight 0 and contribution 0. Identifier values in params may be masked by the API (masking rules are the API's, see docs/architecture.md); the schema treats them as opaque strings. Tiers with no items may be omitted (an identifier pair has tiers 1 and 2 at most; AC-02 has only tier 1), so clients must not expect three tier blocks. When the caller may not read the source lines of a case, the API masks PHONE and ACCOUNT values in every param, `raw_text` and `normalized`, and sets `masked` true; the full value then appears nowhere in the payload (access spec section 4.1). Ruleset engine-matching/1.2 adds `checks` (what was looked at, found or not, and what could not be checked) and the record indices of a failed G5; payloads stored under 1.1 carry neither, so both are optional.
      */
     "explanation.schema": {
       /** @description Opaque random id of the link; never derived from entity, case or run ids. */
@@ -2291,6 +2347,8 @@ export interface components {
       history: components["schemas"]["history_entry"][];
       /** @description Added by the API, never by the engine: true when any value in this payload was masked. */
       masked?: boolean;
+      /** @description Every check of this entity type that ran, in a fixed order (engine-matching spec section 7). A check never changes the score. Facts about one record are in `sides`; the API drops the side of a record whose case the viewer may not see, and drops a check whose outcome depends on that record unless the outcome is FOUND or AGREE (which an item or failed gate already shows). Side sources are lines of that record's own case and are not part of the cited-line set. */
+      checks?: components["schemas"]["check"][];
       $defs: {
         uuid: string;
         score: number;
@@ -2349,8 +2407,11 @@ export interface components {
         gate_g3: {
           /** @constant */
           gate: "G3";
-          /** @constant */
-          template_key: "match.gate.single_tier";
+          /**
+           * @description match.gate.id_single_signal on PHONE, ACCOUNT and VEHICLE links (ruleset 1.2), match.gate.single_tier on PERSON links.
+           * @enum {unknown}
+           */
+          template_key: "match.gate.single_tier" | "match.gate.id_single_signal";
         };
         gate_g4: {
           /** @constant */
@@ -2363,6 +2424,8 @@ export interface components {
           gate: "G5";
           /** @constant */
           template_key: "match.gate.low_extraction";
+          /** @description Indices into `records` of the records written as unclear or unverified (ruleset 1.2). Absent on payloads stored under 1.1. */
+          records?: (0 | 1)[];
         };
         gate_g6: {
           /** @constant */
@@ -2428,6 +2491,7 @@ export interface components {
         support_item:
           | components["schemas"]["i_id_exact"]
           | components["schemas"]["i_phone_transposed"]
+          | components["schemas"]["i_id_same_owner"]
           | components["schemas"]["i_shared_phone"]
           | components["schemas"]["i_shared_account"]
           | components["schemas"]["i_shared_vehicle"]
@@ -2686,6 +2750,56 @@ export interface components {
           at: string;
           /** @description DEMOTED, PROMOTED, WITHDRAWN for engine transitions; null for a first creation or a human decision. */
           reason_code: string | null;
+        };
+        p_id_same_owner: {
+          id_label: components["schemas"]["id_label_code"];
+          name_a: string;
+          how_a: components["schemas"]["attribution_code"];
+          case_a: string;
+          name_b: string;
+          how_b: components["schemas"]["attribution_code"];
+          case_b: string;
+        };
+        /** @description Ruleset 1.2: the second signal for one identical identifier value. Each case ties the identifier (owns or registered to) to a party whose names agree. Tier 2 of an identifier pair. */
+        i_id_same_owner: {
+          /** @constant */
+          kind?: "ID_SAME_OWNER";
+          /** @constant */
+          template_key?: "match.evidence.id_same_owner";
+          params?: components["schemas"]["p_id_same_owner"];
+          contribution?: unknown;
+        } & components["schemas"]["item_base"];
+        check: {
+          /** @enum {unknown} */
+          check:
+            | "OWNER_NAMES"
+            | "BANK"
+            | "DOB"
+            | "AGE"
+            | "GENDER"
+            | "RELATIVE_NAME"
+            | "TRAP_IDENTIFIER"
+            | "LEGIBLE"
+            | "CLUSTER";
+          /**
+           * @description FOUND: something was found (an item or failed gate says what). NONE: looked, nothing found. AGREE / DIFFER: owner names (DIFFER never lowers the score). CONFLICT: owner names agree but other facts about those people (DOB, gender, age) clearly disagree. NO_DATA: one or both records do not state the fact.
+           * @enum {unknown}
+           */
+          outcome: "FOUND" | "NONE" | "AGREE" | "DIFFER" | "CONFLICT" | "NO_DATA";
+          /** @description match.check.<check>.<outcome>, lower case. */
+          template_key: string;
+          sides: components["schemas"]["check_side"][];
+        };
+        check_side: {
+          /**
+           * @description Index into `records`.
+           * @enum {unknown}
+           */
+          record: 0 | 1;
+          /** @description Values this record states for the check (owner names). Empty for NO_DATA and LEGIBLE sides. */
+          values: string[];
+          /** @description Lines of this record's own case; may be empty. */
+          sources: components["schemas"]["source"][];
         };
       };
     } & (unknown & unknown & unknown);
