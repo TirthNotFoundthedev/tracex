@@ -106,7 +106,7 @@ Stubs are embedded where a link would appear (entity detail, link list, graph ne
 | Errors | Fixed strings per code; none derived from hidden data. |
 | Search | Matches ALLOW entities only; a value existing only in a hidden entity returns the same empty result as no match; no stubs. |
 | Explanation | By link id: 404. `GET /stubs/{stub_id}`: the stub only. |
-| Ordering | Stubs after visible items, ordered by `stub_id`. Which hidden link a stub stands for is chosen as in section 3.2 (the viewer's waiting request, their oldest stub, then link id), never by state, score or time, so the choice carries no information about the hidden links. |
+| Ordering | Stubs after visible items, ordered by `stub_id`. Which hidden link a stub stands for is chosen as in the stubs paragraph above (the viewer's waiting request, their oldest stub, then link id), never by state, score or time, so the choice carries no information about the hidden links. |
 | Graph | A stub is an unlabelled leaf with no far-side edges. |
 | Approver view | Approver sees requester, reason and a stub of the near side. |
 
