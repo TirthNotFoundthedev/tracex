@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { AdminApi } from "./api";
 import { messageKeyFor, type FailureResult } from "./api/resultKeys";
 import type { components } from "./api/schema";
+import { areaWords, type AreaNames } from "./areaWords";
 import { t, type Language } from "./i18n";
 import { entryForPath, graphEntryForPath, navFor } from "./nav";
 import { usePath } from "./router";
@@ -21,7 +22,7 @@ type User = components["schemas"]["User"];
 
 type Me =
   | { state: "loading" }
-  | { state: "ready"; user: User; areaName: string | undefined }
+  | { state: "ready"; user: User; names: AreaNames }
   | { state: "failed"; result: FailureResult };
 
 interface ShellProps {
@@ -57,7 +58,9 @@ export function Shell({ api, lang, onLanguageChange, onSignOutChosen }: ShellPro
       return;
     }
     const user = result.data;
-    let areaName: string | undefined;
+    // The area words come from the one helper the Users list and Approvals also use.
+    const districts = new Map<string, string>();
+    const states = new Map<string, string>();
     const coverage = user.coverage;
     const lists =
       (coverage?.state_ids.length ?? 0) + (coverage?.district_ids.length ?? 0) > 0 &&
@@ -65,20 +68,14 @@ export function Shell({ api, lang, onLanguageChange, onSignOutChosen }: ShellPro
     if (user.district_id || lists) {
       const places = await api.client.listJurisdictions();
       if (places.kind === "ok") {
-        const states = places.data.items;
-        const districts = states.flatMap((state) => state.districts);
-        if (user.district_id) {
-          areaName = districts.find((district) => district.district_id === user.district_id)?.name;
-        } else if (coverage) {
-          const names = [
-            ...coverage.state_ids.map((id) => states.find((s) => s.state_id === id)?.name),
-            ...coverage.district_ids.map((id) => districts.find((d) => d.district_id === id)?.name),
-          ];
-          if (names.every((name) => name !== undefined)) areaName = names.join(", ");
+        for (const state of places.data.items) {
+          states.set(state.state_id, state.name);
+          for (const district of state.districts)
+            districts.set(district.district_id, district.name);
         }
       }
     }
-    setMe({ state: "ready", user, areaName });
+    setMe({ state: "ready", user, names: { districts, states } });
   }, [api]);
 
   useEffect(() => {
@@ -123,20 +120,15 @@ export function Shell({ api, lang, onLanguageChange, onSignOutChosen }: ShellPro
     );
   }
 
-  // The same words as the Users list: a district name, the names of the covered areas, "All areas", or "No area".
-  const coverage = me.user.coverage;
-  const area =
-    me.areaName ??
-    (me.user.district_id
-      ? undefined
-      : coverage?.all_states === true
-        ? t("shell.noArea", lang)
-        : coverage && coverage.state_ids.length + coverage.district_ids.length > 0
-          ? undefined
-          : t("approvals.area.none", lang));
+  // The same words as the Users list and Approvals: they all call areaWords.
+  const area = areaWords(
+    { districtId: me.user.district_id, coverage: me.user.coverage },
+    me.names,
+    lang,
+  ).text;
   const header = {
     userName: me.user.display_name,
-    ...(area ? { jurisdiction: area } : {}),
+    jurisdiction: area,
     onSignOut: signOut,
   };
 

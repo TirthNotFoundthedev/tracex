@@ -8,6 +8,7 @@ import type { components } from "../api/schema";
 import { FailureView } from "../components/FailureView";
 import { dateOnly, dateTime } from "../format";
 import { t, type AnyMessageKey, type Language, type MessageKey } from "../i18n";
+import { areaWords } from "../areaWords";
 import type { Role } from "../nav";
 
 type AccessItem = components["schemas"]["AccessRequestToDecide"];
@@ -411,26 +412,29 @@ const record = (value: unknown): Record<string, unknown> =>
  */
 function areaOf(value: Record<string, unknown>, areas: Areas, lang: Language): string | undefined {
   if (areas.status !== "ready") return undefined;
-  if (typeof value.district_id === "string") return areas.districts.get(value.district_id);
   const coverage = record(value.coverage);
-  if (value.coverage && typeof value.coverage === "object") {
-    if (coverage.all_states === true) return t("shell.noArea", lang);
-    const names = [
-      ...(Array.isArray(coverage.state_ids) ? coverage.state_ids : []).map((id) =>
-        areas.states.get(String(id)),
-      ),
-      ...(Array.isArray(coverage.district_ids) ? coverage.district_ids : []).map((id) =>
-        areas.districts.get(String(id)),
-      ),
-    ];
-    if (names.length === 0) return t("approvals.area.none", lang);
-    return names.some((n) => n === undefined) ? undefined : names.join(", ");
-  }
-  return t("approvals.area.none", lang);
+  const ids = (list: unknown) => (Array.isArray(list) ? list.map(String) : []);
+  const words = areaWords(
+    {
+      districtId: typeof value.district_id === "string" ? value.district_id : undefined,
+      coverage:
+        value.coverage && typeof value.coverage === "object"
+          ? {
+              all_states: coverage.all_states === true,
+              state_ids: ids(coverage.state_ids),
+              district_ids: ids(coverage.district_ids),
+            }
+          : undefined,
+    },
+    areas,
+    lang,
+  );
+  return words.known ? words.text : undefined;
 }
 
+/** The same words as every other screen; a name that cannot be found reads "unknown area". */
 const areaText = (value: Record<string, unknown>, areas: Areas, lang: Language) =>
-  areaOf(value, areas, lang) ?? t("approvals.area.unknown", lang);
+  areaOf(value, areas, lang) ?? t("area.unknown", lang);
 
 /** True when this change shows an area whose name we cannot give. Approve stays hidden until it loads. */
 function areaMissing(change: Change, areas: Areas, lang: Language): boolean {

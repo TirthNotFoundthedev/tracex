@@ -349,7 +349,7 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
         <Select
           label={t("queue.filter.area", lang)}
           value={area ?? ""}
-          options={[{ value: "", label: t("shell.noArea", lang) }, ...places]}
+          options={[{ value: "", label: t("area.all", lang) }, ...places]}
           onChange={(value) => go({ area: value })}
         />
         {state === "SUGGESTED" ? (
