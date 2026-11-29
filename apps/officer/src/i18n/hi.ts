@@ -93,7 +93,7 @@ export const hi: Record<keyof typeof en, string> = {
   "why.cannot.notBothAreas": "दोनों थाना क्षेत्र आपके अधीन नहीं हैं।",
 
   // O7 Reject and undo check
-  "reject.title": "क्या इन्हें 'वही नहीं' मानें?",
+  "reject.title": "क्या इन्हें वही नहीं मानें?",
   "reject.body": "दोनों रिकॉर्ड अब एक जैसे नहीं दिखाए जाएँगे।",
   "reject.reasonLabel": "ये वही क्यों नहीं हैं?",
   "reject.reasonMissing": "कृपया अपना कारण लिखें।",
@@ -114,8 +114,7 @@ export const hi: Record<keyof typeof en, string> = {
 
   // O8 Link decided
   "decided.confirmed": "आपने इस लिंक की पुष्टि की। दोनों रिकॉर्ड अब एक जैसे दिखाए जाते हैं।",
-  "decided.rejected":
-    "आपने इन्हें 'वही नहीं' चिह्नित किया। गलती हुई हो तो अपने पर्यवेक्षक से कहें।",
+  "decided.rejected": "आपने इन्हें वही नहीं चिह्नित किया। गलती हुई हो तो अपने पर्यवेक्षक से कहें।",
   "decided.undone": "आपका फ़ैसला वापस ले लिया गया।",
   "decided.reopened": "आपने इस लिंक को फिर से खोला। यह फ़ैसले का इंतज़ार कर रहा है।",
   "decided.checkAgain": "यह लिंक फिर से जाँचें",

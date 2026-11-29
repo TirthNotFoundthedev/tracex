@@ -102,6 +102,7 @@ Banned in the officer app (also avoid in admin labels where a plain word works):
 | jurisdiction (alone) | "another police area" | "दूसरा थाना क्षेत्र" |
 | error 403, forbidden, null, undefined, invalid, exception | "You do not have access", "Something is missing" | "आपको पहुँच नहीं है", "कुछ कमी है" |
 | query, ingest, parse, sync | "search", "upload", "read", "update" | "खोजें", "अपलोड", "पढ़ें", "अपडेट" |
+| line (row in a source document) | "line" | "पंक्ति" |
 | fuzzy, phonetic, Jaro-Winkler | "Names sound alike" | "नाम मिलते-जुलते हैं" |
 
 Admin panel may use "link strength", "threshold", "matching run" because admins configure them; each is explained in one sentence next to its field. Never show raw enum values or IDs without a plain-language label.

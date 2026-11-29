@@ -99,8 +99,8 @@ body {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 18rem));
 }
 
-/* The decision buttons (Confirm, not the same, undo): side by side where they fit, each label on one line;
-   on a phone they stack at full width and a long label may wrap. */
+/* The decision buttons (Confirm, not the same, undo): equal width side by side where they fit. The labels keep
+   the normal button padding and wrap if they need to; on a phone they stack at full width. */
 .officer-page .tx-actions.officer-decisions {
   display: flex;
   flex-wrap: wrap;
@@ -108,14 +108,7 @@ body {
 
 .officer-page .tx-actions.officer-decisions > .tx-button {
   flex: 1 1 0;
-  white-space: nowrap;
-}
-
-/* Equal width buttons. The padding is smaller so the two main labels sit on one line each. */
-@media (min-width: 40.01em) {
-  .officer-page .tx-actions.officer-decisions {
-    --control-pad-x: var(--space-3);
-  }
+  white-space: normal;
 }
 
 @media (max-width: 40em) {

@@ -342,13 +342,13 @@ describe("officer flow", () => {
     click("They are not the same");
     expect(api.calls.some((call) => call.path === "/links/L-1/reject")).toBe(false);
     await screen.findByRole("heading", { name: "Mark as not the same?" });
-    click("Yes, not the same");
+    click("Yes, they are not the same");
     expect(screen.getByText(/Please fill in/)).toBeTruthy();
     expect(api.calls.some((call) => call.path === "/links/L-1/reject")).toBe(false);
     fireEvent.change(screen.getByLabelText(/Why are they not the same\?/), {
       target: { value: "Different people" },
     });
-    click("Yes, not the same");
+    click("Yes, they are not the same");
     await screen.findByText(/You marked them as not the same/);
     expect(api.calls.find((call) => call.path === "/links/L-1/reject")?.body).toEqual({
       reason: "Different people",
@@ -844,6 +844,43 @@ describe("not found title and rate limit actions", () => {
     expect(calls).toBe(2);
   });
 
+  test("a busy answer to Confirm shows the busy message in English and keeps the session", async () => {
+    const api = await openLink({
+      ...baseTable("INVESTIGATOR", entityDetail([linkSummary("SUGGESTED")])),
+      "GET /links/L-1": ok(linkDetail("SUGGESTED", ["CONFIRM", "REJECT"])),
+      "GET /links/L-1/explanation": ok(explanation),
+      "POST /links/L-1/confirm": { status: 409, body: { code: "BUSY", message_key: "error.busy" } },
+    });
+    click("Confirm they are the same");
+    await screen.findByText("The system is busy. Please try again in a moment.");
+    expect(screen.queryByLabelText("Your password")).toBeNull();
+    expect(screen.getByRole("button", { name: "Confirm they are the same" })).toBeTruthy();
+    expect(api.calls.filter((call) => call.path === "/auth/login")).toHaveLength(1);
+  });
+
+  test("a busy answer to Confirm shows the busy message in Hindi and keeps the session", async () => {
+    const api = mockApi({
+      ...baseTable("INVESTIGATOR", entityDetail([linkSummary("SUGGESTED")])),
+      "GET /links/L-1": ok(linkDetail("SUGGESTED", ["CONFIRM", "REJECT"])),
+      "GET /links/L-1/explanation": ok(explanation),
+      "POST /links/L-1/confirm": { status: 409, body: { code: "BUSY", message_key: "error.busy" } },
+    });
+    render(<App fetchImpl={api.fetch} initialLang="hi" />);
+    await signInHindi();
+    fireEvent.click(await screen.findByRole("button", { name: /24\/118/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await screen.findByRole("button", { name: hi["item.showOther"] }));
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: new RegExp(`${hi["also.whyLinked"]}|${hi["also.checkThis"]}`),
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: hi["why.confirm"] }));
+    await screen.findByText(hi["state.busy"]);
+    expect(screen.queryByLabelText(hi["signIn.password"])).toBeNull();
+    expect(api.calls.filter((call) => call.path === "/auth/login")).toHaveLength(1);
+  });
+
   test("the waiting-requests limit offers Back to this case", async () => {
     const api = mockApi({
       ...baseTable("INVESTIGATOR", entityDetail([], [stub()])),
@@ -976,7 +1013,7 @@ describe("T-005: FIR, CDR and line are explained", () => {
       "GET /links/L-1/explanation": ok(explanation),
     });
     expect(screen.getByText(/FIR is the police report\. CDR is the phone company/)).toBeTruthy();
-    expect(screen.getByText(/Line is the line number in that paper/)).toBeTruthy();
+    expect(screen.getByText(/Line is the line number on that page/)).toBeTruthy();
   });
 });
 
@@ -1367,11 +1404,11 @@ describe("Pillai round: facts, dialog wording, Hindi agreement", () => {
     click("They are not the same");
     await screen.findByRole("heading", { name: "Mark as not the same?" });
     expect(document.body.textContent).not.toMatch(/reject/i);
-    expect(screen.getByRole("button", { name: "Yes, not the same" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Yes, they are not the same" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/Why are they not the same\?/), {
       target: { value: "Different people" },
     });
-    click("Yes, not the same");
+    click("Yes, they are not the same");
     await screen.findByText(/You marked them as not the same/);
     expect(document.body.textContent).not.toMatch(/reject/i);
   });

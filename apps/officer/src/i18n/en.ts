@@ -87,7 +87,7 @@ export const en = {
   "why.autoAskSupervisor":
     "This was linked automatically. If they are not the same, ask a supervisor to undo it.",
   "why.sourcesHelp":
-    "FIR is the police report. CDR is the phone company's call record. SDR is the phone company's record of who owns a number. Line is the line number in that paper.",
+    "FIR is the police report. CDR is the phone company's call record. SDR is the phone company's record of who owns a number. Line is the line number on that page.",
   "why.saving": "Saving your decision...",
   "why.cannot.lookOnly":
     "You can look at this link but not decide it. Ask your investigating officer or supervisor.",
@@ -101,7 +101,7 @@ export const en = {
   "reject.reasonLabel": "Why are they not the same?",
   "reject.reasonMissing": "Please write your reason.",
   "reject.goBack": "No, go back",
-  "reject.confirm": "Yes, not the same",
+  "reject.confirm": "Yes, they are not the same",
   "undo.title": "Undo this link?",
   "undo.body": "The two records will no longer be shown as the same.",
   "undo.reasonLabel": "Why are you undoing it?",
