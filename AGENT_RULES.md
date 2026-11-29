@@ -15,6 +15,10 @@ How every agent on TraceX behaves. Owner: Fable. Breaking a rule is a defect; if
 11. **No secrets in the repo.** Config comes from environment variables; `.env` is ignored, `.env.example` is committed.
 12. **Stay in scope.** Cross-case entity resolution MVP. No FIR storage, no case management, no machine-learned matching. Do not add features, dependencies or abstractions the spec does not ask for.
 13. **Report in the short format**, and report honestly: failing tests and skipped steps are stated, not hidden.
+14. **Control agent usage.** Keep at most 3 active agents per batch. Resume the same agent for fixes or re-reviews of its own work; start a fresh agent for a materially different task or before resuming an agent past roughly 250k tokens.
+15. **Choose the smallest sufficient model.** Use Opus only when a task requires high intelligence, such as core matching/scoring design or complex security or architecture review. Use Sonnet for all other implementation and review work.
+16. **Keep reviews small.** Use one combined review per PR instead of separate design, code and security passes. Use the Security Reviewer only when the change touches auth, access control, audit logging or data handling.
+17. **Keep visual and tester evidence small.** Capture only changed screens, English and Hindi, and the relevant phone width. Round 2 and later tester rounds use 3 testers, unless Fable identifies an explicit coverage gap.
 
 ## Report format
 

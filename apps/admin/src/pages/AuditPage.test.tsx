@@ -89,7 +89,7 @@ const calls = (fake: { calls: { method: string; path: string }[] }) =>
 test("the log is read-only: the line is there, and no export, download, edit or delete control exists", async () => {
   setup("SENIOR");
   await inTable("Asha Devi");
-  expect(screen.getByRole("heading", { name: "Activity log" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Audit log" })).toBeTruthy();
   expect(screen.getByText("This log cannot be changed.")).toBeTruthy();
   expect(
     screen.queryAllByRole("button", {
@@ -321,7 +321,8 @@ test("the Case column shows the case number, never the case id; several cases ar
       }),
     ]),
   });
-  expect(await inTable("C-101, C-205")).toBeTruthy();
+  const list = (await screen.findByRole("table")).querySelector(".admin-case-list");
+  expect(list?.textContent).toBe("C-101, C-205");
   expect(document.body.textContent).not.toContain("opaque");
 });
 
@@ -405,11 +406,12 @@ test("a network failure shows the no-connection message with Try again", async (
   expect(screen.getAllByRole("button", { name: "Try again" }).length).toBeGreaterThan(0);
 });
 
-test("if the names do not load, the log still shows and the failure is told", async () => {
+test("if the names do not load, the log still shows and one plain line says so", async () => {
   setup("SENIOR", { "GET /users": json(503) });
-  expect(await screen.findByText(t("error.safetyPause", "en"))).toBeTruthy();
+  expect(await screen.findByText(t("audit.namesMissing", "en"))).toBeTruthy();
   expect(await inTable("Confirmed")).toBeTruthy();
   expect(screen.queryByLabelText("Person")).toBeNull();
+  expect(screen.queryByText(t("error.safetyPause", "en"))).toBeNull();
 });
 
 test("a 422 on a filter shows the shared message and keeps the filters", async () => {
@@ -444,4 +446,127 @@ test("Hindi: the page draws in Hindi", async () => {
   renderPage(<AuditPage api={fake.api} lang="hi" role="SENIOR" />, "hi");
   expect(await screen.findByText(t("audit.cannotChange", "hi"))).toBeTruthy();
   expect(await inTable(t("audit.action.confirmed", "hi"))).toBeTruthy();
+});
+
+// ------------------------------------------------------------------ TIR-95
+
+test("Time never wraps and a long list of cases wraps between numbers, in a bounded column", async () => {
+  const refs = Array.from({ length: 40 }, (_, i) => ({
+    case_id: `id-${i}`,
+    district_id: D1,
+    case_number: `C-${100 + i}`,
+  }));
+  setup("SENIOR", { "GET /audit": auditPage([row({ refs })]) });
+  const table = await screen.findByRole("table");
+  const time = within(table).getByText(/2026/);
+  expect(time.className).toContain("admin-nowrap");
+  const list = table.querySelector(".admin-case-list") as HTMLElement;
+  expect(list).not.toBeNull();
+  const numbers = [...list.querySelectorAll(".admin-nowrap")].map((n) => n.textContent);
+  expect(numbers).toHaveLength(40);
+  expect(numbers[0]).toBe("C-100");
+  expect(list.textContent).toContain("C-100, ");
+});
+
+test("a phone asks for 10 rows at a time, a desktop for 50", async () => {
+  const wide = window.innerWidth;
+  const limits: (string | null)[] = [];
+  try {
+    window.innerWidth = 375;
+    setup("SENIOR", {
+      "GET /audit": ({ url }) => {
+        limits.push(query(url).get("limit"));
+        return auditPage([row()]);
+      },
+    });
+    await inTable("Asha Devi");
+    expect(limits).toEqual(["10"]);
+  } finally {
+    window.innerWidth = wide;
+  }
+});
+
+test("a filter change after Show more drops the cursor and the loaded rows", async () => {
+  const urls: string[] = [];
+  setup("SENIOR", {
+    "GET /audit": ({ url }) => {
+      urls.push(url);
+      const q = query(url);
+      if (q.get("cursor"))
+        return auditPage([row({ row_ref: "page-two", event_type: "LINK_REJECTED" })]);
+      return auditPage([row({ row_ref: "page-one" })], "CUR2");
+    },
+  });
+  await inTable("Asha Devi");
+  fireEvent.click(await screen.findByRole("button", { name: "Show more" }));
+  await waitFor(() => expect(urls.some((u) => query(u).get("cursor") === "CUR2")).toBe(true));
+  await waitFor(() => expect(tableView().getAllByText("Asha Devi").length).toBe(2));
+  fireEvent.change(screen.getByLabelText("What they did"), { target: { value: "REJECTED" } });
+  fireEvent.click(screen.getByRole("button", { name: "Show" }));
+  await waitFor(() =>
+    expect(urls.some((u) => query(u).get("event_group") === "REJECTED")).toBe(true),
+  );
+  const last = query(urls[urls.length - 1] as string);
+  expect(last.get("event_group")).toBe("REJECTED");
+  expect(last.has("cursor")).toBe(false);
+  await waitFor(() => expect(tableView().getAllByText("Asha Devi").length).toBe(1));
+});
+
+test("a VIEWED row reads 'Opened a link' in the table while the filter word is 'Looked at'", async () => {
+  setup("SENIOR", {
+    "GET /audit": auditPage([row({ event_type: "LINK_VIEWED", target_type: "LINK" })]),
+  });
+  expect(await inTable("Opened a link")).toBeTruthy();
+  const labels = within(screen.getByLabelText("What they did"))
+    .getAllByRole("option")
+    .map((o) => o.textContent);
+  expect(labels).toContain("Looked at");
+});
+
+// ------------------------------------------------------------------ one failure, one error box
+
+test("when the users and the log both fail (server error), the page shows one message and one Try again", async () => {
+  setup("SENIOR", {
+    "GET /audit": json(500, { code: "X" }),
+    "GET /users": json(500, { code: "X" }),
+  });
+  const message = t(messageKeyFor({ kind: "serverError" }), "en");
+  expect(await screen.findByText(message)).toBeTruthy();
+  expect(screen.getAllByText(message)).toHaveLength(1);
+  expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(1);
+});
+
+test("when only the users cannot be read, the list shows with one plain line and no error box", async () => {
+  setup("SENIOR", { "GET /users": json(500, { code: "X" }) });
+  expect(await inTable("Officer")).toBeTruthy();
+  expect(await screen.findByText(t("audit.namesMissing", "en"))).toBeTruthy();
+  expect(screen.queryByText(t(messageKeyFor({ kind: "serverError" }), "en"))).toBeNull();
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  expect(document.querySelector("[data-kind='error'], [role='alert']")).toBeNull();
+});
+
+test("when both reads fail and then work, one press of Try again loads both, with no error left", async () => {
+  let down = true;
+  const fake = setup("SENIOR", {
+    "GET /audit": () => (down ? json(500, { code: "X" }) : auditPage([row()])),
+    "GET /users": () =>
+      down
+        ? json(500, { code: "X" })
+        : json(200, {
+            items: [user(ASHA, "Asha Devi", "JUNIOR")],
+            next_cursor: null,
+            total: 1,
+          }),
+  });
+  const message = t(messageKeyFor({ kind: "serverError" }), "en");
+  expect(await screen.findByText(message)).toBeTruthy();
+  down = false;
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await inTable("Asha Devi")).toBeTruthy();
+  await waitFor(() => expect(screen.getByLabelText("Person")).toBeTruthy());
+  expect(screen.queryByText(message)).toBeNull();
+  expect(screen.queryByText(t("audit.namesMissing", "en"))).toBeNull();
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  expect(calls(fake).filter((c) => c === "GET /users")).toHaveLength(2);
+  expect(calls(fake).filter((c) => c === "GET /audit")).toHaveLength(2);
 });

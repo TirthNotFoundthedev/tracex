@@ -25,5 +25,6 @@ Keep the Linear project **TraceX** (team TIR) up to date with the work in this r
 ## Learned rules
 
 - Keep the Linear project updated by adding or removing tasks and milestones as the work changes.
+- Use Opus only for tasks that require high intelligence; use Sonnet for normal implementation and review work.
 
 <!-- end claude-reflect -->
