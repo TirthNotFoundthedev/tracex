@@ -61,7 +61,7 @@ def proposals(ids: Ids) -> dict[str, dict[str, Any]]:
         "ASSIGNMENT_ADD": {
             "kind": "ASSIGNMENT_ADD",
             "subject_user_id": ids.users["bharat"],
-            "new_value": {"case_number": "C-101"},
+            "new_value": {"case_number": "C-201"},
         },
         "ASSIGNMENT_REMOVE": {
             "kind": "ASSIGNMENT_REMOVE",

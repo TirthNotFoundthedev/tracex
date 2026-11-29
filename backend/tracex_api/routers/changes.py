@@ -467,6 +467,13 @@ def propose_change(ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]:
         )
         if not number or case is None:
             raise invalid("case_number", "invalid")
+        held = one(
+            ctx.conn,
+            "SELECT active FROM case_assignments WHERE case_id = %s AND user_id = %s",
+            (case["id"], subject["id"]),
+        )
+        if (kind == "ASSIGNMENT_ADD") == bool(held and held["active"]):
+            raise invalid("kind", "no_change")  # already assigned (ADD) or not assigned (REMOVE)
         new = {"case_number": number, "case_id": str(case["id"])}
         districts = sorted({str(d) for d in (subject["district_id"], case["district_id"]) if d})
         needs_all = subject["role"] in ("ADMIN",) or _user_all_states(ctx, subject)
