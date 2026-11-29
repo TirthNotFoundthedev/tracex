@@ -11,7 +11,7 @@ import re
 import uuid
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from tracex_api.context import Ctx, iso
@@ -310,18 +310,65 @@ def near_entity(ctx: Ctx, f: LinkFacts) -> uuid.UUID:
 def collapse_hidden(ctx: Ctx, facts: Iterable[LinkFacts]) -> list[LinkFacts]:
     """One hidden link per visible entity, however many there are (TIR-100). Every hidden match
     of an entity collapses into one restricted marker, so no response lets a viewer count hidden
-    links or cases. The link that stands for the entity is the one with the lowest link id: a
-    choice that carries no information (not state, score or time). Once that link is granted it
-    is no longer hidden and the next one stands in."""
+    links or cases.
+
+    The choice is stable for each viewer, so a new hidden link never changes the stub they hold:
+    first the link with the viewer's waiting request, then the link of the viewer's oldest stub
+    for it, then the lowest link id (a choice that carries no information). Once the chosen link
+    is granted it is no longer hidden and the next one stands in."""
+    hidden = [f for f in facts if f.access is LinkAccess.REDACTED]
+    if not hidden:
+        return []
+    me = uuid.UUID(ctx.me.user_id)
+    keys = [f.row["link_id"] for f in hidden]
+    waiting = {
+        r["link_id"]
+        for r in many(
+            ctx.conn,
+            "SELECT s.link_id FROM access_requests a JOIN stubs s ON s.stub_id = a.stub_id "
+            "WHERE a.requester_id = %s AND a.state = 'PENDING' AND s.link_id = ANY(%s)",
+            (me, keys),
+        )
+    }
+    seen = {
+        r["link_id"]: r["created_at"]
+        for r in many(
+            ctx.conn,
+            "SELECT link_id, created_at FROM stubs WHERE holder_user_id = %s AND link_id = ANY(%s)",
+            (me, keys),
+        )
+    }
+    epoch = datetime.min.replace(tzinfo=UTC)
+
+    def rank(f: LinkFacts) -> tuple[int, int, datetime, str]:
+        link = f.row["link_id"]
+        return (
+            0 if link in waiting else 1,
+            0 if link in seen else 1,
+            seen.get(link, epoch),
+            str(link),
+        )
+
     chosen: dict[uuid.UUID, LinkFacts] = {}
-    for f in facts:
-        if f.access is not LinkAccess.REDACTED:
-            continue
+    for f in hidden:
         near = near_entity(ctx, f)
         held = chosen.get(near)
-        if held is None or str(f.row["link_id"]) < str(held.row["link_id"]):
+        if held is None or rank(f) < rank(held):
             chosen[near] = f
     return sorted(chosen.values(), key=lambda f: str(f.row["link_id"]))
+
+
+def is_current_stub(ctx: Ctx, f: LinkFacts) -> bool:
+    """True when `f` is the link that stands for its near entity for this viewer. A stub of any
+    other hidden link of that entity answers like an id that does not exist."""
+    near = near_entity(ctx, f)
+    same = [
+        g
+        for g in facts_for_links_of(ctx, [str(near)])
+        if g.access is LinkAccess.REDACTED and near_entity(ctx, g) == near
+    ]
+    chosen = collapse_hidden(ctx, same)
+    return bool(chosen) and chosen[0].row["link_id"] == f.row["link_id"]
 
 
 def stubs_for(ctx: Ctx, facts: Iterable[LinkFacts]) -> list[dict[str, Any]]:
