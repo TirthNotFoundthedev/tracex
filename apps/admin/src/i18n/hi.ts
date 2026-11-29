@@ -179,7 +179,7 @@ export const hi: Record<keyof typeof en, string> = {
   "queue.undo.body": "दोनों रिकॉर्ड अब एक जैसे नहीं दिखाए जाएँगे।",
   "queue.undo.yes": "हाँ, वापस लें",
   "queue.confirm.title": "पक्का करें कि ये एक ही हैं?",
-  "queue.confirm.body": "दोनों रिकॉर्ड एक ही दिखाए जाएँगे। बाद में आप इसे पलट सकते हैं।",
+  "queue.confirm.body": "दोनों रिकॉर्ड एक ही दिखाए जाएँगे। बाद में आप इसे वापस ले सकते हैं।",
   "queue.confirm.yes": "हाँ, पक्का करें",
   "queue.decided.confirmed": "आपने यह लिंक पक्का किया। दोनों रिकॉर्ड अब एक जैसे दिखाए जाते हैं।",
   "queue.decided.rejected":
@@ -365,7 +365,7 @@ export const hi: Record<keyof typeof en, string> = {
   "audit.change.USER_JURISDICTION": "{name} का क्षेत्र बदलना",
   "audit.change.ASSIGNMENT_ADD": "{name} को मामला देना",
   "audit.change.ASSIGNMENT_REMOVE": "{name} से मामला हटाना",
-  "audit.change.THRESHOLDS": "मिलान की सीमाएँ बदलना",
+  "audit.change.THRESHOLDS": "मिलान की सेटिंग बदलना",
   "audit.outcome.DENIED": "अनुमति नहीं मिली",
   "audit.outcome.FAILED": "नहीं हो पाया",
   "audit.event.AUDIT_CHAIN_STARTED": "रिकॉर्ड शुरू किया",

@@ -1332,3 +1332,21 @@ test("when the answer does not allow Undo, no Undo button is shown", async () =>
   await screen.findByText("You confirmed this link. The two records are now shown as the same.");
   expect(screen.queryByRole("button", { name: "Undo this link" })).toBeNull();
 });
+
+test("an opened confirmed medium-band link shows the made-link wording, not Possible match", async () => {
+  open(
+    {
+      ...queue({ SUGGESTED: [item()] }),
+      [`GET /links/${LINK}`]: json(
+        200,
+        detail({ state: "CONFIRMED", band: "MEDIUM", allowed_actions: ["REJECT", "UNDO"] }),
+      ),
+      [`GET /links/${LINK}/explanation`]: json(200, explanation()),
+    },
+    "en",
+    `/review/${LINK}`,
+  );
+  expect(await screen.findByText("Why these are linked")).toBeTruthy();
+  expect(screen.getByText("Strong match")).toBeTruthy();
+  expect(screen.queryByText("Please check this link")).toBeNull();
+});

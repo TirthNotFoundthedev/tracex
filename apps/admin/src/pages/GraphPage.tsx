@@ -17,7 +17,7 @@ import type { components } from "../api/schema";
 import { FailureView } from "../components/FailureView";
 import { t, type Language } from "../i18n";
 import type { Role } from "../nav";
-import { strengthOfBand } from "../strength";
+import { strengthOf } from "../strength";
 import { LinkPanel } from "./LinkPanel";
 
 type EntitySummary = components["schemas"]["EntitySummary"];
@@ -72,7 +72,7 @@ function toCanvas(data: GraphResponse): { nodes: GraphNode[]; edges: GraphEdge[]
     from: e.from_entity_id,
     to: e.to_entity_id,
     kind: "same_as" as const,
-    strength: strengthOfBand(e.band),
+    strength: strengthOf(e.state, e.band),
     state:
       e.state === "AUTO"
         ? ("auto" as const)
@@ -219,7 +219,7 @@ function GraphWork({ api, lang }: { api: AdminApi; lang: Language }) {
             {mine.map((e) => {
               const other = e.from_entity_id === selected ? e.to_entity_id : e.from_entity_id;
               const strength =
-                strengthOfBand(e.band) === "strong" ? "strength.strong" : "strength.possible";
+                strengthOf(e.state, e.band) === "strong" ? "strength.strong" : "strength.possible";
               return (
                 <li key={e.link_id}>
                   <span className="admin-block">
