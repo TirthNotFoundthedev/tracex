@@ -176,6 +176,13 @@ Two strengths are ever shown (a low-band pair is not a link and is never stored,
 - Numerals: **Western digits (0-9) in both languages** for case numbers, phone numbers, dates and counts. Reason: these must match the source documents and FIR numbers the officer reads elsewhere, and copy-paste into other systems. Dates written "12 Mar 2026" / "12 मार्च 2026".
 - All text comes from the i18n files in English and Hindi; a missing Hindi string fails CI and never falls back silently to English. Names of people are shown as stored, never translated; where a transliteration exists it is shown beneath, in `ink-2`.
 - Review Hindi screens with the real longest string, not lorem ipsum.
+- **Glossary, one Hindi word per meaning in every app and in `packages/ui` (add a line here before using a second word):**
+
+  | English | Hindi | Not | Reason |
+  |---|---|---|---|
+  | link (a match between two items) | लिंक | जुड़ाव, कड़ी | Officers already say "link" for phone and web links; the word written in Devanagari is the one a low-literacy reader knows first. जुड़ाव means attachment or bond and reads as feeling. कड़ी also means "strict" or "hard", so "कड़ी जाँच" would be misread. |
+
+  A test in each i18n catalogue fails if the old words come back (TIR-108).
 
 ## 14. Components (the complete list; add only with a written reason)
 Button (primary, secondary, danger), TextField, SearchField, Select (admin only), Checkbox, FileDrop (admin), Tabs (admin only), TopBar, SideNav (admin), Breadcrumb, ListRow, Table (admin), Badge/StrengthBadge, ReasonList, EvidenceSource, MoreDetail (disclosure), RestrictedCard, Message (info/success/error, in-page), ConfirmStep, EmptyState, LanguageSwitch, GraphCanvas + GraphLegend (admin), Pager ("Show more").

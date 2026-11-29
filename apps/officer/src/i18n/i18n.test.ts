@@ -71,4 +71,10 @@ describe("t", () => {
   test("leaves an unfilled placeholder visible rather than hiding it", () => {
     expect(t("case.title")).toBe("Case {number}");
   });
+
+  test("Hindi uses one word for link: लिंक, never जुड़ाव (TIR-108)", () => {
+    const all = Object.values(hi).join("\n");
+    expect(all).not.toContain("जुड़ाव");
+    expect(all).not.toContain("कड़ी");
+  });
 });
