@@ -83,7 +83,7 @@ The MVP has seeded users and no password feature: no route sets or resets creden
 | Last approver | Disabling or moving the last SENIOR able to approve a jurisdiction is refused (409). |
 
 ## 4. What a REDACTED link shows
-Stubs are embedded where a link would appear (entity detail, link list, graph neighbours) and returned by `GET /stubs/{stub_id}`. **Never** from a link-id route and **never** in the review queue (the queue lists ALLOW items only). **One stub per visible entity, however many links are hidden (TIR-100, ruling on T-001):** all hidden matches of an entity collapse into one restricted marker, so no response lets a viewer count hidden cases or links. The stub stands for the hidden link with the lowest link id; it has the same shape whatever that link's state (AUTO, SUGGESTED, CONFIRMED). When access to it is granted, that link becomes visible and the next hidden link, if any, is the stub.
+Stubs are embedded where a link would appear (entity detail, link list, graph neighbours) and returned by `GET /stubs/{stub_id}`. **Never** from a link-id route and **never** in the review queue (the queue lists ALLOW items only). **One stub per visible entity, however many links are hidden (TIR-100, ruling on T-001):** all hidden matches of an entity collapse into one restricted marker, so no response lets a viewer count hidden cases or links. The stub stands for one hidden link, chosen **stably for each viewer**: first the hidden link with the viewer's waiting request, then the link of the viewer's oldest stub for that entity, then the lowest link id. A new hidden link therefore never changes the stub a viewer holds or its request status. It has the same shape whatever that link's state (AUTO, SUGGESTED, CONFIRMED). Any other stub of the entity (for example one left by an earlier build) answers the normal 404 on `GET /stubs/{stub_id}` and `POST /access-requests`, like an id that does not exist (R2, D43), so a viewer never holds two live stubs for one entity and at most one request can wait for it. When access to the stub's link is granted, that link becomes visible and the next hidden link, if any, is the stub.
 
 | Field | Value |
 |---|---|
@@ -103,7 +103,7 @@ Stubs are embedded where a link would appear (entity detail, link list, graph ne
 | Errors | Fixed strings per code; none derived from hidden data. |
 | Search | Matches ALLOW entities only; a value existing only in a hidden entity returns the same empty result as no match; no stubs. |
 | Explanation | By link id: 404. `GET /stubs/{stub_id}`: the stub only. |
-| Ordering | Stubs after visible items, ordered by `stub_id`. Which hidden link a stub stands for is chosen by link id, never by state, score or time, so the choice carries no information. |
+| Ordering | Stubs after visible items, ordered by `stub_id`. Which hidden link a stub stands for is chosen as in section 3.2 (the viewer's waiting request, their oldest stub, then link id), never by state, score or time, so the choice carries no information about the hidden links. |
 | Graph | A stub is an unlabelled leaf with no far-side edges. |
 | Approver view | Approver sees requester, reason and a stub of the near side. |
 
