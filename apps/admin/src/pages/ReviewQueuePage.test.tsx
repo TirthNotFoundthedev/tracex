@@ -1265,9 +1265,9 @@ test("a phone asks for 10 links at a time, a desktop for 50", async () => {
 
 // ---- T-010: priority, explained levels, shorter rows
 
-function listCalls(calls: { method: string; path: string }[], urls: URL[]) {
-  void calls;
-  return urls.filter((u) => u.searchParams.get("limit") === "50");
+/** The list read is the one call that sorts; the count reads only ask for one row. The page size is not asserted. */
+function listCall(urls: URL[]) {
+  return urls.find((u) => u.searchParams.has("sort"));
 }
 
 function watched(rows: unknown[]) {
@@ -1286,7 +1286,7 @@ test("the waiting list opens with the strongest links first (T-010)", async () =
   const { urls, routes } = watched([item()]);
   open(routes);
   await screen.findAllByText("24/118");
-  const asked = listCalls([], urls)[0];
+  const asked = listCall(urls);
   expect(asked?.searchParams.get("sort")).toBe("score");
   expect(asked?.searchParams.get("order")).toBe("desc");
 });
@@ -1329,4 +1329,33 @@ test("the main reason is one clipped line with the full words on hover (T-010)",
   const clipped = document.querySelector("td .admin-cell-clip");
   expect(clipped).not.toBeNull();
   expect(clipped?.getAttribute("title")).toBe(clipped?.textContent);
+});
+
+test("every Open button on the queue has its own name, also for two links about one phone (T-018)", async () => {
+  const rows = [
+    item({ link_id: LINK, ends: [end(1, "C-101"), end(2, "C-201")] }),
+    item({ link_id: LINK2, ends: [end(1, "C-102"), end(2, "C-202")] }),
+  ];
+  open(watched(rows).routes);
+  await screen.findAllByText("C-101");
+  const names = screen
+    .getAllByRole("button", { name: /^Open link/ })
+    .map((b) => b.getAttribute("aria-label"));
+  expect(names).toHaveLength(2);
+  expect(new Set(names).size).toBe(2);
+  expect(names[0]).toBe("Open link: Phone number 90000 14471, C-101 and C-201");
+});
+
+test("Hindi Open names are unique and end with the Hindi word (T-018)", async () => {
+  const rows = [
+    item({ link_id: LINK, ends: [end(1, "C-101"), end(2, "C-201")] }),
+    item({ link_id: LINK2, ends: [end(1, "C-102"), end(2, "C-202")] }),
+  ];
+  open(watched(rows).routes, "hi");
+  await screen.findAllByText("C-101");
+  const names = screen
+    .getAllByRole("button", { name: /खोलें$/ })
+    .map((b) => b.getAttribute("aria-label"));
+  expect(names.length).toBeGreaterThanOrEqual(2);
+  expect(new Set(names).size).toBe(names.length);
 });
