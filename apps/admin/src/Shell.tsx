@@ -195,7 +195,9 @@ export function Shell({ api, lang, onLanguageChange, onSignOutChosen }: ShellPro
             <ThresholdsPage api={api} lang={lang} role={me.user.role} />
           ) : null}
           {current.id === "users" ? <UsersPage api={api} lang={lang} role={me.user.role} /> : null}
-          {current.id === "audit" ? <AuditPage api={api} lang={lang} role={me.user.role} /> : null}
+          {current.id === "audit" ? (
+            <AuditPage api={api} lang={lang} role={me.user.role} selfId={me.user.user_id} />
+          ) : null}
           {current.id === "graph" ? <GraphPage api={api} lang={lang} role={me.user.role} /> : null}
         </main>
       </div>
