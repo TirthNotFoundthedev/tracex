@@ -89,7 +89,7 @@ const calls = (fake: { calls: { method: string; path: string }[] }) =>
 test("the log is read-only: the line is there, and no export, download, edit or delete control exists", async () => {
   setup("SENIOR");
   await inTable("Asha Devi");
-  expect(screen.getByRole("heading", { name: "Activity log" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Audit log" })).toBeTruthy();
   expect(screen.getByText("This log cannot be changed.")).toBeTruthy();
   expect(
     screen.queryAllByRole("button", {
@@ -520,4 +520,25 @@ test("a VIEWED row reads 'Opened a link' in the table while the filter word is '
     .getAllByRole("option")
     .map((o) => o.textContent);
   expect(labels).toContain("Looked at");
+});
+
+// ------------------------------------------------------------------ one failure, one error box
+
+test("when the users and the log both fail (server error), the page shows one message and one Try again", async () => {
+  setup("SENIOR", {
+    "GET /audit": json(500, { code: "X" }),
+    "GET /users": json(500, { code: "X" }),
+  });
+  const message = t(messageKeyFor({ kind: "serverError" }), "en");
+  expect(await screen.findByText(message)).toBeTruthy();
+  expect(screen.getAllByText(message)).toHaveLength(1);
+  expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(1);
+});
+
+test("when only the users cannot be read, their message still shows, once", async () => {
+  setup("SENIOR", { "GET /users": json(500, { code: "X" }) });
+  const message = t(messageKeyFor({ kind: "serverError" }), "en");
+  expect(await screen.findByText(message)).toBeTruthy();
+  expect(screen.getAllByText(message)).toHaveLength(1);
+  expect(await inTable("Officer")).toBeTruthy();
 });

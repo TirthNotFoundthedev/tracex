@@ -208,7 +208,8 @@ export function AuditPage({ api, lang, role }: AuditPageProps) {
     <div className="admin-page">
       <h2 className="admin-panel-title">{t("audit.title", lang)}</h2>
       <p>{t("audit.cannotChange", lang)}</p>
-      {names.state === "failed" ? (
+      {/* One failure, one box: when the log itself failed to load, its message already says it (and it retries). */}
+      {names.state === "failed" && list.load.state !== "failed" ? (
         <FailureView
           result={names.result}
           lang={lang}
