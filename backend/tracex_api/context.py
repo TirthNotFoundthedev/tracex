@@ -21,13 +21,14 @@ from typing import TYPE_CHECKING, Any
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from psycopg import errors as pg_errors
 from pydantic import BaseModel, ValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from tracex_api import audit
 from tracex_api.audit import Actor, AuditEvent
 from tracex_api.config import Settings
-from tracex_api.db import REQUEST_LOCK_TIMEOUT_MS, Conn, Row, connect, many, need, one
+from tracex_api.db import Conn, Row, connect, many, need, one
 from tracex_api.errors import ApiError
 from tracex_api.policy import CaseFact, Principal
 from tracex_api.security import TokenError, decode_token, keyed_hash, well_formed_uuid
@@ -36,6 +37,14 @@ if TYPE_CHECKING:
     from tracex_api.engine_bridge import EngineGateway
 
 logger = logging.getLogger(__name__)
+
+# Seconds a client is told to wait before it sends a request again after a 409 BUSY.
+BUSY_RETRY_AFTER_S = 2
+
+
+class AuditWriteFailed(Exception):
+    """A denial row could not be written; answered as 500, never as BUSY."""
+
 
 ALL_OFFICERS = frozenset({"JUNIOR", "INVESTIGATOR", "SUPERVISOR", "SENIOR"})
 EVERY_ROLE = ALL_OFFICERS | {"ADMIN"}
@@ -417,7 +426,7 @@ async def read_body(request: Request) -> None:
 
 def _make_ctx(request: Request) -> Iterator[Ctx]:
     state: AppState = request.app.state.tracex
-    conn = connect(state.settings.database_url, lock_timeout_ms=REQUEST_LOCK_TIMEOUT_MS)
+    conn = connect(state.settings.database_url, limits=True)
     ctx = Ctx(request, state, conn)
     request.state.ctx = ctx
     try:
@@ -520,11 +529,26 @@ async def api_error_handler(request: Request, exc: ApiError) -> JSONResponse:
 
 
 def _append_independent(state: AppState, events: Sequence[AuditEvent]) -> None:
-    """W3: denials and auth failures are appended in their own transaction."""
-    with connect(state.settings.database_url) as conn:
-        for event in events:
-            audit.append(conn, event)
-        conn.commit()
+    """W3: denials and auth failures are appended in their own transaction. The row must not
+    be lost, so this connection waits for the audit lock (no lock timeout) and a lock error is
+    retried. If the row still cannot be written the request answers 500 and the failure is
+    logged: never BUSY, which would say that nothing happened and invite a silent retry."""
+    last: Exception | None = None
+    for _attempt in range(3):
+        try:
+            with connect(state.settings.database_url, limits=True, wait_for_locks=True) as conn:
+                for event in events:
+                    audit.append(conn, event)
+                conn.commit()
+            return
+        except (pg_errors.LockNotAvailable, pg_errors.DeadlockDetected) as exc:
+            last = exc
+    logger.error(
+        "audit rows for a refused request were not written: %s",
+        sorted({e.event_type for e in events}),
+        exc_info=last,
+    )
+    raise AuditWriteFailed from last
 
 
 async def validation_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -555,6 +579,12 @@ async def unhandled_handler(request: Request, exc: Exception) -> JSONResponse:
                 ctx.conn.rollback()
             except Exception:  # noqa: BLE001 - the connection may already be broken
                 logger.debug("rollback failed", exc_info=True)
+    if isinstance(exc, pg_errors.LockNotAvailable | pg_errors.DeadlockDetected):
+        # Nothing was applied (the transaction was rolled back above); the same request can be
+        # sent again. Not a 5xx and not a 503 (the safety pause), so a client keeps its session.
+        logger.warning("request gave up on a lock", extra={"path": request.url.path})
+        busy = ApiError("BUSY", headers={"Retry-After": str(BUSY_RETRY_AFTER_S)})
+        return JSONResponse(busy.body(), status_code=busy.status, headers=busy.headers)
     logger.error("request failed", exc_info=exc, extra={"path": request.url.path})
     error = ApiError("INTERNAL")
     return JSONResponse(error.body(), status_code=error.status)

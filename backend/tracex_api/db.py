@@ -23,20 +23,31 @@ type Row = dict[str, Any]
 type Conn = psycopg.Connection[Row]
 
 
-# A request never waits longer than this for a row lock another transaction holds: it fails
-# (500) instead of blocking its worker, and with it every request queued behind that lock.
+# Bounds on every API connection (TIR-88). A request never waits longer than the lock timeout
+# for a lock another transaction holds (it answers 409 BUSY instead of blocking its worker and
+# every request queued behind it); no statement runs past the statement timeout; and a session
+# left idle inside a transaction is ended by the database, which frees the locks it holds.
 REQUEST_LOCK_TIMEOUT_MS = 5000
+STATEMENT_TIMEOUT_MS = 30000
+IDLE_IN_TRANSACTION_TIMEOUT_MS = 60000
 
 
-def connect(url: str, autocommit: bool = False, lock_timeout_ms: int | None = None) -> Conn:
-    if lock_timeout_ms is None:
+def connect(
+    url: str, autocommit: bool = False, limits: bool = False, wait_for_locks: bool = False
+) -> Conn:
+    """A connection. `limits=True` sets the three bounds above; the API uses it for every
+    request. `wait_for_locks=True` drops only the lock timeout, for the separate append of
+    denial rows: that row must be written, so it waits for the audit lock (the statement
+    timeout still bounds the wait)."""
+    if not limits:
         return psycopg.connect(url, row_factory=dict_row, autocommit=autocommit)
-    return psycopg.connect(
-        url,
-        row_factory=dict_row,
-        autocommit=autocommit,
-        options=f"-c lock_timeout={int(lock_timeout_ms)}",
+    lock_ms = 0 if wait_for_locks else REQUEST_LOCK_TIMEOUT_MS
+    options = (
+        f"-c lock_timeout={int(lock_ms)} "
+        f"-c statement_timeout={int(STATEMENT_TIMEOUT_MS)} "
+        f"-c idle_in_transaction_session_timeout={int(IDLE_IN_TRANSACTION_TIMEOUT_MS)}"
     )
+    return psycopg.connect(url, row_factory=dict_row, autocommit=autocommit, options=options)
 
 
 def dyn(text: str) -> sql.SQL:
