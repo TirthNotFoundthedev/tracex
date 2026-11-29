@@ -195,10 +195,25 @@ def final_block(state: str) -> str | None:
     return "STATE_FINAL" if state == "WITHDRAWN" else None
 
 
+def national_digits(value: str) -> str:
+    """The digits of a phone number without a leading country code (91) or trunk zero (0), so one
+    phone gives one mask however it was written (TIR-107)."""
+    digits = "".join(c for c in value if c.isdigit())
+    if len(digits) == 12 and digits.startswith("91"):
+        return digits[2:]
+    if len(digits) == 11 and digits.startswith("0"):
+        return digits[1:]
+    return digits
+
+
 def mask_value(entity_type: str, value: str) -> str:
-    """Phone: first 2 and last 4 digits, the rest `x`. Account: 8 `x` then the last 4 digits."""
+    """Phone: first 2 and last 4 digits, the rest `x`; a UPI ID made of a phone keeps its handle.
+    Account: 8 `x` then the last 4 digits."""
     if entity_type == "PHONE":
-        digits = "".join(c for c in value if c.isdigit())
+        if "@" in value:
+            local, _, handle = value.partition("@")
+            return f"{mask_value('PHONE', local)}@{handle}"
+        digits = national_digits(value)
         if len(digits) <= 6:
             return "x" * len(digits)
         return digits[:2] + "x" * (len(digits) - 6) + digits[-4:]

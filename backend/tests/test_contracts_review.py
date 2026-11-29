@@ -71,6 +71,7 @@ def _entity(**overrides: Any) -> dict[str, Any]:
         "entity_id": "E-2",
         "case_id": "C-201",
         "type": "PHONE",
+        "group": "PHONE",
         "display_value": "98xxxx4471",
         "masked": True,
         "link_count": 1,
