@@ -326,8 +326,9 @@ body {
 
 /*
  * Review queue (T-010): short rows so more links fit on one screen. Cells are tight, the strength badge is the
- * compact one-line form (icon, short word, score; no bar), item and case numbers stay on one line, and the
- * reason is one clipped line. The words above the list explain the two levels and the sort order.
+ * compact one-line form (icon, short word, score, small bar), case numbers stay on one line, and the reason
+ * is at most two lines on a wide screen and whole on a phone (no hover there). The words above the list
+ * explain the two levels and the sort order.
  */
 .admin-main[data-page="reviewQueue"] .tx-table th,
 .admin-main[data-page="reviewQueue"] .tx-table td {
@@ -335,7 +336,21 @@ body {
 }
 
 .admin-main[data-page="reviewQueue"] .tx-table .admin-cell-clip {
-  max-inline-size: 11rem;
+  display: -webkit-box;
+  max-inline-size: 14rem;
+  overflow: hidden;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+@media (max-width: 40em) {
+  .admin-main[data-page="reviewQueue"] .tx-table .admin-cell-clip {
+    display: block;
+    max-inline-size: none;
+    overflow: visible;
+    -webkit-line-clamp: unset;
+  }
 }
 
 .admin-sortnote {

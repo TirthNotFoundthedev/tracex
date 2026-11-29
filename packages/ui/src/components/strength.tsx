@@ -14,9 +14,9 @@ export interface StrengthBadgeProps {
    */
   adminScore?: number;
   /**
-   * Admin tables only: one line with the icon, one short word ("Strong", "Possible") and the score, and no bar,
-   * so table rows stay short. Colour, icon, word and border style still carry the level (section 8). The page
-   * must say in words what the two levels mean.
+   * Admin tables only: one line with the icon, one short word ("Strong", "Possible"), the score and a small
+   * 3-step bar, so table rows stay short. All five channels of section 8 stay (colour, icon, words, border style,
+   * bar). The page must say in words what the two levels mean.
    */
   compact?: boolean;
 }
@@ -41,17 +41,15 @@ export function StrengthBadge({ strength, adminScore, compact }: StrengthBadgePr
           <span className="tx-strength__score">{t("strength.score", { score: adminScore })}</span>
         ) : null}
       </span>
-      {compact ? null : (
-        <span
-          className="tx-strength__bar"
-          role="img"
-          aria-label={t(strength === "strong" ? "strength.bar3" : "strength.bar2")}
-        >
-          {[1, 2, 3].map((step) => (
-            <span key={step} className="tx-strength__step" data-filled={step <= filled} />
-          ))}
-        </span>
-      )}
+      <span
+        className="tx-strength__bar"
+        role="img"
+        aria-label={t(strength === "strong" ? "strength.bar3" : "strength.bar2")}
+      >
+        {[1, 2, 3].map((step) => (
+          <span key={step} className="tx-strength__step" data-filled={step <= filled} />
+        ))}
+      </span>
     </span>
   );
 }
