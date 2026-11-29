@@ -35,6 +35,8 @@ EVENT_GROUPS: dict[str, frozenset[str]] = {
     "REQUESTED": frozenset({"ACCESS_REQUEST_CREATED"}),
     "APPROVED": frozenset({"ACCESS_REQUEST_APPROVED"}),
     "UPLOADED": frozenset({"DATA_UPLOADED"}),
+    "SIGNED_IN": frozenset({"AUTH_LOGIN_SUCCESS", "AUTH_LOGIN_FAILED", "AUTH_LOGOUT"}),
+    "CHANGES": frozenset({"CHANGE_PROPOSED", "CHANGE_APPROVED", "CHANGE_DENIED"}),
 }
 
 
