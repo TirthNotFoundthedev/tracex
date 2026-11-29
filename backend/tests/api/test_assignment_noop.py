@@ -16,7 +16,9 @@ def body(ids: Ids, who: str, case: str, kind: str) -> dict[str, Any]:
     }
 
 
-@pytest.mark.parametrize(("who", "case"), [("bharat", "C-101"), ("bharat", "C-102"), ("esha", "C-201")])
+@pytest.mark.parametrize(
+    ("who", "case"), [("bharat", "C-101"), ("bharat", "C-102"), ("esha", "C-201")]
+)
 def test_adding_a_case_the_user_already_has_is_refused(world: World, who: str, case: str) -> None:
     ids = Ids(world.api)
     response = world.api.post("hari", "/pending-changes", body(ids, who, case, "ASSIGNMENT_ADD"))
