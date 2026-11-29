@@ -31,7 +31,12 @@ from tracex_api.policy import (
 )
 from tracex_api.security import CursorError, open_cursor, seal_cursor
 
-DIGITS_10 = re.compile(r"(?<![\d])(?:\+\s?91[\s-]?)?(?:\d{5}[\s-]\d{5}|\d{10})(?![\d])")
+DIGITS_10 = re.compile(
+    r"(?<![\d])(?:\+\s?91[\s-]?|91(?=[6-9]\d{9}(?!\d))|0(?=[6-9]\d{9}(?!\d)))?"
+    r"(?:\d{5}[\s-]\d{5}|\d{10})(?![\d])"
+)
+# A UPI ID that is a phone number: digits, then `@` and the handle.
+UPI_ID = re.compile(r"^[+\d\s-]{10,}@[A-Za-z][A-Za-z0-9.]*$")
 DIGITS_LONG = re.compile(r"(?<![\d])\d{11,18}(?![\d])")
 STUB_MESSAGE_KEY = "access.stub.connection_exists"
 
@@ -205,6 +210,14 @@ def counts_as_connection(f: LinkFacts) -> bool:
     return f.access is LinkAccess.ALLOW and f.row["state"] in VISIBLE_LINK_STATES
 
 
+def entity_group(entity_type: str, display_value: str) -> str:
+    """The heading an item is listed under. Matching treats a UPI ID that is a phone number as a
+    PHONE; it is not shown as a phone number (TIR-107)."""
+    if entity_type == "PHONE" and UPI_ID.match(display_value.strip()):
+        return "UPI"
+    return entity_type
+
+
 def entity_summaries(ctx: Ctx, rows: Sequence[Row]) -> list[dict[str, Any]]:
     """EntitySummary for entities the caller may see in full (own case or jurisdiction), or the
     far entity of a grant (restricted to the granted link)."""
@@ -233,6 +246,7 @@ def entity_summaries(ctx: Ctx, rows: Sequence[Row]) -> list[dict[str, Any]]:
             "entity_id": eid,
             "case_id": case_id,
             "type": r["type"],
+            "group": entity_group(r["type"], r["display_value"]),
             "display_value": mask_value(r["type"], r["display_value"])
             if masked
             else r["display_value"],
