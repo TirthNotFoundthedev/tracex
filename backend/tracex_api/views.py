@@ -404,6 +404,12 @@ def explanation_payload(ctx: Ctx, f: LinkFacts) -> dict[str, Any]:
     for item in payload.get("against", []):
         for source in item.get("sources", []):
             fix_source(source)
+    if "checks" in payload:
+        payload["checks"] = visible_checks(ctx, f, payload["checks"])
+        for check in payload["checks"]:
+            for side in check["sides"]:
+                for source in side["sources"]:
+                    fix_source(source)
     payload["state"] = row["state"]
     payload["history"] = [
         {
@@ -418,6 +424,33 @@ def explanation_payload(ctx: Ctx, f: LinkFacts) -> dict[str, Any]:
     ]
     mask_payload(ctx, f, payload)
     return payload
+
+
+# Checks whose outcome is a fact about one record (ruleset 1.2, engine spec section 7). For a
+# viewer who cannot see that record's case (a grant holder, D43), such a check is left out unless
+# its outcome is already shown by an item or a failed gate the viewer receives anyway.
+SIDE_DEPENDENT_CHECKS = frozenset(
+    {"OWNER_NAMES", "BANK", "DOB", "AGE", "GENDER", "RELATIVE_NAME", "LEGIBLE"}
+)
+SHOWN_ELSEWHERE = frozenset({"FOUND", "AGREE"})
+
+
+def visible_checks(ctx: Ctx, f: LinkFacts, checks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The checks a viewer may see (D43): a side whose record is in a case the viewer cannot
+    view is removed, so no name, value or line of a hidden case is shown; a check whose outcome
+    depends on that record is removed unless the outcome is FOUND or AGREE."""
+    seen = (
+        ctx.me.can_view_case(f.a.case_id, f.a.district_id),
+        ctx.me.can_view_case(f.b.case_id, f.b.district_id),
+    )
+    out = []
+    for check in checks:
+        depends = check["check"] in SIDE_DEPENDENT_CHECKS
+        if not all(seen) and depends and check["outcome"] not in SHOWN_ELSEWHERE:
+            continue
+        sides = [side for side in check.get("sides", []) if seen[int(side["record"])]]
+        out.append({**check, "sides": sides})
+    return out
 
 
 def needs_masking(ctx: Ctx, f: LinkFacts) -> bool:
@@ -474,6 +507,9 @@ def mask_payload(ctx: Ctx, f: LinkFacts, payload: dict[str, Any]) -> bool:
             item["params"] = _mask_params(item.get("params", {}))
     for item in payload.get("against", []):
         item["params"] = _mask_params(item.get("params", {}))
+    for check in payload.get("checks", []):
+        for side in check["sides"]:
+            side["values"] = _mask_params(side["values"])
     return repr(payload) != before
 
 
