@@ -111,3 +111,50 @@ def test_the_oldest_stub_a_viewer_holds_is_kept(world: World) -> None:
     add_legacy_stubs(world, "bharat", e1, keep=first["stub_id"])
     assert current_stub(world, "bharat", e1)["stub_id"] == first["stub_id"]
     assert api.get("bharat", f"/stubs/{first['stub_id']}").status_code == 200
+
+
+LOWEST_LINK_ID = "00000000-0000-4000-8000-000000000001"
+
+
+def renumber_link(world: World, link: str, new_id: str) -> None:
+    """Give a link another id, as a test setup, so a later link has the lowest id."""
+    with world.api.superuser() as conn:
+        refs = conn.execute(
+            "SELECT c.conrelid::regclass::text, a.attname FROM pg_constraint c "
+            "JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1] "
+            "WHERE c.contype = 'f' AND c.confrelid = 'links'::regclass"
+        ).fetchall()
+        conn.execute("SET session_replication_role = replica")
+        conn.execute("UPDATE links SET link_id = %s WHERE link_id = %s", (new_id, link))
+        for table, column in refs:
+            conn.execute(
+                f"UPDATE {table} SET {column} = %s WHERE {column} = %s",  # noqa: S608
+                (new_id, link),
+            )
+        conn.execute("SET session_replication_role = origin")
+
+
+def test_paths_keeps_the_waiting_stub_when_a_hidden_link_with_a_lower_id_arrives(
+    world: World,
+) -> None:
+    api = world.api
+    e1 = world.entities["E-1"]
+    first = current_stub(world, "bharat", e1)
+    created = api.post(
+        "bharat", "/access-requests", {"stub_id": first["stub_id"], "reason": "Same phone number"}
+    )
+    assert created.status_code == 201, created.text
+    known = set(hidden_links_of(world, e1))
+    add_hidden_cases(world)
+    arrived = [link for link in hidden_links_of(world, e1) if link not in known]
+    assert arrived, "the new cases add hidden links"
+    renumber_link(world, arrived[0], LOWEST_LINK_ID)
+    assert LOWEST_LINK_ID in hidden_links_of(world, e1)
+    paths = api.get("bharat", f"/entities/{e1}/paths", max_hops=1).json()
+    ends = [p["segments"][-1] for p in paths["paths"] if p["segments"][-1]["kind"] == "STUB"]
+    origin_ends = [s["stub"] for s in ends if s["stub"]["near_entity_id"] == e1]
+    assert len(origin_ends) == 1
+    assert origin_ends[0]["stub_id"] == first["stub_id"]
+    assert origin_ends[0]["access_request"]["status"] == "PENDING"
+    assert current_stub(world, "bharat", e1)["stub_id"] == first["stub_id"]
+    assert api.get("bharat", f"/stubs/{origin_ends[0]['stub_id']}").status_code == 200
