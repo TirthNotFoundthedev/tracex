@@ -44,7 +44,17 @@ def test_worked_scenario_with_real_tiers_1_2_and_3_is_auto_85_5(kit: Path) -> No
         if e.entity_type.value == "PHONE"
     )
     assert phones == ["9000014471", "9000021203", "9000028816"]
-    assert all(e.state is LinkState.AUTO for e in edges if e.entity_type.value == "PHONE")
+    # Ruleset 1.2: only 9000014471 has its second signal (Irfan in both cases, 65 + 22.5).
+    states = {
+        e.evidence["support"][0]["items"][0]["params"]["value"]: (e.state, e.score)
+        for e in edges
+        if e.entity_type.value == "PHONE"
+    }
+    assert states == {
+        "9000014471": (LinkState.AUTO, Decimal("87.5")),
+        "9000021203": (LinkState.SUGGESTED, Decimal("65.0")),
+        "9000028816": (LinkState.SUGGESTED, Decimal("65.0")),
+    }
     [irfan] = [e for e in edges if e.entity_type.value == "PERSON"]
     assert (irfan.state, irfan.score, [g.gate for g in irfan.gates_failed]) == (
         LinkState.AUTO,
@@ -68,7 +78,7 @@ def test_worked_scenario_with_real_tiers_1_2_and_3_is_auto_85_5(kit: Path) -> No
     assert network["kind"] == "PER_SHARED_NETWORK" and network["contribution"] == 18.0
     assert network["params"] == {"k": 2, "list": ["9000021203", "9000028816"]}
     assert len(edges) == 4
-    assert result.run.counts_by_state == {"AUTO": 4}
+    assert result.run.counts_by_state == {"AUTO": 2, "SUGGESTED": 2}
 
 
 def test_worked_scenario_with_ac01_comparator_values_is_auto_85_5(kit: Path) -> None:
@@ -80,11 +90,12 @@ def test_worked_scenario_with_ac01_comparator_values_is_auto_85_5(kit: Path) -> 
     [irfan] = [e for e in m.links.edges() if e.entity_type.value == "PERSON"]
     assert (irfan.state, irfan.score, irfan.gates_failed) == (LinkState.AUTO, Decimal("85.5"), ())
     run = result.run
-    assert (run.counts_by_state["AUTO"], run.thresholds_version, run.status.value) == (
-        4,
-        1,
-        "SUCCEEDED",
-    )
+    assert (
+        run.counts_by_state["AUTO"],
+        run.counts_by_state["SUGGESTED"],
+        run.thresholds_version,
+        run.status.value,
+    ) == (2, 2, 1, "SUCCEEDED")
     assert run.input_case_ids == ("C-101", "C-201")
     assert len(result.transitions) == 4
 
