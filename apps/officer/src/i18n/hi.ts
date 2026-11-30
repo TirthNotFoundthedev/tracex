@@ -13,6 +13,8 @@ export const hi: Record<keyof typeof en, string> = {
   "signIn.password": "आपका पासवर्ड",
   "signIn.show": "दिखाएँ",
   "signIn.hide": "छिपाएँ",
+  "signIn.showLabel": "पासवर्ड दिखाएँ",
+  "signIn.hideLabel": "पासवर्ड छिपाएँ",
   "signIn.submit": "साइन इन करें",
   "signIn.working": "आपको साइन इन किया जा रहा है...",
   "signIn.forgot": "पासवर्ड भूल गए? अपने एडमिन से पूछें।",
@@ -20,6 +22,26 @@ export const hi: Record<keyof typeof en, string> = {
   "signIn.error": "हम आपको साइन इन नहीं कर सके। अपना यूज़र आईडी और पासवर्ड जाँचें।",
   "signIn.tooManyTries": "बहुत बार कोशिश हो चुकी है। 15 मिनट रुकें, फिर कोशिश करें।",
   "signIn.needed": "इस पेज को खोलने के लिए साइन इन करें। साइन इन के बाद आप इसी पेज पर लौटेंगे।",
+
+  // Set your password (first password with a setup code, TIR-115)
+  "signIn.setPassword": "अपना पासवर्ड सेट करें",
+  "setup.title": "अपना पासवर्ड सेट करें",
+  "setup.intro": "अपने वरिष्ठ अधिकारी से सेटअप कोड माँगें। हर कोड एक ही बार चलता है।",
+  "setup.userId": "आपका यूज़र आईडी",
+  "setup.code": "सेटअप कोड",
+  "setup.codeHint": "डैश और बड़े-छोटे अक्षर से फ़र्क़ नहीं पड़ता।",
+  "setup.newPassword": "नया पासवर्ड",
+  "setup.passwordHint": "कम से कम 12 अक्षर रखें। अपना यूज़र आईडी न रखें।",
+  "setup.submit": "पासवर्ड सेट करें",
+  "setup.working": "आपका पासवर्ड सेट किया जा रहा है...",
+  "setup.missingUserId": "कृपया अपना यूज़र आईडी लिखें।",
+  "setup.missingCode": "कृपया अपना सेटअप कोड लिखें।",
+  "setup.missingPassword": "कृपया नया पासवर्ड लिखें।",
+  "setup.error": "हम आपका पासवर्ड सेट नहीं कर सके। अपना यूज़र आईडी और सेटअप कोड जाँचें।",
+  "setup.weak":
+    "यह पासवर्ड कमज़ोर है। कम से कम 12 अक्षर रखें। अपना यूज़र आईडी या आम पासवर्ड न रखें।",
+  "setup.done": "आपका पासवर्ड सेट हो गया। अब साइन इन करें।",
+  "setup.back": "साइन इन पर वापस जाएँ",
 
   // O2 My cases
   "cases.title": "मेरे मामले",
