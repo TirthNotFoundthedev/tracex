@@ -1,5 +1,5 @@
-import { Button, Message, TextField } from "@tracex/ui";
-import { useState, type FormEvent } from "react";
+import { Button, Loading, Message, TextField } from "@tracex/ui";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { authFailureKey } from "./api/resultKeys";
 import type { Session } from "./api/session";
@@ -26,17 +26,35 @@ export function SetPassword({ session, lang, initialUserId, onDone, onBack }: Se
   const [working, setWorking] = useState(false);
   const [problem, setProblem] = useState<AnyMessageKey | undefined>(undefined);
   const [weak, setWeak] = useState(false);
+  const [missing, setMissing] = useState({ userId: false, code: false, password: false });
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  const focusField = (name: string) =>
+    formRef.current?.querySelector<HTMLInputElement>(`input[name="${name}"]`)?.focus();
+
+  // The form replaced the page that had focus, so focus starts on its heading.
+  useEffect(() => headingRef.current?.focus(), []);
+  // After a weak password the field was cleared; focus it so the error is read there.
+  useEffect(() => {
+    if (weak) focusField("new-password");
+  }, [weak]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (working) return;
-    if (userId.trim() === "" || code.trim() === "" || password === "") {
-      setWeak(false);
-      setProblem("setup.missing");
-      return;
-    }
+    const empty = {
+      userId: userId.trim() === "",
+      code: code.trim() === "",
+      password: password === "",
+    };
     setProblem(undefined);
     setWeak(false);
+    setMissing(empty);
+    if (empty.userId || empty.code || empty.password) {
+      focusField(empty.userId ? "username" : empty.code ? "setup-code" : "new-password");
+      return;
+    }
     setWorking(true);
     const result = await session.setupPassword(userId.trim(), code.trim(), password);
     setWorking(false);
@@ -58,41 +76,67 @@ export function SetPassword({ session, lang, initialUserId, onDone, onBack }: Se
 
   return (
     <>
-      <h2>{t("setup.title", lang)}</h2>
+      <h2 ref={headingRef} tabIndex={-1}>
+        {t("setup.title", lang)}
+      </h2>
       <p>{t("setup.intro", lang)}</p>
-      <form onSubmit={(event) => void submit(event)} noValidate>
+      <form ref={formRef} onSubmit={(event) => void submit(event)} noValidate>
         {problem ? <Message kind="error">{t(problem, lang)}</Message> : null}
         <TextField
           label={t("setup.userId", lang)}
+          name="username"
+          error={missing.userId ? t("setup.missingUserId", lang) : undefined}
           value={userId}
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}
-          onChange={setUserId}
+          onChange={(value) => {
+            setUserId(value);
+            setMissing((m) => ({ ...m, userId: false }));
+          }}
         />
         <TextField
           label={t("setup.code", lang)}
           hint={t("setup.codeHint", lang)}
+          name="setup-code"
+          error={missing.code ? t("setup.missingCode", lang) : undefined}
           value={code}
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
-          onChange={setCode}
+          onChange={(value) => {
+            setCode(value);
+            setMissing((m) => ({ ...m, code: false }));
+          }}
         />
         <TextField
           label={t("setup.newPassword", lang)}
           hint={t("setup.passwordHint", lang)}
-          error={weak ? t("setup.weak", lang) : undefined}
+          name="new-password"
+          error={
+            missing.password
+              ? t("setup.missingPassword", lang)
+              : weak
+                ? t("setup.weak", lang)
+                : undefined
+          }
           type={shown ? "text" : "password"}
           value={password}
           autoComplete="new-password"
-          onChange={setPassword}
+          onChange={(value) => {
+            setPassword(value);
+            setMissing((m) => ({ ...m, password: false }));
+          }}
         />
-        <Button onClick={() => setShown((value) => !value)}>
+        <Button
+          aria-label={t(shown ? "signIn.hideLabel" : "signIn.showLabel", lang)}
+          onClick={() => setShown((value) => !value)}
+        >
           {t(shown ? "signIn.hide" : "signIn.show", lang)}
         </Button>
+        {working ? <Loading label={t("setup.working", lang)} /> : null}
         <Button type="submit" variant="primary" disabled={working}>
-          {t(working ? "setup.working" : "setup.submit", lang)}
+          {t("setup.submit", lang)}
         </Button>
         <Button onClick={onBack}>{t("setup.back", lang)}</Button>
       </form>

@@ -66,11 +66,69 @@ describe("set your password (admin)", () => {
     expect(screen.getByRole("heading", { level: 2, name: en["signIn.title"] })).toBeTruthy();
   });
 
-  test("empty fields are named and nothing is sent", () => {
+  test("each empty field has its own error, tied to the field, and nothing is sent", () => {
     const api = open({ status: 204 });
     submit();
-    expect(screen.getByText(en["setup.missing"])).toBeTruthy();
+    const cases: [string, string][] = [
+      [en["setup.userId"], en["setup.missingUserId"]],
+      [en["setup.code"], en["setup.missingCode"]],
+      [en["setup.newPassword"], en["setup.missingPassword"]],
+    ];
+    for (const [label, message] of cases) {
+      const input = field(label);
+      expect(input.getAttribute("aria-invalid")).toBe("true");
+      const describedBy = (input.getAttribute("aria-describedby") ?? "").split(" ");
+      const error = screen.getByText(message).closest("p");
+      expect(error?.id).toBeTruthy();
+      expect(describedBy).toContain(error?.id);
+    }
     expect(api.calls).toEqual([]);
+  });
+
+  test("only the empty fields get an error, and focus goes to the first one", () => {
+    open({ status: 204 });
+    fireEvent.change(field(en["setup.userId"]), { target: { value: "asha" } });
+    submit();
+    expect(screen.queryByText(en["setup.missingUserId"])).toBeNull();
+    expect(field(en["setup.userId"]).getAttribute("aria-invalid")).toBeNull();
+    expect(document.activeElement).toBe(field(en["setup.code"]));
+  });
+
+  test("an error clears when the person types in that field", () => {
+    open({ status: 204 });
+    submit();
+    fireEvent.change(field(en["setup.code"]), { target: { value: "K7QM" } });
+    expect(screen.queryByText(en["setup.missingCode"])).toBeNull();
+    expect(screen.getByText(en["setup.missingUserId"])).toBeTruthy();
+  });
+
+  test("focus moves to the heading when the form opens, and on the way back", () => {
+    open({ status: 204 });
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { level: 2, name: en["setup.title"] }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: en["setup.back"] }));
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { level: 2, name: en["signIn.title"] }),
+    );
+  });
+
+  test("focus moves to the sign-in heading after success", async () => {
+    open({ status: 204 });
+    fill();
+    submit();
+    await screen.findByText(en["setup.done"]);
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { level: 2, name: en["signIn.title"] }),
+    );
+  });
+
+  test("while it works, a loading line shows and the button stays", async () => {
+    open({ status: 204 });
+    fill();
+    submit();
+    expect(screen.getByText(en["setup.working"])).toBeTruthy();
+    await screen.findByText(en["setup.done"]);
   });
 
   test("it sends the user ID, the code and the password to POST /auth/setup, with no token", async () => {
@@ -141,6 +199,7 @@ describe("set your password (admin)", () => {
     expect(weak.closest(".tx-field")?.contains(field(en["setup.newPassword"]))).toBe(true);
     expect(field(en["setup.newPassword"]).value).toBe("");
     expect(screen.queryByText(en["setup.error"])).toBeNull();
+    expect(document.activeElement).toBe(field(en["setup.newPassword"]));
   });
 
   test("any other 422 shows the plain something-is-missing message", async () => {
@@ -221,11 +280,19 @@ describe("set your password (admin)", () => {
     expect(field(en["setup.newPassword"]).autocomplete).toBe("new-password");
   });
 
+  test("the sign-in Show button also says what it shows", () => {
+    const api = setup({ status: 204 });
+    render(<App api={createApi({ baseUrl: "http://api.test", fetch: api.fetchImpl })} />);
+    expect(api.calls).toEqual([]);
+    expect(screen.getByRole("button", { name: en["signIn.showLabel"] })).toBeTruthy();
+  });
+
   test("the password can be shown and hidden", () => {
     open({ status: 204 });
     expect(field(en["setup.newPassword"]).type).toBe("password");
-    fireEvent.click(screen.getByRole("button", { name: en["signIn.show"] }));
+    fireEvent.click(screen.getByRole("button", { name: en["signIn.showLabel"] }));
     expect(field(en["setup.newPassword"]).type).toBe("text");
+    expect(screen.getByRole("button", { name: en["signIn.hideLabel"] })).toBeTruthy();
   });
 
   test("Hindi shows the Hindi form, and the failure is one Hindi message", async () => {

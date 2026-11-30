@@ -1,5 +1,5 @@
 import { Button, Loading, Message, TextField, TopBar } from "@tracex/ui";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import type { Session } from "../api/session";
 import { messageKeyFor, textForKey, type FailureKey } from "../api/resultKeys";
@@ -29,6 +29,13 @@ export function SignIn({
   const [view, setView] = useState<"signIn" | "setup">("signIn");
   const [passwordSet, setPasswordSet] = useState(false);
   const tt = (key: MessageKey) => t(key, lang);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const switched = useRef(false);
+
+  // Coming back from the set-password form removed the button that had focus: start on the heading.
+  useEffect(() => {
+    if (view === "signIn" && switched.current) headingRef.current?.focus();
+  }, [view]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -60,9 +67,13 @@ export function SignIn({
               setPassword("");
               setProblem(undefined);
               setPasswordSet(true);
+              switched.current = true;
               setView("signIn");
             }}
-            onBack={() => setView("signIn")}
+            onBack={() => {
+              switched.current = true;
+              setView("signIn");
+            }}
           />
         </main>
       </>
@@ -73,7 +84,9 @@ export function SignIn({
     <>
       <TopBar title={tt("title")} onLanguageChange={setLang} />
       <main className="officer-page">
-        <h2 className="officer-heading">{tt("signIn.title")}</h2>
+        <h2 className="officer-heading" ref={headingRef} tabIndex={-1}>
+          {tt("signIn.title")}
+        </h2>
         {passwordSet && !problem ? <Message kind="success">{tt("setup.done")}</Message> : null}
         {sessionEnded && !problem && !passwordSet ? (
           <Message kind="info">{tt("state.sessionEnded")}</Message>
@@ -99,7 +112,11 @@ export function SignIn({
               onChange={setPassword}
               autoComplete="current-password"
             />
-            <Button variant="secondary" onClick={() => setShown((value) => !value)}>
+            <Button
+              variant="secondary"
+              aria-label={tt(shown ? "signIn.hideLabel" : "signIn.showLabel")}
+              onClick={() => setShown((value) => !value)}
+            >
               {tt(shown ? "signIn.hide" : "signIn.show")}
             </Button>
           </div>

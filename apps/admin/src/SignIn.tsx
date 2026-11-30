@@ -1,5 +1,5 @@
 import { Button, Message, TextField } from "@tracex/ui";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import type { Session } from "./api/session";
 import { authFailureKey } from "./api/resultKeys";
@@ -23,6 +23,13 @@ export function SignIn({ session, lang, sessionEnded, hasTarget = false }: SignI
   const [problem, setProblem] = useState<AnyMessageKey | undefined>(undefined);
   const [view, setView] = useState<"signIn" | "setup">("signIn");
   const [passwordSet, setPasswordSet] = useState(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const switched = useRef(false);
+
+  // Coming back from the set-password form removed the button that had focus: start on the heading.
+  useEffect(() => {
+    if (view === "signIn" && switched.current) headingRef.current?.focus();
+  }, [view]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -55,9 +62,13 @@ export function SignIn({ session, lang, sessionEnded, hasTarget = false }: SignI
             setPassword("");
             setProblem(undefined);
             setPasswordSet(true);
+            switched.current = true;
             setView("signIn");
           }}
-          onBack={() => setView("signIn")}
+          onBack={() => {
+            switched.current = true;
+            setView("signIn");
+          }}
         />
       </main>
     );
@@ -65,7 +76,9 @@ export function SignIn({ session, lang, sessionEnded, hasTarget = false }: SignI
 
   return (
     <main className="admin-signin">
-      <h2>{t("signIn.title", lang)}</h2>
+      <h2 ref={headingRef} tabIndex={-1}>
+        {t("signIn.title", lang)}
+      </h2>
       {passwordSet && !problem ? <Message kind="success">{t("setup.done", lang)}</Message> : null}
       {hasTarget ? <p>{t("signIn.returnNote", lang)}</p> : null}
       <form onSubmit={(event) => void submit(event)} noValidate>
@@ -83,7 +96,10 @@ export function SignIn({ session, lang, sessionEnded, hasTarget = false }: SignI
           autoComplete="current-password"
           onChange={setPassword}
         />
-        <Button onClick={() => setShown((value) => !value)}>
+        <Button
+          aria-label={t(shown ? "signIn.hideLabel" : "signIn.showLabel", lang)}
+          onClick={() => setShown((value) => !value)}
+        >
           {t(shown ? "signIn.hide" : "signIn.show", lang)}
         </Button>
         <Button type="submit" variant="primary" disabled={working}>
