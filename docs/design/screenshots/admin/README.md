@@ -211,6 +211,17 @@ Columns: file, role signed in as, what it shows, page scroll width / viewport wi
 | F-sign-in-button-en.png                          | none                       | Keyboard focus on the sign-in button (ring 3px solid, offset 2px; contrast ring/inside 1.0:1, ring/outside 11.5:1)                 | viewport shot |
 | F-sign-in-button-hi.png                          | none                       | Keyboard focus on the sign-in button (ring 3px solid, offset 2px; contrast ring/inside 1.0:1, ring/outside 11.5:1)                 | viewport shot |
 
+## Added for TIR-115 (setup code shown once)
+
+Changed screens only, English and Hindi, 375 wide, viewport shots. Unlike the files above, these were taken against a small stub API with synthetic data (the QA stack was an older build without the setup code), the admin app unchanged. The code on screen is made up.
+
+| File                                   | Role           | Screen and notes                                                               |
+| -------------------------------------- | -------------- | ------------------------------------------------------------------------------ |
+| A4-approvals-setup-code-en-mobile.png  | SENIOR (meena) | After approving a new user: the code, its end time, the "not shown again" note |
+| A4-approvals-setup-code-hi-mobile.png  | SENIOR (meena) | After approving a reissue: same panel in Hindi, with the "old code stops" note |
+| A5-users-reissue-confirm-en-mobile.png | ADMIN (hari)   | Second step of "Ask for a new setup code"                                      |
+| A5-users-reissue-confirm-hi-mobile.png | ADMIN (hari)   | Second step of "Ask for a new setup code"                                      |
+
 ## How the data was made
 
 Data comes from the demo seed (`small` tier: 122 cases, 138 strong and 28 possible links, 44 case assignments). Because the seed leaves some lists empty, I added real data through the app and the API on the throw-away stack. This changes nothing in the repo:
