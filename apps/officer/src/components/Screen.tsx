@@ -35,11 +35,14 @@ export function Screen({
   title,
   trail = [],
   showTrail = true,
+  showBack = true,
   children,
 }: {
   title: string;
   trail?: BreadcrumbItem[];
   showTrail?: boolean;
+  /** The case list is the start of the app: it has nothing to go back to (T-016). */
+  showBack?: boolean;
   children: ReactNode;
 }) {
   const { tt, setLang } = useApp();
@@ -47,7 +50,11 @@ export function Screen({
   const items: BreadcrumbItem[] = [{ label: tt("nav.myCases"), onClick: nav.home }, ...trail];
   return (
     <>
-      <TopBar title={title} onBack={nav.back} onLanguageChange={setLang} />
+      <TopBar
+        title={title}
+        {...(showBack ? { onBack: nav.back } : {})}
+        onLanguageChange={setLang}
+      />
       <main className="officer-page">
         {showTrail ? <Breadcrumb items={[...items, { label: title }]} /> : null}
         <SessionNotice />

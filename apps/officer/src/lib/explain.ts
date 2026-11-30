@@ -55,6 +55,20 @@ export interface PanelContent {
   sources: Source[];
 }
 
+/**
+ * The API sends the kind of paper as a code ("FIR", "BANK"). FIR, CDR and SDR are names the officer knows from the
+ * paper itself and are explained under the sources; the others get a plain word (T-005).
+ */
+const DOCUMENT_WORDS: Record<string, { en: string; hi: string }> = {
+  BANK: { en: "Bank record", hi: "बैंक रिकॉर्ड" },
+  NOTE: { en: "Case note", hi: "केस नोट" },
+};
+
+export function documentWords(code: string | null | undefined, lang: Language): string | undefined {
+  if (!code) return undefined;
+  return DOCUMENT_WORDS[code.toUpperCase()]?.[lang] ?? code;
+}
+
 /** Case numbers by case id, from the two records, so a source line can name its case. */
 function caseNumbers(
   explanation: Explanation,
@@ -82,7 +96,7 @@ export function panelContent(
   const toSource = (source: SourceRef): Source => {
     const result: Source = {
       caseNumber: source.case_number ?? numbers[source.case_id] ?? "",
-      documentType: source.document_type ?? unknownDocument,
+      documentType: documentWords(source.document_type, lang) ?? unknownDocument,
     };
     if (source.page != null) result.page = source.page;
     result.line = source.line;

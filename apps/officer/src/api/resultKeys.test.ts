@@ -7,6 +7,7 @@ const kinds = [
   "notFound",
   "notAllowed",
   "tryAgainShortly",
+  "busy",
   "conflict",
   "invalid",
   "tooManyAttempts",

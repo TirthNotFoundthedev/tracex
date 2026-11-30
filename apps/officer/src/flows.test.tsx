@@ -244,7 +244,9 @@ async function openLink(table: Record<string, Handler>) {
   fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
   fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
   await screen.findByText("Also appears in", { selector: "h1" });
-  fireEvent.click(await screen.findByRole("button", { name: /Why was this linked\?|Check this/ }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: /See why these are linked|Check this/ }),
+  );
   await screen.findByRole("heading", { level: 2, name: "Why we think so" });
   return api;
 }
@@ -337,17 +339,17 @@ describe("officer flow", () => {
       "GET /links/L-1/explanation": ok(explanation),
       "POST /links/L-1/reject": ok(linkDetail("REJECTED", [])),
     });
-    click("Reject this link");
+    click("They are not the same");
     expect(api.calls.some((call) => call.path === "/links/L-1/reject")).toBe(false);
-    await screen.findByRole("heading", { name: "Reject this link?" });
-    click("Yes, reject");
+    await screen.findByRole("heading", { name: "Mark as not the same?" });
+    click("Yes, they are not the same");
     expect(screen.getByText(/Please fill in/)).toBeTruthy();
     expect(api.calls.some((call) => call.path === "/links/L-1/reject")).toBe(false);
-    fireEvent.change(screen.getByLabelText(/Why are you rejecting it\?/), {
+    fireEvent.change(screen.getByLabelText(/Why are they not the same\?/), {
       target: { value: "Different people" },
     });
-    click("Yes, reject");
-    await screen.findByText(/You rejected this link/);
+    click("Yes, they are not the same");
+    await screen.findByText(/You marked them as not the same/);
     expect(api.calls.find((call) => call.path === "/links/L-1/reject")?.body).toEqual({
       reason: "Different people",
       expected_state: "SUGGESTED",
@@ -361,7 +363,7 @@ describe("officer flow", () => {
       "GET /links/L-1": ok(linkDetail("SUGGESTED", ["CONFIRM", "REJECT"])),
       "GET /links/L-1/explanation": ok(explanation),
     });
-    click("Reject this link");
+    click("They are not the same");
     click("No, go back");
     expect(screen.getByRole("button", { name: "Confirm they are the same" })).toBeTruthy();
     expect(api.calls.some((call) => call.method === "POST" && call.path.startsWith("/links"))).toBe(
@@ -376,7 +378,7 @@ describe("officer flow", () => {
       "GET /links/L-1/explanation": ok(explanation),
     });
     expect(screen.queryByRole("button", { name: /Undo/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Reject/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Reject|not the same/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Confirm/ })).toBeNull();
   });
 
@@ -388,7 +390,7 @@ describe("officer flow", () => {
     });
     expect(screen.getByRole("button", { name: "Undo this link" })).toBeTruthy();
     expect(screen.getByText(/linked automatically/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Reject/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Reject|not the same/ })).toBeNull();
   });
 
   test("an officer who may only look sees the read-only message and no buttons", async () => {
@@ -398,7 +400,7 @@ describe("officer flow", () => {
       "GET /links/L-1/explanation": ok(explanation),
     });
     expect(screen.getByText(/You can look at this link but not decide it/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Confirm|Reject|Undo/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Confirm|Reject|not the same|Undo/ })).toBeNull();
   });
 
   test("a link that joins two police areas says only a senior officer can decide it", async () => {
@@ -557,7 +559,7 @@ describe("a failed Show more", () => {
     render(<App fetchImpl={api.fetch} />);
     await signIn();
     fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
-    await screen.findByText("Phone numbers (1)");
+    await screen.findByText("Phone numbers and UPI IDs (1)");
     click("Show more");
     await screen.findByText(text);
     expect(screen.queryByText(/No connection/)).toBeNull();
@@ -584,7 +586,7 @@ describe("reopen, allowed actions, wording and the access form", () => {
       "GET /links/L-1/explanation": ok(explanation),
       "POST /links/L-1/reopen": ok(linkDetail("SUGGESTED", ["CONFIRM", "REJECT"])),
     });
-    expect(screen.queryByRole("button", { name: /Confirm|Reject/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Confirm|Reject|not the same/ })).toBeNull();
     click("Open this link again");
     fireEvent.change(screen.getByLabelText(/Why are you opening it again?/), {
       target: { value: "New call record" },
@@ -611,7 +613,7 @@ describe("reopen, allowed actions, wording and the access form", () => {
       "GET /links/L-1/explanation": ok(explanation),
     });
     expect(screen.getByRole("button", { name: "Confirm they are the same" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Reject this link" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "They are not the same" })).toBeTruthy();
   });
 
   test("a hidden connection does not use the restricted card wording", async () => {
@@ -627,9 +629,9 @@ describe("reopen, allowed actions, wording and the access form", () => {
     render(<App fetchImpl={api.fetch} />);
     await signIn();
     fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
-    await screen.findByText("Phone numbers (1)");
+    await screen.findByText("Phone numbers and UPI IDs (1)");
     expect(screen.queryByText("Another police area")).toBeNull();
-    expect(screen.getByText("Also in a case you cannot see")).toBeTruthy();
+    expect(screen.getByText("Also in another police area")).toBeTruthy();
   });
 
   test("an organisation row says Organisation on its second line", async () => {
@@ -842,6 +844,43 @@ describe("not found title and rate limit actions", () => {
     expect(calls).toBe(2);
   });
 
+  test("a busy answer to Confirm shows the busy message in English and keeps the session", async () => {
+    const api = await openLink({
+      ...baseTable("INVESTIGATOR", entityDetail([linkSummary("SUGGESTED")])),
+      "GET /links/L-1": ok(linkDetail("SUGGESTED", ["CONFIRM", "REJECT"])),
+      "GET /links/L-1/explanation": ok(explanation),
+      "POST /links/L-1/confirm": { status: 409, body: { code: "BUSY", message_key: "error.busy" } },
+    });
+    click("Confirm they are the same");
+    await screen.findByText("The system is busy. Please try again in a moment.");
+    expect(screen.queryByLabelText("Your password")).toBeNull();
+    expect(screen.getByRole("button", { name: "Confirm they are the same" })).toBeTruthy();
+    expect(api.calls.filter((call) => call.path === "/auth/login")).toHaveLength(1);
+  });
+
+  test("a busy answer to Confirm shows the busy message in Hindi and keeps the session", async () => {
+    const api = mockApi({
+      ...baseTable("INVESTIGATOR", entityDetail([linkSummary("SUGGESTED")])),
+      "GET /links/L-1": ok(linkDetail("SUGGESTED", ["CONFIRM", "REJECT"])),
+      "GET /links/L-1/explanation": ok(explanation),
+      "POST /links/L-1/confirm": { status: 409, body: { code: "BUSY", message_key: "error.busy" } },
+    });
+    render(<App fetchImpl={api.fetch} initialLang="hi" />);
+    await signInHindi();
+    fireEvent.click(await screen.findByRole("button", { name: /24\/118/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await screen.findByRole("button", { name: hi["item.showOther"] }));
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: new RegExp(`${hi["also.whyLinked"]}|${hi["also.checkThis"]}`),
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: hi["why.confirm"] }));
+    await screen.findByText(hi["state.busy"]);
+    expect(screen.queryByLabelText(hi["signIn.password"])).toBeNull();
+    expect(api.calls.filter((call) => call.path === "/auth/login")).toHaveLength(1);
+  });
+
   test("the waiting-requests limit offers Back to this case", async () => {
     const api = mockApi({
       ...baseTable("INVESTIGATOR", entityDetail([], [stub()])),
@@ -862,5 +901,669 @@ describe("not found title and rate limit actions", () => {
     click("Send request");
     await screen.findByText(/10 requests waiting/);
     expect(screen.getByRole("button", { name: "Back to this case" })).toBeTruthy();
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Round 1 fixes (TIR-102): T-002, T-003, T-005, T-006, T-008, T-016, T-017
+// ---------------------------------------------------------------------------------------------
+
+async function signInHindi() {
+  fireEvent.change(screen.getByLabelText(hi["signIn.userId"]), { target: { value: "demo" } });
+  fireEvent.change(screen.getByLabelText(hi["signIn.password"]), {
+    target: { value: "secret-pass" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: hi["signIn.submit"] }));
+  await screen.findByText(hi["cases.intro"]);
+}
+
+describe("T-002: why a match in a hidden case has no reason", () => {
+  async function openAlso(lang: "en" | "hi", status: string) {
+    const api = mockApi(baseTable("INVESTIGATOR", entityDetail([], [stub(status)])));
+    render(<App fetchImpl={api.fetch} initialLang={lang} />);
+    await (lang === "en" ? signIn() : signInHindi());
+    fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118|मामला 24\/118/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: lang === "en" ? "Show other cases" : hi["item.showOther"],
+      }),
+    );
+    await screen.findByRole("heading", {
+      level: 1,
+      name: lang === "en" ? en["also.title"] : hi["also.title"],
+    });
+  }
+
+  test("English: says plainly why no reason is shown and how to ask", async () => {
+    await openAlso("en", "NONE");
+    expect(
+      screen.getByText("We do not show why it matches. That would show the other case."),
+    ).toBeTruthy();
+    expect(screen.getByText("To see the case and the reason, ask for access.")).toBeTruthy();
+  });
+
+  test("a waiting request says to wait, not to ask again", async () => {
+    await openAlso("en", "PENDING");
+    expect(screen.getByText("To see the case and the reason, wait for the answer.")).toBeTruthy();
+    expect(screen.queryByText("To see the case and the reason, ask for access.")).toBeNull();
+  });
+});
+
+describe("T-003: facts of a person in the language of the screen", () => {
+  const person = (facts: { key: string; value: string }[]) => ({
+    ...entityDetail([], []),
+    type: "PERSON",
+    display_value: "Mohd. Irfan",
+    facts,
+  });
+  async function openPerson(lang: "en" | "hi", facts: { key: string; value: string }[]) {
+    const api = mockApi({
+      ...baseTable("INVESTIGATOR", person(facts)),
+      "GET /cases/C-1/entities": ok({
+        items: [entity("E-1", "C-1", "Mohd. Irfan", { type: "PERSON" })],
+        next_cursor: null,
+        case: summary,
+        counts_by_type: { PERSON: 1 },
+      }),
+    });
+    render(<App fetchImpl={api.fetch} initialLang={lang} />);
+    await (lang === "en" ? signIn() : signInHindi());
+    fireEvent.click(await screen.findByRole("button", { name: /24\/118/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Mohd. Irfan/ }));
+    await screen.findByText(lang === "en" ? en["item.fact.role"] : hi["item.fact.role"]);
+  }
+
+  test("Hindi screen: 'accused' is आरोपी, with a Hindi label, and no English word is left", async () => {
+    await openPerson("hi", [
+      { key: "role", value: "accused" },
+      { key: "gender", value: "male" },
+    ]);
+    expect(screen.getByText("आरोपी")).toBeTruthy();
+    expect(screen.getByText("पुरुष")).toBeTruthy();
+    expect(screen.queryByText(/accused/i)).toBeNull();
+    expect(screen.queryByText("male")).toBeNull();
+  });
+
+  test("Hindi screen: a role stored as a Latin Hindi word is also in Hindi", async () => {
+    await openPerson("hi", [{ key: "role", value: "aaropi" }]);
+    expect(screen.getByText("आरोपी")).toBeTruthy();
+  });
+
+  test("English screen: the same role reads Accused, under its label", async () => {
+    await openPerson("en", [{ key: "role", value: "accused" }]);
+    expect(screen.getByText("Part in the case")).toBeTruthy();
+    expect(screen.getByText("Accused")).toBeTruthy();
+  });
+
+  test("engine detail with no officer words is not listed", async () => {
+    await openPerson("en", [
+      { key: "role", value: "witness" },
+      { key: "relative_relation", value: "son of" },
+    ]);
+    expect(screen.queryByText("son of")).toBeNull();
+  });
+});
+
+describe("T-005: FIR, CDR and line are explained", () => {
+  test("English: one plain line under the sources", async () => {
+    await openLink({
+      ...baseTable("INVESTIGATOR", entityDetail([linkSummary("SUGGESTED")])),
+      "GET /links/L-1": ok(linkDetail("SUGGESTED", ["CONFIRM", "REJECT"])),
+      "GET /links/L-1/explanation": ok(explanation),
+    });
+    expect(screen.getByText(/FIR is the police report\. CDR is the phone company/)).toBeTruthy();
+    expect(screen.getByText(/Line is the line number on that page/)).toBeTruthy();
+  });
+});
+
+describe("T-006: sign-in returns to the page the officer asked for", () => {
+  const table = () => baseTable("INVESTIGATOR", entityDetail([]));
+
+  test("a typed case address shows a notice at sign-in, then opens that case", async () => {
+    window.history.replaceState(null, "", "/cases/C-1");
+    const api = mockApi(table());
+    render(<App fetchImpl={api.fetch} />);
+    expect(screen.getByText(en["signIn.needed"])).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Your user ID"), { target: { value: "demo" } });
+    fireEvent.change(screen.getByLabelText("Your password"), { target: { value: "secret-pass" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await screen.findByText("Phone numbers and UPI IDs (1)");
+    expect(window.location.pathname).toBe("/cases/C-1");
+    expect(screen.queryByText(en["signIn.needed"])).toBeNull();
+  });
+
+  test("a reload on an item opens the same item after sign-in, query kept", async () => {
+    window.history.replaceState(null, "", "/items/E-1/also?x=1");
+    const api = mockApi(table());
+    render(<App fetchImpl={api.fetch} />);
+    fireEvent.change(screen.getByLabelText("Your user ID"), { target: { value: "demo" } });
+    fireEvent.change(screen.getByLabelText("Your password"), { target: { value: "secret-pass" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await screen.findByRole("heading", { level: 1, name: "Also appears in" });
+    expect(window.location.pathname + window.location.search).toBe("/items/E-1/also?x=1");
+  });
+
+  test("the plain start address has no notice and opens My cases", async () => {
+    render(<App fetchImpl={mockApi(table()).fetch} />);
+    expect(screen.queryByText(en["signIn.needed"])).toBeNull();
+    await signIn();
+    expect(window.location.pathname).toBe("/");
+  });
+
+  test("a wrong password keeps the notice away and keeps the typed address", async () => {
+    window.history.replaceState(null, "", "/cases/C-1");
+    const api = mockApi({ "POST /auth/login": { status: 401 } });
+    render(<App fetchImpl={api.fetch} />);
+    fireEvent.change(screen.getByLabelText("Your user ID"), { target: { value: "demo" } });
+    fireEvent.change(screen.getByLabelText("Your password"), { target: { value: "wrong" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await screen.findByText(en["signIn.error"]);
+    expect(window.location.pathname).toBe("/cases/C-1");
+  });
+
+  test("the notice is in Hindi on the Hindi screen", () => {
+    window.history.replaceState(null, "", "/cases/C-1");
+    render(<App fetchImpl={mockApi(table()).fetch} initialLang="hi" />);
+    expect(screen.getByText(hi["signIn.needed"])).toBeTruthy();
+  });
+});
+
+describe("T-008: the 'not the same' choice, or who decides", () => {
+  test("a possible match shows 'They are not the same' in the same row as Confirm", async () => {
+    await openLink({
+      ...baseTable("INVESTIGATOR", entityDetail([linkSummary("SUGGESTED")])),
+      "GET /links/L-1": ok(linkDetail("SUGGESTED", ["CONFIRM", "REJECT"])),
+      "GET /links/L-1/explanation": ok(explanation),
+    });
+    const confirm = screen.getByRole("button", { name: "Confirm they are the same" });
+    const reject = screen.getByRole("button", { name: "They are not the same" });
+    expect(reject.parentElement).toBe(confirm.parentElement);
+  });
+
+  test("a strong match an investigator can only confirm says who can undo it", async () => {
+    await openLink({
+      ...baseTable("INVESTIGATOR", entityDetail([linkSummary("AUTO")])),
+      "GET /links/L-1": ok(linkDetail("AUTO", ["CONFIRM"])),
+      "GET /links/L-1/explanation": ok(explanation),
+    });
+    expect(
+      screen.getByText(
+        "This was linked automatically. If they are not the same, ask a supervisor to undo it.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/You can undo it if it is wrong/)).toBeNull();
+  });
+
+  test("a supervisor, who can undo, is not told to ask one", async () => {
+    await openLink({
+      ...baseTable("SUPERVISOR", entityDetail([linkSummary("AUTO")])),
+      "GET /links/L-1": ok(linkDetail("AUTO", ["CONFIRM", "UNDO"])),
+      "GET /links/L-1/explanation": ok(explanation),
+    });
+    expect(screen.queryByText(/ask a supervisor to undo it/)).toBeNull();
+    expect(screen.getByText(/You can undo it if it is wrong/)).toBeTruthy();
+  });
+});
+
+describe("T-016: small fixes", () => {
+  test("(a) the case list has no Back button; a case page has one", async () => {
+    const api = mockApi(baseTable("INVESTIGATOR", entityDetail([])));
+    render(<App fetchImpl={api.fetch} />);
+    await signIn();
+    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
+    await screen.findByText("Phone numbers and UPI IDs (1)");
+    expect(screen.getByRole("button", { name: "Back" })).toBeTruthy();
+  });
+
+  test("(b) a UPI ID is not shown as a phone number", async () => {
+    const api = mockApi({
+      ...baseTable("INVESTIGATOR", entityDetail([])),
+      "GET /cases/C-1/entities": ok({
+        items: [
+          entity("E-1", "C-1", "98765@upi"),
+          entity("E-2", "C-1", "98000 11111", { entity_id: "E-2" }),
+        ],
+        next_cursor: null,
+        case: summary,
+        counts_by_type: { PHONE: 2 },
+      }),
+    });
+    render(<App fetchImpl={api.fetch} />);
+    await signIn();
+    fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
+    const upi = await screen.findByRole("button", { name: /98765@upi/ });
+    expect(upi.textContent).toContain("UPI ID.");
+    const phone = screen.getByRole("button", { name: /98000 11111/ });
+    expect(phone.textContent).not.toContain("UPI ID");
+    expect(upi.querySelector("svg")?.getAttribute("class")).not.toBe(
+      phone.querySelector("svg")?.getAttribute("class"),
+    );
+  });
+
+  test("(e) a wrong password shows the message without a Try again button, and the form works", async () => {
+    const api = mockApi({ "POST /auth/login": { status: 401 } });
+    render(<App fetchImpl={api.fetch} />);
+    fireEvent.change(screen.getByLabelText("Your user ID"), { target: { value: "demo" } });
+    fireEvent.change(screen.getByLabelText("Your password"), { target: { value: "wrong" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await screen.findByText(en["signIn.error"]);
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(screen.getByLabelText("Your user ID")).toBeTruthy();
+  });
+
+  test("(f) the page title and the button that opens it use the same words", async () => {
+    await openLink({
+      ...baseTable("INVESTIGATOR", entityDetail([linkSummary("AUTO")])),
+      "GET /links/L-1": ok(linkDetail("AUTO", [])),
+      "GET /links/L-1/explanation": ok(explanation),
+    });
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Why these are linked");
+    expect(en["also.whyLinked"]).toBe("See why these are linked");
+    expect(hi["also.whyLinked"]).toMatch(/ये क्यों जुड़े हैं/);
+    expect(hi["why.titleStrong"]).toMatch(/ये क्यों जुड़े हैं/);
+  });
+});
+
+describe("T-017: what happens after a request for access", () => {
+  async function toForm() {
+    const api = mockApi({
+      ...baseTable("INVESTIGATOR", entityDetail([], [stub()])),
+      "POST /access-requests": { status: 201, body: { request_id: "R-1", status: "PENDING" } },
+    });
+    render(<App fetchImpl={api.fetch} />);
+    await signIn();
+    fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ask for access" }));
+    return api;
+  }
+
+  test("the form says who decides and that one request is enough", async () => {
+    await toForm();
+    expect(
+      screen.getByText("A supervisor or senior officer of that police area decides."),
+    ).toBeTruthy();
+    expect(screen.getByText("Send it once. You do not need to send it again.")).toBeTruthy();
+  });
+
+  test("after sending: who decides, where the answer shows, and when it ends", async () => {
+    await toForm();
+    fireEvent.change(await screen.findByLabelText(/Your reason/), {
+      target: { value: "I need to see the other case." },
+    });
+    click("Send request");
+    await screen.findByText("Request sent. We will tell you when it is decided.");
+    expect(
+      screen.getByText("A supervisor or senior officer of the other police area decides."),
+    ).toBeTruthy();
+    expect(screen.getByText("You will see the answer on My cases and on the item.")).toBeTruthy();
+    expect(
+      screen.getByText("A request ends after 7 days with no answer. You can then ask again."),
+    ).toBeTruthy();
+  });
+
+  test("Hindi: the sent screen says who decides, where the answer shows (My cases) and the 7 days", async () => {
+    window.history.replaceState(null, "", "/stubs/S-1/sent?from=E-1");
+    const api = mockApi(baseTable("INVESTIGATOR", entityDetail([], [stub()])));
+    render(<App fetchImpl={api.fetch} initialLang="hi" />);
+    fireEvent.change(screen.getByLabelText(hi["signIn.userId"]), { target: { value: "demo" } });
+    fireEvent.change(screen.getByLabelText(hi["signIn.password"]), {
+      target: { value: "secret-pass" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: hi["signIn.submit"] }));
+    await screen.findByText(hi["sent.message"]);
+    expect(screen.getByText(hi["sent.who"])).toBeTruthy();
+    expect(screen.getByText(hi["sent.where"]).textContent).toContain(hi["cases.title"]);
+    expect(screen.getByText(hi["sent.expires"]).textContent).toContain("7 दिन");
+  });
+});
+
+describe("T-002 (Pillai): one explanation per page, the second line follows the requests", () => {
+  const stubs = (...states: string[]) =>
+    states.map((status, index) => ({ ...stub(status), stub_id: `S-${index + 1}` }));
+  async function openAlsoWith(...states: string[]) {
+    const api = mockApi(baseTable("INVESTIGATOR", entityDetail([], stubs(...states))));
+    render(<App fetchImpl={api.fetch} />);
+    await signIn();
+    fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
+    await screen.findByText("Also appears in", { selector: "h1" });
+  }
+  const WHY = "We do not show why it matches. That would show the other case.";
+  const ASK = "To see the case and the reason, ask for access.";
+  const WAIT = "To see the case and the reason, wait for the answer.";
+
+  test("three locked cards, the explanation once, outside every card", async () => {
+    await openAlsoWith("NONE", "NONE", "NONE");
+    expect(screen.getAllByLabelText("Another police area")).toHaveLength(3);
+    expect(screen.getAllByText(WHY)).toHaveLength(1);
+    expect(screen.getAllByText(ASK)).toHaveLength(1);
+    for (const card of screen.getAllByLabelText("Another police area")) {
+      expect(card.textContent).not.toContain("do not show why");
+      expect(card.textContent).not.toContain("ask for access.");
+    }
+  });
+
+  test.each([
+    [["NONE"], ASK, WAIT],
+    [["EXPIRED"], ASK, WAIT],
+    [["PENDING"], WAIT, ASK],
+    [["NONE", "DENIED"], ASK, WAIT],
+    [["PENDING", "DENIED"], WAIT, ASK],
+    [["NONE", "PENDING"], ASK, WAIT],
+  ] as const)(
+    "requests %j: second line is right, the other is absent",
+    async (states, shown, hidden) => {
+      await openAlsoWith(...states);
+      expect(screen.getAllByText(WHY)).toHaveLength(1);
+      expect(screen.getAllByText(shown)).toHaveLength(1);
+      expect(screen.queryByText(hidden)).toBeNull();
+    },
+  );
+
+  test("every request refused: the reason line stays, no 'ask for access' line, no 'wait' line", async () => {
+    await openAlsoWith("DENIED", "DENIED");
+    expect(screen.getAllByText(WHY)).toHaveLength(1);
+    expect(screen.queryByText(ASK)).toBeNull();
+    expect(screen.queryByText(WAIT)).toBeNull();
+    expect(screen.getAllByText("Access was not given.").length).toBe(2);
+  });
+
+  test("a page with no locked card has none of these lines", async () => {
+    const api = mockApi(baseTable("INVESTIGATOR", entityDetail([linkSummary("AUTO")], [])));
+    render(<App fetchImpl={api.fetch} />);
+    await signIn();
+    fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
+    await screen.findByText("Also appears in", { selector: "h1" });
+    expect(screen.queryByText(WHY)).toBeNull();
+  });
+
+  test("Hindi: once per page as well", async () => {
+    const api = mockApi(baseTable("INVESTIGATOR", entityDetail([], stubs("NONE", "NONE"))));
+    render(<App fetchImpl={api.fetch} initialLang="hi" />);
+    await signInHindi();
+    fireEvent.click(await screen.findByRole("button", { name: /24\/118/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await screen.findByRole("button", { name: hi["item.showOther"] }));
+    await screen.findByRole("heading", { level: 1, name: hi["also.title"] });
+    expect(screen.getAllByText(hi["restricted.whyNoReason"])).toHaveLength(1);
+    expect(screen.getAllByText(hi["restricted.howToSee"])).toHaveLength(1);
+  });
+
+  test("the row note on the case page is short", async () => {
+    const api = mockApi({
+      ...baseTable("INVESTIGATOR", entityDetail([])),
+      "GET /cases/C-1/entities": ok({
+        items: [entity("E-1", "C-1", "98xxxx1234", { has_hidden_connection: true })],
+        next_cursor: null,
+        case: summary,
+        counts_by_type: { PHONE: 1 },
+      }),
+    });
+    render(<App fetchImpl={api.fetch} />);
+    await signIn();
+    fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
+    const row = await screen.findByRole("button", { name: /98xxxx1234/ });
+    expect(row.textContent).toContain("Also in another police area");
+    expect(row.textContent).not.toMatch(/cannot see/);
+  });
+});
+
+describe("Pillai round: facts, dialog wording, Hindi agreement", () => {
+  const withFacts = (facts: { key: string; value: string }[], lang: "en" | "hi" = "en") => ({
+    lang,
+    api: mockApi({
+      ...baseTable("INVESTIGATOR", { ...entityDetail([], []), type: "PERSON", facts }),
+      "GET /cases/C-1/entities": ok({
+        items: [entity("E-1", "C-1", "Mohd. Irfan", { type: "PERSON" })],
+        next_cursor: null,
+        case: summary,
+        counts_by_type: { PERSON: 1 },
+      }),
+    }),
+  });
+  async function openFacts(facts: { key: string; value: string }[], lang: "en" | "hi" = "en") {
+    const { api } = withFacts(facts, lang);
+    render(<App fetchImpl={api.fetch} initialLang={lang} />);
+    await (lang === "en" ? signIn() : signInHindi());
+    fireEvent.click(await screen.findByRole("button", { name: /24\/118/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Mohd. Irfan/ }));
+    await screen.findByText(lang === "en" ? /Person in Case/ : /व्यक्ति/);
+  }
+
+  test("(a) the relation stays visible and there is one Relative row", async () => {
+    await openFacts([
+      { key: "relative_name", value: "ravi kumar" },
+      { key: "relative_relation", value: "son" },
+    ]);
+    expect(screen.getAllByText("Relative")).toHaveLength(1);
+    expect(screen.getByText("son of Ravi Kumar")).toBeTruthy();
+  });
+
+  test("(a) two facts with the same label never make two rows", async () => {
+    await openFacts([
+      { key: "relative", value: "Sita Devi" },
+      { key: "relative_name", value: "Ravi Kumar" },
+      { key: "relative_relation", value: "wife" },
+    ]);
+    expect(screen.getAllByText("Relative")).toHaveLength(1);
+    expect(screen.getByText("Sita Devi, wife of Ravi Kumar")).toBeTruthy();
+  });
+
+  test("(a) Hindi: name then relation, in Hindi", async () => {
+    await openFacts(
+      [
+        { key: "relative_name", value: "ravi kumar" },
+        { key: "relative_relation", value: "daughter" },
+      ],
+      "hi",
+    );
+    expect(screen.getByText("Ravi Kumar की पुत्री")).toBeTruthy();
+    expect(screen.getAllByText(hi["item.fact.relative"])).toHaveLength(1);
+  });
+
+  test.each([
+    ["son", "Ravi Kumar के पुत्र"],
+    ["daughter", "Ravi Kumar की पुत्री"],
+    ["wife", "Ravi Kumar की पत्नी"],
+  ])("(a) Hindi: %s uses the right word between name and relation", async (relation, text) => {
+    await openFacts(
+      [
+        { key: "relative_name", value: "ravi kumar" },
+        { key: "relative_relation", value: relation },
+      ],
+      "hi",
+    );
+    expect(screen.getByText(text)).toBeTruthy();
+  });
+
+  test("(b) a birth year alone shows as the year only", async () => {
+    await openFacts([{ key: "dob", value: "1999" }]);
+    expect(screen.getByText("1999")).toBeTruthy();
+    expect(screen.queryByText(/January/)).toBeNull();
+  });
+
+  test("(b) a full birth date still shows in words", async () => {
+    await openFacts([{ key: "dob", value: "1999-07-15" }]);
+    expect(screen.getByText("15 July 1999")).toBeTruthy();
+  });
+
+  test("(c) after 'They are not the same' the dialog never says reject", async () => {
+    await openLink({
+      ...baseTable("INVESTIGATOR", entityDetail([linkSummary("SUGGESTED")])),
+      "GET /links/L-1": ok(linkDetail("SUGGESTED", ["CONFIRM", "REJECT"])),
+      "GET /links/L-1/explanation": ok(explanation),
+      "POST /links/L-1/reject": ok(linkDetail("REJECTED", [])),
+    });
+    click("They are not the same");
+    await screen.findByRole("heading", { name: "Mark as not the same?" });
+    expect(document.body.textContent).not.toMatch(/reject/i);
+    expect(screen.getByRole("button", { name: "Yes, they are not the same" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/Why are they not the same\?/), {
+      target: { value: "Different people" },
+    });
+    click("Yes, they are not the same");
+    await screen.findByText(/You marked them as not the same/);
+    expect(document.body.textContent).not.toMatch(/reject/i);
+  });
+
+  test("(d) Hindi: Confirm and Not-the-same buttons both speak of 'ये' and are plural", async () => {
+    const api = mockApi({
+      ...baseTable("INVESTIGATOR", entityDetail([linkSummary("SUGGESTED")])),
+      "GET /links/L-1": ok(linkDetail("SUGGESTED", ["CONFIRM", "REJECT"])),
+      "GET /links/L-1/explanation": ok(explanation),
+    });
+    render(<App fetchImpl={api.fetch} initialLang="hi" />);
+    await signInHindi();
+    fireEvent.click(await screen.findByRole("button", { name: /24\/118/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await screen.findByRole("button", { name: hi["item.showOther"] }));
+    fireEvent.click(await screen.findByRole("button", { name: hi["also.checkThis"] }));
+    const confirm = await screen.findByRole("button", { name: "पुष्टि करें कि ये वही हैं" });
+    const reject = screen.getByRole("button", { name: "ये वही नहीं हैं" });
+    expect(reject.parentElement).toBe(confirm.parentElement);
+    expect(document.body.textContent).not.toContain("यह वही है");
+  });
+});
+
+describe("T-005 / T-008 / T-016 on the Hindi screen", () => {
+  async function openHindiLink(table: Record<string, Handler>) {
+    const api = mockApi(table);
+    render(<App fetchImpl={api.fetch} initialLang="hi" />);
+    await signInHindi();
+    fireEvent.click(await screen.findByRole("button", { name: /24\/118/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await screen.findByRole("button", { name: hi["item.showOther"] }));
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: new RegExp(`${hi["also.whyLinked"]}|${hi["also.checkThis"]}`),
+      }),
+    );
+  }
+
+  test("T-005: FIR, CDR, SDR and line are explained in Hindi under the sources", async () => {
+    await openHindiLink({
+      ...baseTable("INVESTIGATOR", entityDetail([linkSummary("AUTO")])),
+      "GET /links/L-1": ok(linkDetail("AUTO", [])),
+      "GET /links/L-1/explanation": ok(explanation),
+    });
+    const help = await screen.findByText(/FIR यानी पुलिस की रिपोर्ट/);
+    expect(help.textContent).toMatch(/CDR यानी फ़ोन कंपनी/);
+    expect(help.textContent).toMatch(/SDR यानी/);
+    expect(help.textContent).toMatch(/पंक्ति यानी/);
+  });
+
+  test("T-005: a BANK source is shown as 'Bank record' and the SDR line is in English too", async () => {
+    const bank = JSON.parse(JSON.stringify(explanation)) as typeof explanation;
+    const source = bank.support[0]?.items[0]?.sources[0];
+    if (source) source.document_type = "BANK";
+    await openLink({
+      ...baseTable("INVESTIGATOR", entityDetail([linkSummary("AUTO")])),
+      "GET /links/L-1": ok(linkDetail("AUTO", [])),
+      "GET /links/L-1/explanation": ok(bank),
+    });
+    expect(
+      screen.getAllByText(/Case 24\/118, Bank record, page 2, line 14/).length,
+    ).toBeGreaterThan(0);
+    expect(document.body.textContent).not.toContain("BANK");
+    expect(screen.getByText(/SDR is the phone company's record of who owns a number/)).toBeTruthy();
+  });
+
+  test("T-005: a BANK source is 'बैंक रिकॉर्ड' in Hindi", async () => {
+    const bank = JSON.parse(JSON.stringify(explanation)) as typeof explanation;
+    const source = bank.support[0]?.items[0]?.sources[0];
+    if (source) source.document_type = "BANK";
+    await openHindiLink({
+      ...baseTable("INVESTIGATOR", entityDetail([linkSummary("AUTO")])),
+      "GET /links/L-1": ok(linkDetail("AUTO", [])),
+      "GET /links/L-1/explanation": ok(bank),
+    });
+    await screen.findByText(/FIR यानी/);
+    expect(document.body.textContent).toContain("बैंक रिकॉर्ड");
+    expect(document.body.textContent).not.toContain("BANK");
+  });
+
+  test("T-008: the supervisor line reads 'अगर ... तो' in Hindi", async () => {
+    await openHindiLink({
+      ...baseTable("INVESTIGATOR", entityDetail([linkSummary("AUTO")])),
+      "GET /links/L-1": ok(linkDetail("AUTO", ["CONFIRM"])),
+      "GET /links/L-1/explanation": ok(explanation),
+    });
+    const line = await screen.findByText(/पर्यवेक्षक से इसे वापस लेने को कहें/);
+    expect(line.textContent).toMatch(/अगर .*, तो /);
+  });
+
+  test("T-016: the Hindi organisation and UPI rows end with the danda", async () => {
+    const api = mockApi({
+      ...baseTable("INVESTIGATOR", entityDetail([])),
+      "GET /cases/C-1/entities": ok({
+        items: [
+          entity("E-1", "C-1", "98765@upi"),
+          entity("E-2", "C-1", "Acme Traders", { type: "ORG" }),
+        ],
+        next_cursor: null,
+        case: summary,
+        counts_by_type: { PHONE: 1, ORG: 1 },
+      }),
+    });
+    render(<App fetchImpl={api.fetch} initialLang="hi" />);
+    await signInHindi();
+    fireEvent.click(await screen.findByRole("button", { name: /24\/118/ }));
+    const upi = await screen.findByRole("button", { name: /98765@upi/ });
+    expect(upi.textContent).toContain(`${hi["case.upiId"]}। `);
+    expect(upi.textContent).not.toContain(`${hi["case.upiId"]}. `);
+    const org = screen.getByRole("button", { name: /Acme Traders/ });
+    expect(org.textContent).toContain(`${hi["case.org"]}। `);
+  });
+});
+
+describe("T-006 (Pillai): a refused address and sign-out then sign-in", () => {
+  const table = () => baseTable("INVESTIGATOR", entityDetail([]));
+  const submit = async (password = "secret-pass") => {
+    fireEvent.change(screen.getByLabelText("Your user ID"), { target: { value: "demo" } });
+    fireEvent.change(screen.getByLabelText("Your password"), { target: { value: password } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  };
+
+  test("an address that normalises to //host is refused: sign-in opens My cases, never that address", async () => {
+    window.history.replaceState(null, "", "/.//evil.example/cases");
+    expect(window.location.pathname).toBe("//evil.example/cases");
+    render(<App fetchImpl={mockApi(table()).fetch} />);
+    await submit();
+    await screen.findByText("Choose a case to open.");
+    expect(window.location.pathname).toBe("/cases");
+    expect(window.location.hostname).not.toBe("evil.example");
+  });
+
+  test("sign out, then sign in again: back at My cases, not at the page left", async () => {
+    const api = mockApi(table());
+    render(<App fetchImpl={api.fetch} />);
+    await submit();
+    await screen.findByText("Choose a case to open.");
+    fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
+    await screen.findByText("Phone numbers and UPI IDs (1)");
+    fireEvent.click(screen.getByRole("button", { name: "My cases" }));
+    click("Sign out");
+    await screen.findByRole("heading", { name: "Sign in" });
+    expect(screen.queryByText(en["signIn.needed"])).toBeNull();
+    await submit();
+    await screen.findByText("Choose a case to open.");
+    expect(screen.queryByText("Phone numbers and UPI IDs (1)")).toBeNull();
+    expect(window.location.pathname).toBe("/");
+  });
+
+  test("a stale session on a deep page: the notice shows and sign-in returns to that page", async () => {
+    window.history.replaceState(null, "", "/items/E-1");
+    render(<App fetchImpl={mockApi(table()).fetch} />);
+    expect(screen.getByText(en["signIn.needed"])).toBeTruthy();
+    await submit();
+    await screen.findByText(/Phone number in Case/);
+    expect(window.location.pathname).toBe("/items/E-1");
   });
 });
