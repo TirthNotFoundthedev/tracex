@@ -386,6 +386,7 @@ export const hi: Record<keyof typeof en, string> = {
   "audit.change.ASSIGNMENT_ADD": "{name} को मामला देना",
   "audit.change.ASSIGNMENT_REMOVE": "{name} से मामला हटाना",
   "audit.change.THRESHOLDS": "मिलान की सेटिंग बदलना",
+  "audit.change.SETUP_REISSUE": "{name} के लिए नया सेटअप कोड",
   "audit.outcome.DENIED": "अनुमति नहीं मिली",
   "audit.outcome.FAILED": "नहीं हो पाया",
   "audit.event.AUDIT_CHAIN_STARTED": "रिकॉर्ड शुरू किया",
