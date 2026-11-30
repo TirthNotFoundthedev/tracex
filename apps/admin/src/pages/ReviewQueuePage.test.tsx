@@ -1283,10 +1283,10 @@ test("a waiting link in the high band reads Strong match, one in the medium band
   const rows = within(table).getAllByRole("row");
   const high = rows.find((r) => r.textContent?.includes("100")) as HTMLElement;
   const medium = rows.find((r) => r.textContent?.includes("45")) as HTMLElement;
-  expect(within(high).getByText("Strong match")).toBeTruthy();
-  expect(within(high).queryByText(/Possible match/)).toBeNull();
-  expect(within(medium).getByText(/Possible match/)).toBeTruthy();
-  expect(within(medium).queryByText("Strong match")).toBeNull();
+  expect(within(high).getByText("Strong")).toBeTruthy();
+  expect(within(high).queryByText(/Possible/)).toBeNull();
+  expect(within(medium).getByText(/Possible/)).toBeTruthy();
+  expect(within(medium).queryByText("Strong")).toBeNull();
 });
 
 test("the opened link of a waiting high-band pair is headed by its strength, with Confirm still offered", async () => {
@@ -1296,7 +1296,7 @@ test("the opened link of a waiting high-band pair is headed by its strength, wit
     [`GET /links/${LINK}/explanation`]: json(200, explanation()),
   });
   await screen.findAllByText("24/118");
-  fireEvent.click(screen.getAllByRole("button", { name: "Open" })[0] as HTMLElement);
+  fireEvent.click(screen.getAllByRole("button", { name: /^Open/ })[0] as HTMLElement);
   expect(await screen.findByText("Why these are linked")).toBeTruthy();
   expect(screen.queryByText("Please check this link")).toBeNull();
   expect(screen.getByRole("button", { name: /Confirm/ })).toBeTruthy();
