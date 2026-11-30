@@ -20,15 +20,62 @@ FORMS = [
 ]
 
 
-@pytest.mark.parametrize("written", FORMS)
+# Phones written with any grouping of spaces or dashes (TIR-114).
+ODD_GROUPINGS = [
+    "987-650-1234",
+    "98 76 50 12 34",
+    "98 7650 1234",
+    "9876-501234",
+    "98-76-50-12-34",
+    "+91-987-650-1234",
+    "+91 987 650 1234",
+    "+91 98 76 50 12 34",
+    "91 98765 01234",
+    "91-987-650-1234",
+    "0 98765 01234",
+    "098765-01234",
+]
+
+
+@pytest.mark.parametrize("written", FORMS + ODD_GROUPINGS)
 def test_a_phone_masks_to_one_text_however_it_was_written(written: str) -> None:
     assert mask_value("PHONE", written) == "98xxxx1234"
 
 
-@pytest.mark.parametrize("written", FORMS)
+@pytest.mark.parametrize("written", FORMS + ODD_GROUPINGS)
 def test_free_text_masks_a_phone_to_the_same_text(written: str) -> None:
     masked = mask_text(f"Mobile {written} seen")
     assert masked == "Mobile 98xxxx1234 seen", masked
+
+
+@pytest.mark.parametrize("written", ODD_GROUPINGS)
+def test_a_phone_at_the_end_of_a_sentence_or_in_brackets_is_masked(written: str) -> None:
+    assert mask_text(f"Call {written}.") == "Call 98xxxx1234."
+    assert mask_text(f"Seen ({written}), twice") == "Seen (98xxxx1234), twice"
+
+
+def test_two_phones_in_one_line_are_both_masked() -> None:
+    masked = mask_text("From 987-650-1234 to 91 98765 43210 and 98 76 50 12 35")
+    assert masked == "From 98xxxx1234 to 98xxxx3210 and 98xxxx1235"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Ref 12-34-56 on 2026-11-30 12:00",
+        "Dated 2026-11-30, case 2026 4471",
+        "Amount 1 23 45 67 89 01 paid",
+        "Room 91 and bay 40",
+        "Pin 560 001",
+    ],
+)
+def test_text_without_a_phone_is_left_alone(text: str) -> None:
+    assert mask_text(text) == text
+
+
+def test_an_account_number_next_to_spaced_digits_is_still_an_account() -> None:
+    assert mask_text("a/c 5010000019082 seen") == "a/c xxxxxxxx9082 seen"
+    assert mask_text("a/c 6010000019082 and 987-650-1234") == "a/c xxxxxxxx9082 and 98xxxx1234"
 
 
 def test_a_upi_id_is_masked_like_the_phone_and_keeps_its_handle() -> None:
