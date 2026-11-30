@@ -239,6 +239,8 @@ export const en = {
   "approvals.noRight.proposer": "You proposed this change. Another senior officer must decide it.",
   "approvals.noRight.subject": "This change is about you. Another senior officer must decide it.",
   "approvals.error.notFound": "We could not find this change.",
+  "approvals.error.maybeApproved":
+    "The change may be approved already. Open Users and roles and ask for a new setup code.",
   "approvals.error.stale": "This change was edited after you opened it. Please open it again.",
   "approvals.error.oldValue":
     "The current value changed since this was proposed. Nothing was changed.",

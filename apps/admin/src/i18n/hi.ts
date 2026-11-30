@@ -241,6 +241,8 @@ export const hi: Record<keyof typeof en, string> = {
   "approvals.noRight.subject":
     "यह बदलाव आपके बारे में है। कोई दूसरे वरिष्ठ अधिकारी इसका फ़ैसला करेंगे।",
   "approvals.error.notFound": "हमें यह बदलाव नहीं मिला।",
+  "approvals.error.maybeApproved":
+    "हो सकता है कि बदलाव पहले ही मंज़ूर हो गया हो। उपयोगकर्ता और भूमिकाएँ खोलें और नया सेटअप कोड माँगें।",
   "approvals.error.stale": "आपके खोलने के बाद यह बदलाव संपादित हुआ। कृपया इसे फिर से खोलें।",
   "approvals.error.oldValue": "प्रस्ताव के बाद मौजूदा मान बदल गया। कुछ भी बदला नहीं गया।",
   "approvals.error.lastApprover":

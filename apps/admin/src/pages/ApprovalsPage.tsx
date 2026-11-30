@@ -711,7 +711,7 @@ function ChangeDetail({
           reissue={item.kind === "SETUP_REISSUE"}
         />
       ) : null}
-      {failure ? <ChangeFailure result={failure} lang={lang} /> : null}
+      {failure ? <ChangeFailure result={failure} lang={lang} kind={item.kind} /> : null}
       {role === "SENIOR" && item.state === "PENDING" && proposer ? (
         <Message kind="info">{t("approvals.noRight.proposer", lang)}</Message>
       ) : null}
@@ -766,7 +766,31 @@ function ChangeDetail({
 }
 
 /** Change decisions add three 409 reasons; a 404 is the plain "no such change" (access spec 3.2). */
-function ChangeFailure({ result, lang }: { result: FailureResult; lang: Language }) {
+function ChangeFailure({
+  result,
+  lang,
+  kind,
+}: {
+  result: FailureResult;
+  lang: Language;
+  kind: Change["kind"];
+}) {
+  const known = ["CHANGE_HASH_STALE", "OLD_VALUE_CHANGED", "LAST_APPROVER"];
+  // The answer to an approve may be lost after the API made the code. Only a new setup code helps then,
+  // so the approver is told where to ask for one (the code is never shown again).
+  const maybeApproved =
+    (kind === "USER_CREATE" || kind === "SETUP_REISSUE") &&
+    (result.kind === "networkError" ||
+      result.kind === "serverError" ||
+      (result.kind === "conflict" && !known.includes(result.code ?? "")));
+  if (maybeApproved) {
+    return (
+      <>
+        <FailureView result={result} lang={lang} />
+        <Message kind="info">{t("approvals.error.maybeApproved", lang)}</Message>
+      </>
+    );
+  }
   if (result.kind === "conflict") {
     const key: MessageKey | undefined =
       result.code === "CHANGE_HASH_STALE"

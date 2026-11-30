@@ -847,25 +847,34 @@ test("leaving the page clears the code", async () => {
   expect(document.body.textContent).not.toContain("K7QM");
 });
 
-test("the code is never written to browser storage, the address or the console", async () => {
-  const spies = (["log", "info", "warn", "error", "debug"] as const).map((m) =>
+test("the code is never written to browser storage, the address, the history or the console", async () => {
+  const logs = (["log", "info", "warn", "error", "debug"] as const).map((m) =>
     vi.spyOn(console, m).mockImplementation(() => undefined),
   );
-  // Whatever storage the browser has: every write goes through Storage.setItem.
-  const writes = vi.spyOn(Storage.prototype, "setItem");
-  const before = window.location.href;
+  const setItem = vi.spyOn(Storage.prototype, "setItem");
+  const push = vi.spyOn(window.history, "pushState");
+  const replace = vi.spyOn(window.history, "replaceState");
   seniorWith([createChange()], withSetup(createChange()));
   await openChanges();
   await approveFirst("Add user Sunil Rao");
   await screen.findByText(CODE);
   fireEvent.click(screen.getByRole("button", { name: "Copy the code" }));
-  expect(JSON.stringify(writes.mock.calls)).not.toContain("K7QM");
-  expect(window.location.href).toBe(before);
-  for (const spy of spies) {
-    expect(JSON.stringify(spy.mock.calls)).not.toContain("K7QM");
-    spy.mockRestore();
-  }
-  writes.mockRestore();
+  // Read the contents themselves, so a property write (sessionStorage.c = code) is caught too.
+  const everything = JSON.stringify([
+    setItem.mock.calls,
+    push.mock.calls,
+    replace.mock.calls,
+    logs.map((spy) => spy.mock.calls),
+    window.location.href,
+    window.history.state,
+    { ...(window.localStorage ?? {}) },
+    { ...(window.sessionStorage ?? {}) },
+  ]);
+  expect(everything).not.toContain("K7QM");
+  expect(everything).not.toContain(CODE);
+  expect(window.location.search).toBe("");
+  expect(window.location.hash).toBe("");
+  for (const spy of [...logs, setItem, push, replace]) spy.mockRestore();
 });
 
 test("a change that gives no code shows no setup panel", async () => {
@@ -920,4 +929,43 @@ test("the setup code panel is in Hindi on a Hindi page", async () => {
     t("approvals.setup.once", "hi", { name: "Sunil Rao" }),
   );
   expect(document.body.textContent).toContain("3 दिसंबर 2026");
+});
+
+test.each([
+  ["a server error", json(500, { code: "BOOM" })],
+  ["a 409 with a code the page does not know", json(409, { code: "ALREADY_DECIDED" })],
+])(
+  "a lost approve answer for a new user (%s) points to a new setup code",
+  async (_name, answer) => {
+    seniorWith([createChange()], answer);
+    await openChanges();
+    await approveFirst("Add user Sunil Rao");
+    expect(
+      await screen.findByText(
+        "The change may be approved already. Open Users and roles and ask for a new setup code.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Copy the code" })).toBeNull();
+  },
+);
+
+test("a lost approve answer for a new setup code points to a new setup code too", async () => {
+  seniorWith([reissueChange()], json(500, { code: "BOOM" }));
+  await openChanges();
+  await approveFirst("New setup code for Ravi Kumar");
+  expect(await screen.findByText(/may be approved already/)).toBeTruthy();
+});
+
+test("other changes and the known 409 answers do not get the new-code line", async () => {
+  seniorWith([change()], json(500, { code: "BOOM" }));
+  await openChanges();
+  await approveFirst("Ravi Kumar: Supervisor to Senior officer");
+  await screen.findByText(/Something went wrong/);
+  expect(screen.queryByText(/may be approved already/)).toBeNull();
+  cleanup();
+  seniorWith([createChange()], json(409, { code: "CHANGE_HASH_STALE" }));
+  await openChanges();
+  await approveFirst("Add user Sunil Rao");
+  await screen.findByText(/edited after you opened it/);
+  expect(screen.queryByText(/may be approved already/)).toBeNull();
 });
