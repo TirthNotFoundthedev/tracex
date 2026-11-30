@@ -30,14 +30,15 @@ const ENTRIES: Record<PageId, NavEntry> = {
  * Which pages each role gets a menu item for. This only hides what the API would refuse anyway (access spec
  * section 3): the API stays the one place that decides, and every refusal is still handled on the page.
  * ADMIN has no review queue and no graph (the API answers 404, D29, D47). JUNIOR and INVESTIGATOR are not
- * part of the admin panel.
+ * part of the admin panel. The first entry is the first screen: an administrator manages people and changes and
+ * sees no case details, so Users and roles comes first, not case upload (T-018).
  */
 const BY_ROLE: Record<Role, PageId[]> = {
   JUNIOR: [],
   INVESTIGATOR: [],
   SUPERVISOR: ["reviewQueue", "approvals", "audit", "graph"],
   SENIOR: ["reviewQueue", "approvals", "users", "audit", "thresholds", "graph"],
-  ADMIN: ["upload", "matching", "approvals", "users", "audit", "thresholds"],
+  ADMIN: ["users", "approvals", "audit", "thresholds", "upload", "matching"],
 };
 
 export function navFor(role: Role): NavEntry[] {

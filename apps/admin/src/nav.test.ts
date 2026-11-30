@@ -7,12 +7,12 @@ const ids = (role: Role) => navFor(role).map((entry) => entry.id);
 describe("navigation by role", () => {
   test("ADMIN has no review queue and no network graph (both are 404 for ADMIN)", () => {
     expect(ids("ADMIN")).toEqual([
-      "upload",
-      "matching",
-      "approvals",
       "users",
+      "approvals",
       "audit",
       "thresholds",
+      "upload",
+      "matching",
     ]);
   });
 
