@@ -133,7 +133,7 @@ const bodyOf = (call: { init: RequestInit } | undefined) =>
 
 async function openRow(name: string) {
   const cell = (await screen.findAllByText(name))[0] as HTMLElement;
-  fireEvent.click(within(cell.closest("tr") as HTMLElement).getByRole("button", { name: "Open" }));
+  fireEvent.click(within(cell.closest("tr") as HTMLElement).getByRole("button", { name: /^Open/ }));
   // The form is built from the answer to the one read made on open.
   await screen.findByRole("button", { name: "Back to the list" });
 }
@@ -189,7 +189,7 @@ test("the form is built from the fresh read, not from the list row (stale covera
 test("a failed read of the opened user shows the shared message and no form", async () => {
   setup("ADMIN", { [`GET /users/${RAVI}`]: json(404) });
   const cell = (await screen.findAllByText("Ravi Kumar"))[0] as HTMLElement;
-  fireEvent.click(within(cell.closest("tr") as HTMLElement).getByRole("button", { name: "Open" }));
+  fireEvent.click(within(cell.closest("tr") as HTMLElement).getByRole("button", { name: /^Open/ }));
   expect(await screen.findByText(t("state.notFound", "en"))).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Save user" })).toBeNull();
 });
@@ -505,6 +505,18 @@ test("a refused user opens with the tag, no waiting message and no reason", asyn
   expect(await screen.findByText("Change refused")).toBeTruthy();
   expect(screen.queryByText("Change waiting for approval")).toBeNull();
   expect(screen.queryByText(/Sent for approval/)).toBeNull();
+});
+
+test("each Open button names its person (T-018)", async () => {
+  setup("ADMIN");
+  await screen.findByText("Ravi Kumar");
+  expect(screen.getByRole("button", { name: "Open Ravi Kumar" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Open Meena Rao" })).toBeTruthy();
+  // no two Open buttons share one name
+  const names = screen
+    .getAllByRole("button", { name: /^Open / })
+    .map((b) => b.getAttribute("aria-label"));
+  expect(new Set(names).size).toBe(names.length);
 });
 
 test("the table shows name, user ID, role in words, area and status; no role codes anywhere", async () => {

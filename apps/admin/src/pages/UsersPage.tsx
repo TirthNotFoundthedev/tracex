@@ -7,6 +7,7 @@ import type { FailureResult } from "../api/resultKeys";
 import type { components } from "../api/schema";
 import { FailureView } from "../components/FailureView";
 import { t, type AnyMessageKey, type Language, type MessageKey } from "../i18n";
+import { areaWords } from "../areaWords";
 import type { Role } from "../nav";
 import { PagedView, usePagedList, type PageShape } from "../usePagedList";
 import {
@@ -128,19 +129,11 @@ function useReference(api: AdminApi, attempt: number): RefLoad {
 
 /** The words for a user's area: a district name, "All areas", a list of names, or "No area" for an administrator. */
 function areaText(user: User, ref: Reference, lang: Language): string {
-  if (user.district_id) {
-    return ref.districts.get(user.district_id) ?? t("approvals.area.unknown", lang);
-  }
-  const coverage = user.coverage;
-  if (coverage) {
-    if (coverage.all_states === true) return t("users.coverage.all", lang);
-    const names = [
-      ...coverage.state_ids.map((id) => ref.stateNames.get(id)),
-      ...coverage.district_ids.map((id) => ref.districts.get(id)),
-    ].map((name) => name ?? t("approvals.area.unknown", lang));
-    if (names.length > 0) return names.join(", ");
-  }
-  return t("approvals.area.none", lang);
+  return areaWords(
+    { districtId: user.district_id, coverage: user.coverage },
+    { districts: ref.districts, states: ref.stateNames },
+    lang,
+  ).text;
 }
 
 function draftOf(user: User): AreaDraft {
@@ -834,6 +827,7 @@ export function UsersPage({ api, lang, role }: UsersPageProps) {
             rows={items}
             rowKey={(row) => row.user_id}
             onOpenRow={(user) => setMode({ kind: "user", user })}
+            rowName={(user) => user.display_name}
             columns={[
               { id: "name", header: t("users.col.name", lang), cell: (u) => u.display_name },
               { id: "userId", header: t("users.col.userId", lang), cell: (u) => u.username },

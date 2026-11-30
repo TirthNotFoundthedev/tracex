@@ -77,3 +77,25 @@ test("the phone header is compact: smaller gaps and button padding in the top ba
   expect(block).toMatch(/\.tx-topbar\s*\{[^}]*gap:/);
   expect(block).toMatch(/\.tx-topbar \.tx-button\s*\{[^}]*padding-inline:/);
 });
+
+const QUEUE = '.admin-main[data-page="reviewQueue"]';
+
+test("review queue rows are short: tight cells and a reason of at most two lines (T-010)", () => {
+  expect(rule(`${QUEUE} .tx-table td`)).toMatch(/padding-block:\s*var\(--space-1\)/);
+  const clip = rule(`${QUEUE} .tx-table .admin-cell-clip`);
+  expect(clip).toMatch(/max-inline-size:\s*14rem/);
+  expect(clip).toMatch(/-webkit-line-clamp:\s*2/);
+  expect(clip).toMatch(/white-space:\s*normal/);
+});
+
+test("on a phone the sign-in fields and buttons use the full width (from the #93 review)", () => {
+  const block = phone(".admin-signin form {");
+  expect(block).toMatch(/\.admin-signin form\s*\{[^}]*align-items:\s*stretch/);
+});
+
+test("on a phone the whole reason shows, with no hover needed (T-010, section 11)", () => {
+  const block = phone(`${QUEUE} .tx-table .admin-cell-clip`);
+  expect(block).toMatch(/\.admin-cell-clip\s*\{[^}]*max-inline-size:\s*none/);
+  expect(block).toMatch(/\.admin-cell-clip\s*\{[^}]*-webkit-line-clamp:\s*unset/);
+  expect(block).toMatch(/\.admin-cell-clip\s*\{[^}]*overflow:\s*visible/);
+});
