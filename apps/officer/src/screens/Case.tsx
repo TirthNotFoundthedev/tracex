@@ -21,9 +21,13 @@ const GROUPS: { id: string; types: EntityType[]; key: MessageKey }[] = [
   { id: "vehicle", types: ["VEHICLE"], key: "case.group.vehicle" },
 ];
 
+/** A UPI ID ("name@bank") is stored as a phone but is not one: no phone icon, and the row says what it is (T-016). */
+const isUpi = (item: EntitySummary): boolean =>
+  item.type === "PHONE" && item.display_value.includes("@");
+
 /** O3: the four groups of items in one case. The rows are the actions, so there is no primary button. */
 export function Case({ caseId }: { caseId: string }) {
-  const { client, tt } = useApp();
+  const { client, tt, lang } = useApp();
   const nav = useNav();
   const [epoch, setEpoch] = useState(0);
   const key = `${caseId}|${epoch}`;
@@ -45,7 +49,9 @@ export function Case({ caseId }: { caseId: string }) {
         : item.has_hidden_connection
           ? tt("case.hiddenConnection")
           : tt("case.onlyHere");
-    return item.type === "ORG" ? `${tt("case.org")}. ${note}` : note;
+    const stop = lang === "hi" ? "।" : ".";
+    if (item.type === "ORG") return `${tt("case.org")}${stop} ${note}`;
+    return isUpi(item) ? `${tt("case.upiId")}${stop} ${note}` : note;
   }
 
   const title = titleFor(loaded, tt, (page) => tt("case.title", { number: page.case.case_number }));
@@ -88,7 +94,7 @@ export function Case({ caseId }: { caseId: string }) {
                         {rows.map((item) => (
                           <li key={item.entity_id}>
                             <ListRow
-                              icon={entityIcon[item.type]}
+                              icon={isUpi(item) ? "bank" : entityIcon[item.type]}
                               title={displayValue(item.type, item.display_value)}
                               secondary={rowSecondary(item)}
                               badge={

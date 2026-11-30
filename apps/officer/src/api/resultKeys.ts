@@ -18,6 +18,7 @@ export const failureKeys: Record<FailureKind, FailureKey> = {
   notFound: "state.notFound",
   notAllowed: "state.notAllowed",
   tryAgainShortly: "error.runInProgress",
+  busy: "state.busy",
   conflict: "state.changedMeanwhile",
   invalid: "state.somethingMissing",
   tooManyAttempts: "signIn.tooManyTries",

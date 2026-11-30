@@ -11,11 +11,14 @@ export function SignIn({
   lang,
   setLang,
   sessionEnded,
+  needed = false,
 }: {
   session: Session;
   lang: Language;
   setLang: (lang: Language) => void;
   sessionEnded: boolean;
+  /** The address asks for a page behind sign-in: say so, and that sign-in returns to it. */
+  needed?: boolean;
 }) {
   const [userId, setUserId] = useState("");
   const [password, setPassword] = useState("");
@@ -48,18 +51,10 @@ export function SignIn({
         {sessionEnded && !problem ? (
           <Message kind="info">{tt("state.sessionEnded")}</Message>
         ) : null}
-        {problem ? (
-          <Message
-            kind="error"
-            action={
-              <Button variant="secondary" onClick={() => setProblem(undefined)}>
-                {tt("signIn.tryAgain")}
-              </Button>
-            }
-          >
-            {textForKey(problem, lang)}
-          </Message>
+        {needed && !sessionEnded && !problem ? (
+          <Message kind="info">{tt("signIn.needed")}</Message>
         ) : null}
+        {problem ? <Message kind="error">{textForKey(problem, lang)}</Message> : null}
         <form className="officer-form" onSubmit={(event) => void submit(event)} noValidate>
           <TextField
             label={tt("signIn.userId")}
