@@ -26,3 +26,13 @@ export const failureKeys: Record<FailureKind, AnyMessageKey> = {
 export function messageKeyFor(result: FailureResult): AnyMessageKey {
   return failureKeys[result.kind];
 }
+
+/**
+ * Failed sign-in or first-password call: one rule for both forms. A 429 is the lockout; a 409 `BUSY` is a plain
+ * "busy" (the lock wait ran out, nothing was applied); every other kind follows `messageKeyFor`.
+ */
+export function authFailureKey(result: FailureResult): AnyMessageKey {
+  if (result.kind === "tooManyAttempts") return "signIn.tooManyTries";
+  if (result.kind === "conflict" && result.code === "BUSY") return "state.tooManyRequests";
+  return messageKeyFor(result);
+}

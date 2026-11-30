@@ -43,8 +43,7 @@ function fill(userId = "asha", code = CODE, password = PASSWORD) {
 }
 
 const submit = () => fireEvent.click(screen.getByRole("button", { name: en["setup.submit"] }));
-const field = (label: string) =>
-  screen.getByLabelText(new RegExp(`^${label}`)) as HTMLInputElement;
+const field = (label: string) => screen.getByLabelText(new RegExp(`^${label}`)) as HTMLInputElement;
 
 beforeEach(() => {
   window.history.replaceState(null, "", "/");
@@ -78,7 +77,7 @@ describe("set your password (officer)", () => {
     submit();
     await screen.findByText(en["setup.done"]);
     expect(api.calls).toHaveLength(1);
-    const call = api.calls[0]!;
+    const call = api.calls[0] as (typeof api.calls)[number];
     expect(call.path).toBe("/auth/setup");
     expect(call.init?.method).toBe("POST");
     expect(JSON.parse(call.init?.body as string)).toEqual({

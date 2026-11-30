@@ -39,7 +39,8 @@ export const en = {
   "setup.working": "Setting your password...",
   "setup.missing": "Please write your user ID, your setup code and a new password.",
   "setup.error": "We could not set your password. Check your user ID and your setup code.",
-  "setup.weak": "This password is too weak. Use at least 12 characters. Do not use your user ID or a common password.",
+  "setup.weak":
+    "This password is too weak. Use at least 12 characters. Do not use your user ID or a common password.",
   "setup.done": "Your password is set. Now sign in.",
   "setup.back": "Back to sign in",
 

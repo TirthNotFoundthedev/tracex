@@ -6,6 +6,9 @@ type TokenPair = components["schemas"]["TokenPair"];
 
 export type SignInResult = ApiResult<User> | { kind: "badCredentials" };
 
+/** Every 401 from POST /auth/setup is one result: the screen must not say which part was wrong. */
+export type SetupResult = ApiResult<undefined> | { kind: "badCredentials" };
+
 export type RefreshOutcome =
   | { kind: "refreshed"; token: string }
   | { kind: "signedOut" }
@@ -28,6 +31,11 @@ export interface SessionOptions {
 
 export interface Session {
   signIn(username: string, password: string): Promise<SignInResult>;
+  /**
+   * First password with a setup code (POST /auth/setup). Public: no token is sent, no session starts, and the
+   * code and the password are used for this one request only. Nothing is stored.
+   */
+  setupPassword(username: string, setupCode: string, newPassword: string): Promise<SetupResult>;
   signOut(): Promise<void>;
   /** Drop the tokens at once without telling the server (used when the server already refused them). */
   endLocally(): void;
@@ -105,6 +113,16 @@ export function createSession(options: SessionOptions): Session {
         adopt(result.data);
         return { kind: "ok", data: result.data.user };
       }
+      if (result.kind === "unauthorized") return { kind: "badCredentials" };
+      return result;
+    },
+
+    async setupPassword(username, setupCode, newPassword) {
+      const result = await send<undefined>(fetchImpl, {
+        method: "POST",
+        url: buildUrl(options.baseUrl, "/auth/setup"),
+        body: { username, setup_code: setupCode, new_password: newPassword },
+      });
       if (result.kind === "unauthorized") return { kind: "badCredentials" };
       return result;
     },

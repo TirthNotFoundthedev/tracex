@@ -39,6 +39,24 @@ export const en = {
   "signIn.tooManyTries": "Too many tries. Please wait 15 minutes, then try again.",
   "signIn.forgot": "Forgot your password? Ask a senior officer.",
 
+  // Set your password (first password with a setup code, TIR-115)
+  "signIn.setPassword": "Set your password",
+  "setup.title": "Set your password",
+  "setup.intro": "Ask a senior officer for your setup code. Each code works one time.",
+  "setup.userId": "Your user ID",
+  "setup.code": "Setup code",
+  "setup.codeHint": "Dashes and capital letters do not matter.",
+  "setup.newPassword": "New password",
+  "setup.passwordHint": "Use at least 12 characters. Do not use your user ID.",
+  "setup.submit": "Set password",
+  "setup.working": "Setting your password...",
+  "setup.missing": "Please write your user ID, your setup code and a new password.",
+  "setup.error": "We could not set your password. Check your user ID and your setup code.",
+  "setup.weak":
+    "This password is too weak. Use at least 12 characters. Do not use your user ID or a common password.",
+  "setup.done": "Your password is set. Now sign in.",
+  "setup.back": "Back to sign in",
+
   // Problem states, one per kind of failed call
   "state.sessionEnded": "Your session has ended. Please sign in again.",
   "state.notFound": "We could not find this. Go back and try again.",
