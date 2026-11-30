@@ -1,6 +1,6 @@
 # STATE
 
-Last updated: 2026-11-29, session S5 (P5 testing and fixes), usage rules checkpoint: agent concurrency and review scope capped to reduce token use. Fixes for round 1 continue; open PRs #90 to #100.
+Last updated: 2026-11-30, session S5 (P5 testing and fixes), third checkpoint: owner asked to end the work here. #112 and #114 merged, main green; #115 open and nearly ready.
 
 ## Done
 - PLAN.md approved by the owner (2026-11-11). Governance files in place.
@@ -13,25 +13,24 @@ Last updated: 2026-11-29, session S5 (P5 testing and fixes), usage rules checkpo
 - PR #28 merged with the owner's OK, tag `m2-slice`: Tier 1 matching, scoring skeleton (composite score, bands, gates), SAME_AS link stores (in-memory and Neo4j), runs with the D37 rerun rules, human decisions as engine calls, explanation payload builder, `engine-result/1` adapter and the end-to-end kit gate (Iyer, 2.4; Khan approved after one fix round). 1006 backend tests in CI, Neo4j path included. Decisions D57.
 - P4 apps done, tag `m4-apps` (annotated, tag object 4410993) on main 5406090; CI green on all four jobs (run 46077590666). Linear TIR-20 and TIR-39 Done.
 
-## In progress (S5, D77-D84), checkpoint 2026-11-28 (first)
-- The owner started P5 and moved TIR-88, TIR-91 to TIR-95 into it: TIR-91 to TIR-94 before round 1, TIR-88 and TIR-95 between rounds. Joshi (QA Lead) hired (D77).
-- Merged before round 1 with the owner's OK by number: #76 (TIR-91, Khan, Dutta gate: one waiting change per user by partial unique index, 409 OLD_VALUE_CHANGED on coverage, username and display-name 422), #77 and #82 (TIR-94, Sen then Pillai: graph labels, shared org card), #78 and #83 (TIR-93, Pillai: "Change refused" tag; pending-changes read with no state filter), #79 and #84 (TIR-92, Khan then Pillai: `event_group` filter and `case_number` in the audit log), #80 (TIR-97, Rao: apps served by pinned nginx with an `/api` proxy, D78), #81 (TIR-99, Sen: disabled buttons keep the disabled look on hover), #75 (round 1 plan and briefs, Joshi).
-- Round 1 ran on main `d7fe75b` with five new Sonnet testers in two waves (officer: Asha in Hindi, Bharat, Jatin; admin: Deepak, Hari). Access control held: no other-district case number, content, officer or person was seen. #86 merged (Joshi): `qa/tickets/T-001` to `T-018` (0 blocker, 8 major, 10 minor) and `qa/round-1/summary.md`; #85 closed (in #86). Rulings in D83.
-- #87 merged (Sen, TIR-95 part): node labels get a paper box so link lines pass under them; Pillai APPROVE. Two follow-ups (box size from the label-placement helper, focus-ring clip on the diamond node) go into Sen's TIR-104 PR.
-- Open, stopped by the weekly limit (resume each agent with SendMessage after the reset; their work is saved in their worktrees):
-  - #88 TIR-88 (Khan): F1 stale role or district refused on approval, F2 database time limits, F3 409 `BUSY` with Retry-After 2. Dutta gate: CHANGES. Must fix: (1) the denial-row connection must not lose an ACCESS_DENIED, login-failure or refresh-reuse row under the 5 s lock limit (wait or retry; on failure 500, never BUSY); (2) USER_ENABLE and assignment changes must also record or recheck the subject user's role and district. Should fix: a saved link decision must not answer BUSY. Nit: order A59-A64. Khan had started the fix.
-  - TIR-100 (Khan, then Mehta; Dutta gate): count only visible cases; hidden matches as one locked marker with no count; the API must not list hidden cases one by one. Paused for #88. After it: Khan's proposal for the new-user password step (T-014) and the audit data T-013 needs.
-  - TIR-101 (Iyer): ruleset `engine-matching/1.2` accepted (D84); implementing on `iyer/tir101-single-id-cap` (push as `s5/iyer-tir101-single-id-cap`); was measuring the small kit. Reviews: Bose (gold labels in the same PR), Dutta (no hidden-case data in checks), Khan (contract), Sen (text).
-  - TIR-102 (Mehta): officer app fixes T-002, T-003, T-005, T-006, T-008, T-016, T-017, plus the BUSY message once #88 merges. Branch `s5/mehta-r1-officer-fixes`. Was starting on the stack.
-  - TIR-95 (Pillai): admin follow-ups plus Mehta's test notes from #82 and #84, branch `s5/pillai-tir95-followups`. Then TIR-103 (T-006 admin, T-007, T-009, T-012, T-013, T-014, T-017 admin).
-  - TIR-104 (Sen): T-010, T-015, T-018 plus the #87 follow-ups, branch `s5/sen-r1-admin-layout`. Was in ApprovalsPage and i18n.
-- Backlog from round 1: TIR-105 (open the source FIR or CDR line), TIR-106 (link page describes the two cases), TIR-98 (admin cannot withdraw own waiting change, D82).
-- The round 1 stack still runs on `d7fe75b` for fix checks; it holds tester data (one access request, one confirmed link, one pending user), so round 2 needs a clean restart (about 285 s).
+## In progress (S5, D77-D96), checkpoint 2026-11-30 (third): owner asked to end work here
+- The owner lifted the stop on 2026-11-30 and asked to end the work at the next checkpoint. No agent was stopped. This is that checkpoint; nothing new is started.
+- Merged since checkpoint 2, each with the owner's OK by number: #102 (TIR-102 officer fixes), #108 (TIR-103 admin fixes), #106 (TIR-100 hidden matches as one marker), #107 (TIR-112 setup code reissue), #109 (TIR-101 ruleset 1.2), #111 (TIR-114 masks phones with spaces or dashes, ORG and VEHICLE links too), #113 (hotfix, below), #112 (TIR-104 admin layout, replaced #105), #114 (TIR-115 "Set your password" on both sign-in pages). Linear: TIR-100, 101, 102, 103, 112, 114 Done.
+- Main went red after #107 (frontend typecheck and smoke): #107 added the `SETUP_REISSUE` change kind and #108 added `auditWords.ts`, which needs every kind. Each PR was green alone. Hotfix #113 (3 lines) fixed it with the owner's OK; main is green on 4e62a2f (#112); the run on c87517c (#114) was still running at this checkpoint. Since then every merge goes through `merge_strict`: the branch must contain current main and all four checks must pass on that head (D93).
+- Open PRs (none merged without the owner's OK by number):
+  - #115 TIR-115 admin Approvals shows the setup code once, Users page asks for a new code (Pillai). Head f1873e7, merged with main (conflict with #112 resolved; one repair commit after a broken test file), CI running at this checkpoint. Dutta (security) APPROVE; UI re-check CHANGES with one must-fix (the "ask for a new setup code" hint also showed after a failed Refuse), now fixed and tested, not yet re-checked. Needs: CI green on this head, a short look at the hint fix, then the owner's OK by number and a strict merge.
+  - #110 STATE and DECISIONS checkpoint 2 (replaced by the checkpoint-3 PR; close it when that merges).
+  - #69 docs/opus-handoff (old, untouched, the owner decides).
+- Backlog: TIR-117 (rarer phone and account forms in free text: 4+ separators, other dash characters, spaced non-ASCII digits, `reason_text` unmasked in link history and queue, spaced account numbers, a database test for ORG links), TIR-118 (ruleset 1.2: admin-run version test, old 1.1 text in spec and kit README, Hindi `relative_name.none` text), TIR-105, TIR-106, TIR-98, TIR-111, TIR-113, TIR-116. #112 left T-010 and T-015 part done: grouping links about one phone number, a summary of top links, search and an explanation of repeated rows in Approvals, phone numbers wrapping mid-number, "All states" reading like Indian states, reason text only on hover on desktop. File one ticket for these.
+- The round 1 stack data is dirty and runs an old build; round 2 needs a clean restart on the new main.
 
 ### Next (S5)
-1. After the reset, resume Khan (#88 fixes, then TIR-100), Iyer, Mehta, Pillai, Sen with SendMessage. Dutta re-gates #88.
-2. Ask the owner for merge OKs by PR number in one batch as reviews pass.
-3. Round 2 (TIR-22): Joshi restarts the stack clean on the new main, records the SHA, briefs brand-new testers; then P5.3 final security and architecture review (TIR-23, Dutta).
+1. Wait for the owner to continue.
+2. #115: check CI on f1873e7, one short check of the hint fix, ask the owner for an OK by number, merge with `merge_strict`, then check main CI.
+3. Update Linear: TIR-104 and TIR-115 Done when #112/#115 are merged (TIR-104 is merged now; set it Done); file the #112 leftovers ticket.
+4. Retake the admin screenshots after #115 merges (Pillai and Mehta both added files; the README says so).
+5. Round 2 (TIR-22): a fresh Joshi restarts the stack clean on the new main, records the SHA, briefs 3 brand-new testers (rule 17). Then P5.3 final security and architecture review (TIR-23, Dutta; add the TIR-118 note on modifier flags over all cases).
+6. Before the demo (P6): TIR-111, TIR-113, TIR-116, and Khan's older items (empty store on restart, audit anchor, dev-only secrets) from the S3 list below.
 
 ## Session S4 (D63-D75), checkpoint 2026-11-28 (eighth)
 - Stopped after `m4-apps` as the owner asked. Open PR: #69 (OPUS_HANDOVER.md, not from an agent; not merged, the owner decides).
@@ -78,6 +77,8 @@ Last updated: 2026-11-29, session S5 (P5 testing and fixes), usage rules checkpo
 - None.
 
 ## Working notes for Fable
+- S5: a rebase that needs force-push goes to a new branch and a new PR; close the old PR. An owner OK is by PR number, so a replacement PR needs a new OK.
+- S5: Khan-made minimal admin edits (audit event types and groups) are needed to compile when the API adds enum values; Pillai rewords later.
 - 2026-11-29 usage rules adopted: at most 3 active agents; fresh agent for a different task or before resuming past roughly 250k tokens; one combined PR review; Security Reviewer only for auth/access/audit/data changes; screenshots limited to changed screens in English and Hindi at phone width; tester rounds after round 1 use 3 testers unless Fable identifies a coverage gap. Decision D85.
 - 2026-11-29 model policy adopted: Opus only for tasks requiring high intelligence (core matching/scoring design or complex security/architecture review); Sonnet for normal implementation and review. Decision D86.
 - Merging: sub-agents cannot run `gh pr merge` (permission check). Fable may merge only PRs the owner has explicitly OK'd by number; ask in one batch at each milestone. Force-push is blocked too: after a squash merge, rebase a stacked branch and push it as a new branch + new PR.
@@ -105,10 +106,11 @@ Last updated: 2026-11-29, session S5 (P5 testing and fixes), usage rules checkpo
 - S5: never run `taskkill /IM node.exe` or any command that kills all Node processes; it stopped other agents' servers. Kill only processes you started, by PID.
 - S5: the repo does not allow auto-merge; watch the PR and merge by hand after the checks pass.
 - S5: disjoint-file PRs with the owner's OK may merge in one batch; check CI on main after the batch (D81).
+- S5: before every merge, update the branch to current main and wait for all four checks on that head (D93); two PRs that were green alone broke main once. `gh pr update-branch` only merges main in (no force-push); an author resolves a conflict with a normal merge and push, and a broken test file after a merge must be re-run before the push.
 - S5: the weekly usage limit stopped every agent at once (Sonnet and Opus). Checkpoint before long waves.
 
 ## Open questions for the owner
-- None.
+- OK to merge #115 by number when its checks and the hint-fix check are done.
 
 ## Resume prompt (paste into a new session in this folder)
 > You are Fable, CEO / Project Lead / CTO of TraceX. Read STATE.md, then PLAN.md §4–5, ROSTER.md and PROTOCOLS.md. Do not re-read the source document or PPT unless a task needs a section. Check usage, then continue from "Next" in STATE.md, delegating to the roles in ROSTER.md. Keep updates to me brief; checkpoint STATE.md, commit and push before limits run out.
