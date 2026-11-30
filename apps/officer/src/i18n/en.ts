@@ -18,6 +18,8 @@ export const en = {
   "signIn.password": "Your password",
   "signIn.show": "Show",
   "signIn.hide": "Hide",
+  "signIn.showLabel": "Show password",
+  "signIn.hideLabel": "Hide password",
   "signIn.submit": "Sign in",
   "signIn.working": "Signing you in...",
   "signIn.forgot": "Forgot your password? Ask your admin.",
@@ -25,6 +27,26 @@ export const en = {
   "signIn.error": "We could not sign you in. Check your user ID and password.",
   "signIn.tooManyTries": "Too many tries. Please wait 15 minutes, then try again.",
   "signIn.needed": "Please sign in to open this page. You will go back to it after you sign in.",
+
+  // Set your password (first password with a setup code, TIR-115)
+  "signIn.setPassword": "Set your password",
+  "setup.title": "Set your password",
+  "setup.intro": "Ask a senior officer for your setup code. Each code works one time.",
+  "setup.userId": "Your user ID",
+  "setup.code": "Setup code",
+  "setup.codeHint": "Dashes and capital letters do not matter.",
+  "setup.newPassword": "New password",
+  "setup.passwordHint": "Use at least 12 characters. Do not use your user ID.",
+  "setup.submit": "Set password",
+  "setup.working": "Setting your password...",
+  "setup.missingUserId": "Please write your user ID.",
+  "setup.missingCode": "Please write your setup code.",
+  "setup.missingPassword": "Please write a new password.",
+  "setup.error": "We could not set your password. Check your user ID and your setup code.",
+  "setup.weak":
+    "This password is too weak. Use at least 12 characters. Do not use your user ID or a common password.",
+  "setup.done": "Your password is set. Now sign in.",
+  "setup.back": "Back to sign in",
 
   // O2 My cases
   "cases.title": "My cases",
