@@ -31,9 +31,13 @@ from tracex_api.policy import (
 )
 from tracex_api.security import CursorError, open_cursor, seal_cursor
 
+# A phone in free text: 10 digits with a space or dash allowed between any two of them, and an
+# optional `+91`, `91` or `0` in front (TIR-107, TIR-114). Spaced or dashed forms must start with
+# 6 to 9 so dates and serial numbers are left alone.
+_SPACED_PHONE = r"[6-9](?:[\s-]?\d){9}(?!\d)"
 DIGITS_10 = re.compile(
-    r"(?<![\d])(?:\+\s?91[\s-]?|91(?=[6-9]\d{9}(?!\d))|0(?=[6-9]\d{9}(?!\d)))?"
-    r"(?:\d{5}[\s-]\d{5}|\d{10})(?![\d])"
+    rf"(?<![\d])(?:\+\s?91[\s-]?|(?:91|0)[\s-]?(?={_SPACED_PHONE}))?"
+    rf"(?:\d{{10}}|{_SPACED_PHONE})(?![\d])"
 )
 # A UPI ID that is a phone number: digits, then `@` and the handle.
 UPI_ID = re.compile(r"^[+\d\s-]{10,}@[A-Za-z][A-Za-z0-9.]*$")
