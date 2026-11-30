@@ -16,6 +16,8 @@ Columns: file, role signed in as, what it shows, page scroll width / viewport wi
 
 | File                                             | Role                       | Screen and notes                                                                                                                   | Scroll        |
 | ------------------------------------------------ | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| A0-set-password-missing-en-mobile.png            | none                       | Set your password: submit with empty fields, one error under each field (TIR-115)                                                  | 375/375       |
+| A0-set-password-missing-hi-mobile.png            | none                       | Set your password: submit with empty fields, one error under each field (TIR-115)                                                  | 375/375       |
 | A0-set-password-en-mobile.png                    | none                       | Set your password (TIR-115), empty                                                                                                 | 375/375       |
 | A0-set-password-hi-mobile.png                    | none                       | Set your password (TIR-115), empty                                                                                                 | 375/375       |
 | A0-sign-in-en-mobile.png                         | none                       | Sign-in, empty (retaken for TIR-115: Set your password button)                                                                     | 375/375       |
