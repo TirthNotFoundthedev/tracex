@@ -432,6 +432,8 @@ function changeText(change: Change, areas: Areas, lang: Language): string {
   switch (change.kind) {
     case "USER_CREATE":
       return t("approvals.change.userCreate", lang, { name: String(to.display_name ?? "") });
+    case "SETUP_REISSUE":
+      return t("approvals.change.setupReissue", lang, { name });
     case "USER_ENABLE":
     case "USER_DISABLE":
       return t("approvals.change.userActive", lang, {
@@ -530,6 +532,8 @@ function valueRows(change: Change, areas: Areas, lang: Language): ValueRow[] {
       return [
         { label: t("approvals.col.forCase", lang), from: text(to.case_number), to: NO_VALUE },
       ];
+    case "SETUP_REISSUE":
+      return [];
   }
 }
 
