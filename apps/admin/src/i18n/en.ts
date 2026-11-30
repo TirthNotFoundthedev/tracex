@@ -387,6 +387,7 @@ export const en = {
   "audit.change.ASSIGNMENT_ADD": "Give a case to {name}",
   "audit.change.ASSIGNMENT_REMOVE": "Take a case from {name}",
   "audit.change.THRESHOLDS": "Change the match settings",
+  "audit.change.SETUP_REISSUE": "New setup code for {name}",
   "audit.outcome.DENIED": "Not allowed",
   "audit.outcome.FAILED": "Did not work",
   "audit.event.AUDIT_CHAIN_STARTED": "Started the log",

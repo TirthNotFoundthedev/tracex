@@ -114,6 +114,7 @@ export const CHANGE_WORDS: Record<ChangeKind, MessageKey> = {
   ASSIGNMENT_ADD: "audit.change.ASSIGNMENT_ADD",
   ASSIGNMENT_REMOVE: "audit.change.ASSIGNMENT_REMOVE",
   THRESHOLDS: "audit.change.THRESHOLDS",
+  SETUP_REISSUE: "audit.change.SETUP_REISSUE",
 };
 
 /**
