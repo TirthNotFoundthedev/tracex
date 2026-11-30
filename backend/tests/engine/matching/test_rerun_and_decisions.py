@@ -34,7 +34,8 @@ def test_worked_scenario_with_fixture_comparators_is_auto_85_5() -> None:
 
 
 def test_run_record_has_every_field() -> None:
-    """AC-27 (with fixture comparators): AUTO 4, thresholds_version 1, SUCCEEDED."""
+    """AC-27 (with fixture comparators, ruleset 1.2): AUTO 2 (phone 9000014471 and the person),
+    SUGGESTED 2 (the UPI phones), thresholds_version 1, SUCCEEDED."""
     m = matcher(*ac01_graphs(), fixture=AC01_FIXTURE)
 
     result = m.run_matching(input_case_ids=("C-101", "C-201"), triggered_by=ADMIN)
@@ -44,10 +45,11 @@ def test_run_record_has_every_field() -> None:
     assert (run.thresholds_version, run.status.value, run.ruleset_version) == (
         1,
         "SUCCEEDED",
-        "engine-matching/1.1",
+        "engine-matching/1.2",
     )
-    assert run.counts_by_state["AUTO"] == 4
-    assert run.counts_by_band["HIGH"] == 4
+    assert run.counts_by_state["AUTO"] == 2
+    assert run.counts_by_state["SUGGESTED"] == 2
+    assert run.counts_by_band == {"HIGH": 2, "MEDIUM": 2}
     assert run.triggered_by == ADMIN and run.started_at and run.finished_at
     assert run.oversized_block == 0 and run.error_code is None
     assert len(result.transitions) == 4
@@ -76,9 +78,14 @@ def test_two_runs_on_empty_stores_agree_apart_from_ids_and_times() -> None:
     assert shape(ac01()) == shape(ac01())
 
 
-def test_raised_high_min_demotes_the_person_link_and_keeps_the_phones() -> None:
-    """AC-18."""
+def test_raised_high_min_demotes_the_person_link_and_the_corroborated_phone() -> None:
+    """AC-18 (ruleset 1.2): with high_min 90 the person (85.5) and phone 9000014471 (87.5) fall
+    below High and are DEMOTED; the phone still fails only G1, so the person keeps its
+    SHARED_PHONE item and its score."""
     m = ac01()
+    phone = next(
+        e for e in m.links.edges() if e.entity_type.value == "PHONE" and e.state is LinkState.AUTO
+    )
 
     result = m.run_matching(
         input_case_ids=(),
@@ -88,15 +95,16 @@ def test_raised_high_min_demotes_the_person_link_and_keeps_the_phones() -> None:
     )
 
     edge = person_edge(m)
-    assert (edge.state, edge.thresholds_version) == (LinkState.SUGGESTED, 2)
-    [record] = result.transitions
-    assert (record.link_id, record.from_state, record.to_state, record.reason_code) == (
-        edge.link_id,
-        LinkState.AUTO,
+    assert (edge.state, edge.thresholds_version, edge.score) == (
         LinkState.SUGGESTED,
-        "DEMOTED",
+        2,
+        Decimal("85.5"),
     )
-    assert all(e.state is LinkState.AUTO for e in m.links.edges() if e.entity_type.value == "PHONE")
+    assert [(r.link_id, r.from_state, r.to_state, r.reason_code) for r in result.transitions] == [
+        (phone.link_id, LinkState.AUTO, LinkState.SUGGESTED, "DEMOTED"),
+        (edge.link_id, LinkState.AUTO, LinkState.SUGGESTED, "DEMOTED"),
+    ]
+    assert [g.gate for g in m.links.get(phone.link_id).gates_failed] == ["G1"]  # type: ignore[union-attr]
 
 
 def test_a_confirmed_link_is_untouched_by_a_rerun() -> None:

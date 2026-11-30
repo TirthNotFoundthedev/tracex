@@ -97,7 +97,7 @@ def test_a_transposed_phone_is_suggested_at_55_never_high() -> None:
         Decimal("55.0"),
         Band.MEDIUM,
     )
-    assert kinds(link) == {"PHONE_TRANSPOSED"} and gates(link) == ["G1"]
+    assert kinds(link) == {"PHONE_TRANSPOSED"} and gates(link) == ["G1", "G3"]
     [item] = link.evidence["support"][0]["items"]
     assert item["params"] == {"value_a": "9000081914", "value_b": "9000081194"}
     assert [(s["case_id"], s["document_id"], s["line"]) for s in item["sources"]] == [

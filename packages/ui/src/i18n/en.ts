@@ -139,6 +139,47 @@ export const en = {
   "match.modifier.trap_identifier":
     "This {id_label} is used by more than one person, so it counts for less.",
 
+  "match.evidence.id_same_owner":
+    "In both cases this {id_label} is tied to the same name: {name_a} ({how_a} in {case_a}) and {name_b} ({how_b} in {case_b}).",
+  "match.gate.id_single_signal":
+    "Needs officer review: the number matches, but nothing else in the two cases agrees strongly enough yet.",
+  "match.gate.low_extraction.record":
+    "Needs officer review: {record} in case {case} is written as unclear or unverified.",
+  "match.check.owner_names.agree":
+    "Checked the names tied to this number in each case: they agree.",
+  "match.check.owner_names.differ":
+    "Checked the names tied to this number in each case: they differ. One number can be used by different people.",
+  "match.check.owner_names.conflict":
+    "Checked the names tied to this number in each case: the names agree, but other facts about these people do not.",
+  "match.check.owner_names.no_data":
+    "Could not compare names: no name is tied to this number in one or both cases.",
+  "match.check.bank.found": "Checked the bank: the banks differ.",
+  "match.check.bank.none": "Checked the bank: the same bank in both cases.",
+  "match.check.bank.no_data": "Could not check the bank: it is not written in one or both cases.",
+  "match.check.dob.found": "Checked dates of birth: they do not match.",
+  "match.check.dob.none": "Checked dates of birth: they match.",
+  "match.check.dob.no_data": "Could not check dates of birth: not written in one or both cases.",
+  "match.check.age.found": "Checked ages: they do not fit.",
+  "match.check.age.none": "Checked ages: they fit.",
+  "match.check.age.no_data": "Could not check ages: not written in one or both cases.",
+  "match.check.gender.found": "Checked gender: it is recorded differently.",
+  "match.check.gender.none": "Checked gender: it is recorded the same.",
+  "match.check.gender.no_data": "Could not check gender: not written in one or both cases.",
+  "match.check.relative_name.found": "Checked father's (or relative's) names: they differ.",
+  "match.check.relative_name.none": "Checked father's (or relative's) names: nothing disagrees.",
+  "match.check.relative_name.no_data":
+    "Could not check father's (or relative's) names: not written in one or both cases.",
+  "match.check.trap_identifier.found":
+    "Checked if a number or account is used by several people: it is, so it counts for less.",
+  "match.check.trap_identifier.none":
+    "Checked if a number or account is used by several people: no sign of that.",
+  "match.check.legible.found":
+    "Checked that the records are clear: one or both are written as unclear or unverified.",
+  "match.check.legible.none": "Checked that the records are clear: they are.",
+  "match.check.cluster.found":
+    "Checked the other links of these records: some do not fit together.",
+  "match.check.cluster.none": "Checked the other links of these records: nothing conflicts.",
+
   "graph.canvasLabel":
     "Network picture: {nodes} items and {links} links. Use Tab to move between items. Choose Show as list for a text version.",
   "graph.empty": "Nothing to show yet. Search for a person, phone number, account or vehicle.",

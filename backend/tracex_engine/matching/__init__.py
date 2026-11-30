@@ -1,6 +1,6 @@
 """Cross-case matching: blocking, evidence, SAME_AS edges, runs and decisions.
 
-Spec: docs/specs/engine-matching.md (ruleset `engine-matching/1.1`). Tier 1 (exact)
+Spec: docs/specs/engine-matching.md (ruleset `engine-matching/1.2`). Tier 1 (exact)
 evidence, the exact opposing checks, every gate, SAME_AS edges with the D37 rerun rules and
 human decisions are built in; Tier 2 and Tier 3 evidence come from the default
 `EvidenceProvider`s, and `pending_seams` names any catalogue item not produced yet.

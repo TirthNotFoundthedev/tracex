@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://tracex.invalid/contracts/explanation.schema.json",
   "title": "TraceX link explanation payload",
-  "description": "Why two entities were linked (docs/specs/engine-matching.md section 7). Carries codes, numbers, ids and values only: no wording. Clients render every line from template_key plus params; wording lives in the shared i18n files (en, hi). Produced by the engine, stored on the link, served by GET /links/{link_id}/explanation after the access check. Invariant, tested by exact decimal equality: sum(support[].subtotal) + sum(against[].contribution) + clamp_adjustment.value = score, where subtotal = raw + cap_adjustment.value. A non-numeric `weight` never occurs; a veto item carries weight 0 and contribution 0. Identifier values in params may be masked by the API (masking rules are the API's, see docs/architecture.md); the schema treats them as opaque strings. Tiers with no items may be omitted (an identifier pair has tiers 1 and 2 at most; AC-02 has only tier 1), so clients must not expect three tier blocks. When the caller may not read the source lines of a case, the API masks PHONE and ACCOUNT values in every param, `raw_text` and `normalized`, and sets `masked` true; the full value then appears nowhere in the payload (access spec section 4.1).",
+  "description": "Why two entities were linked (docs/specs/engine-matching.md section 7). Carries codes, numbers, ids and values only: no wording. Clients render every line from template_key plus params; wording lives in the shared i18n files (en, hi). Produced by the engine, stored on the link, served by GET /links/{link_id}/explanation after the access check. Invariant, tested by exact decimal equality: sum(support[].subtotal) + sum(against[].contribution) + clamp_adjustment.value = score, where subtotal = raw + cap_adjustment.value. A non-numeric `weight` never occurs; a veto item carries weight 0 and contribution 0. Identifier values in params may be masked by the API (masking rules are the API's, see docs/architecture.md); the schema treats them as opaque strings. Tiers with no items may be omitted (an identifier pair has tiers 1 and 2 at most; AC-02 has only tier 1), so clients must not expect three tier blocks. When the caller may not read the source lines of a case, the API masks PHONE and ACCOUNT values in every param, `raw_text` and `normalized`, and sets `masked` true; the full value then appears nowhere in the payload (access spec section 4.1). Ruleset engine-matching/1.2 adds `checks` (what was looked at, found or not, and what could not be checked) and the record indices of a failed G5; payloads stored under 1.1 carry neither, so both are optional.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -121,6 +121,13 @@
     "masked": {
       "type": "boolean",
       "description": "Added by the API, never by the engine: true when any value in this payload was masked."
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/check"
+      },
+      "description": "Every check of this entity type that ran, in a fixed order (engine-matching spec section 7). A check never changes the score. Facts about one record are in `sides`; the API drops the side of a record whose case the viewer may not see, and drops a check whose outcome depends on that record unless the outcome is FOUND or AGREE (which an item or failed gate already shows). Side sources are lines of that record's own case and are not part of the cited-line set."
     }
   },
   "allOf": [
@@ -354,7 +361,8 @@
           "const": "G3"
         },
         "template_key": {
-          "const": "match.gate.single_tier"
+          "enum": ["match.gate.single_tier", "match.gate.id_single_signal"],
+          "description": "match.gate.id_single_signal on PHONE, ACCOUNT and VEHICLE links (ruleset 1.2), match.gate.single_tier on PERSON links."
         }
       }
     },
@@ -381,6 +389,16 @@
         },
         "template_key": {
           "const": "match.gate.low_extraction"
+        },
+        "records": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "enum": [0, 1]
+          },
+          "description": "Indices into `records` of the records written as unclear or unverified (ruleset 1.2). Absent on payloads stored under 1.1."
         }
       }
     },
@@ -557,6 +575,9 @@
         },
         {
           "$ref": "#/$defs/i_phone_transposed"
+        },
+        {
+          "$ref": "#/$defs/i_id_same_owner"
         },
         {
           "$ref": "#/$defs/i_shared_phone"
@@ -1316,6 +1337,120 @@
             }
           ],
           "description": "DEMOTED, PROMOTED, WITHDRAWN for engine transitions; null for a first creation or a human decision."
+        }
+      }
+    },
+    "p_id_same_owner": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id_label", "name_a", "how_a", "case_a", "name_b", "how_b", "case_b"],
+      "properties": {
+        "id_label": {
+          "$ref": "#/$defs/id_label_code"
+        },
+        "name_a": {
+          "type": "string"
+        },
+        "how_a": {
+          "$ref": "#/$defs/attribution_code"
+        },
+        "case_a": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name_b": {
+          "type": "string"
+        },
+        "how_b": {
+          "$ref": "#/$defs/attribution_code"
+        },
+        "case_b": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "i_id_same_owner": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/item_base"
+        }
+      ],
+      "properties": {
+        "kind": {
+          "const": "ID_SAME_OWNER"
+        },
+        "template_key": {
+          "const": "match.evidence.id_same_owner"
+        },
+        "params": {
+          "$ref": "#/$defs/p_id_same_owner"
+        },
+        "contribution": {
+          "minimum": 0
+        }
+      },
+      "unevaluatedProperties": false,
+      "description": "Ruleset 1.2: the second signal for one identical identifier value. Each case ties the identifier (owns or registered to) to a party whose names agree. Tier 2 of an identifier pair."
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["check", "outcome", "template_key", "sides"],
+      "properties": {
+        "check": {
+          "enum": [
+            "OWNER_NAMES",
+            "BANK",
+            "DOB",
+            "AGE",
+            "GENDER",
+            "RELATIVE_NAME",
+            "TRAP_IDENTIFIER",
+            "LEGIBLE",
+            "CLUSTER"
+          ]
+        },
+        "outcome": {
+          "enum": ["FOUND", "NONE", "AGREE", "DIFFER", "CONFLICT", "NO_DATA"],
+          "description": "FOUND: something was found (an item or failed gate says what). NONE: looked, nothing found. AGREE / DIFFER: owner names (DIFFER never lowers the score). CONFLICT: owner names agree but other facts about those people (DOB, gender, age) clearly disagree. NO_DATA: one or both records do not state the fact."
+        },
+        "template_key": {
+          "type": "string",
+          "pattern": "^match\\.check\\.[a-z_]+\\.[a-z_]+$",
+          "description": "match.check.<check>.<outcome>, lower case."
+        },
+        "sides": {
+          "type": "array",
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/check_side"
+          }
+        }
+      }
+    },
+    "check_side": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record", "values", "sources"],
+      "properties": {
+        "record": {
+          "enum": [0, 1],
+          "description": "Index into `records`."
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Values this record states for the check (owner names). Empty for NO_DATA and LEGIBLE sides."
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/source"
+          },
+          "description": "Lines of this record's own case; may be empty."
         }
       }
     }

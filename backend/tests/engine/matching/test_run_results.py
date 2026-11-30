@@ -98,7 +98,9 @@ def test_created_by_state_counts_new_edges_only() -> None:
     first = m.run_matching(input_case_ids=(), triggered_by=ADMIN)
     again = m.run_matching(input_case_ids=(), triggered_by=ADMIN)
 
-    assert first.run.created_by_state == {"AUTO": 4, "SUGGESTED": 0}
+    # Ruleset 1.2: phone 9000014471 (owner agrees) and the person are AUTO; the two UPI phones
+    # have no second signal and are SUGGESTED.
+    assert first.run.created_by_state == {"AUTO": 2, "SUGGESTED": 2}
     assert again.run.created_by_state == {"AUTO": 0, "SUGGESTED": 0}
 
 

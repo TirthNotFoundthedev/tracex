@@ -17,9 +17,9 @@ from datakit.seed import case_assignments_csv
 from datakit.text import BANNER
 
 # 1.1: distinct noise names per case (G-17), scorer report gains `deferred`.
-KIT_VERSION = "data-kit/1.1"
+KIT_VERSION = "data-kit/1.2"
 DEFAULT_SEED = 20260401
-RULESET_VERSION = "engine-matching/1.1"
+RULESET_VERSION = "engine-matching/1.2"
 SCHEMA_VERSION = "data-kit-gt/1"
 BATCH_ORDER = ("b01", "b02")
 

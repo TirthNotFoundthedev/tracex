@@ -8,6 +8,8 @@ Blocking keys (candidate pairs, spec section 2):
 
 Evidence items:
     PHONE_TRANSPOSED                phones equal except one adjacent pair of digits swapped
+    ID_SAME_OWNER                   identical identifier values tied in each case to a party
+                                    whose names agree (owners.py; ruleset 1.2)
     PER_NAME_SIM, PER_RELATIVE_NAME, PER_DOB_MATCH, PER_AGE_CLOSE, PER_LOCALITY, PER_NEAR_PHONE
     ORG_NAME_SIM, and PER_LOCALITY for organisations
     PER_AGE_CONFLICT, PER_RELATIVE_CONFLICT (opposing)
@@ -34,6 +36,7 @@ from tracex_engine.matching.blocking import Candidates, Pair
 from tracex_engine.matching.corpus import Corpus, source_of
 from tracex_engine.matching.evidence import Context
 from tracex_engine.matching.names import is_placeholder
+from tracex_engine.matching.owners import owner_match
 from tracex_engine.normalize.facts import (
     CLOSE_AGE_YEARS,
     CONFLICT_AGE_YEARS,
@@ -55,9 +58,14 @@ from tracex_engine.normalize.similarity import (
     org_name_similarity,
     token_is_common,
 )
-from tracex_engine.scoring import EvidenceItem, Severity, Source
+from tracex_engine.scoring import EvidenceItem, Modifier, Severity, Source
 from tracex_engine.scoring.evidence import ParamValue
-from tracex_engine.scoring.ruleset import ATTRIBUTION_FACTOR, MIN_CONFIDENCE
+from tracex_engine.scoring.ruleset import (
+    ATTRIBUTION_FACTOR,
+    IDENTIFIER_TYPES,
+    MIN_CONFIDENCE,
+    TRAP_FACTOR,
+)
 
 ONE = Decimal("1.0")
 NAME_SIM_MIN = Decimal("0.80")
@@ -173,8 +181,9 @@ class Tier2Provider:
 
     def items(self, ctx: Context, a: Entity, b: Entity) -> Sequence[EvidenceItem]:
         corpus = ctx.corpus
-        if a.type is EntityType.PHONE:
-            return self._phone_items(corpus, a, b)
+        if a.type in IDENTIFIER_TYPES:
+            items = self._phone_items(corpus, a, b) if a.type is EntityType.PHONE else []
+            return items + self._same_owner_items(ctx, a, b)
         if a.type is EntityType.PERSON:
             if _linkable(corpus, a.entity_id) and _linkable(corpus, b.entity_id):
                 return self._person_items(ctx, a, b)
@@ -188,6 +197,35 @@ class Tier2Provider:
         sources = _cited(*corpus.sources(a.entity_id), *corpus.sources(b.entity_id))
         params = {"value_a": a.normalized, "value_b": b.normalized}
         return [EvidenceItem("PHONE_TRANSPOSED", ONE, params, sources)]
+
+    def _same_owner_items(self, ctx: Context, a: Entity, b: Entity) -> list[EvidenceItem]:
+        """ID_SAME_OWNER: the second signal for one identical identifier value."""
+        if a.normalized != b.normalized:
+            return []
+        corpus = ctx.corpus
+        match = owner_match(corpus, a, b, self._frequent_keys(corpus))
+        if match is None:
+            return []
+        codes = sorted(ctx.flags.get((a.type, a.normalized), frozenset()))
+        trap = TRAP_FACTOR if codes else ONE
+        params: dict[str, ParamValue] = {
+            "id_label": a.type.value,
+            "name_a": match.name_a,
+            "how_a": match.tie_a.code,
+            "case_a": a.case_id,
+            "name_b": match.name_b,
+            "how_b": match.tie_b.code,
+            "case_b": b.case_id,
+        }
+        return [
+            EvidenceItem(
+                "ID_SAME_OWNER",
+                match.name_strength * match.factor * trap,
+                params,
+                _cited(match.tie_a.source, match.tie_b.source),
+                modifiers=tuple(Modifier(c) for c in codes),
+            )
+        ]
 
     def _person_items(self, ctx: Context, a: Entity, b: Entity) -> list[EvidenceItem]:
         corpus = ctx.corpus

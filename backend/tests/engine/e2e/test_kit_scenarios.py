@@ -73,6 +73,9 @@ def test_ac16_undo_keeps_everything_and_splits_the_person_cluster(kit: Path) -> 
 
 
 def test_ac18_raised_high_min_demotes_the_person_link_and_keeps_the_phones(kit: Path) -> None:
+    """Ruleset 1.2: the C-101~C-201 phones stay where they were (9000014471 at 87.5 drops below
+    the raised high_min of 90 too and is demoted, the others were SUGGESTED already); the
+    person link is demoted and keeps its SHARED_PHONE item."""
     m = fresh_b01(kit)
     person = edge(m, "PERSON", "C-101", "C-201")
 
@@ -91,7 +94,8 @@ def test_ac18_raised_high_min_demotes_the_person_link_and_keeps_the_phones(kit: 
         for e in m.links.edges()
         if e.entity_type.value == "PHONE" and {e.case_a, e.case_b} == {"C-101", "C-201"}
     ]
-    assert phones and all(e.state is A for e in phones)
+    assert phones and all(e.state is S for e in phones)
+    assert demoted.score == person.score
 
 
 def test_ac23_reruns_repeat_the_first_run(kit: Path) -> None:

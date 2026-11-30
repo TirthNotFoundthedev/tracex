@@ -36,6 +36,7 @@ from tracex_api.policy import ROLES, can_read_user
 from tracex_api.routers.auth import user_out
 from tracex_api.views import as_uuid, page_slice
 from tracex_engine.matching import ThresholdsError
+from tracex_engine.scoring import RULESET_VERSION
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -315,7 +316,7 @@ def start_run(ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]:
         (
             uuid.UUID(run_id), now, uuid.UUID(ctx.me.user_id),
             [uuid.UUID(c) for c in case_ids], [b["id"] for b in rows],
-            "engine-matching/1.1", limits.version,
+            RULESET_VERSION, limits.version,
         ),
     )  # fmt: skip
     ctx.audit(
