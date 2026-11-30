@@ -17,6 +17,7 @@ export const hi: Record<keyof typeof en, string> = {
   "nav.breadcrumbLabel": "आप यहाँ हैं",
   "nav.mainLabel": "मुख्य भाग",
   "nav.openRow": "खोलें",
+  "nav.openRowFor": "{name} खोलें",
 
   "strength.strong": "पक्का मिलान",
   "strength.possible": "संभावित मिलान। कृपया जाँचें।",

@@ -368,7 +368,7 @@ test("many rejected rows still make no per-row call", async () => {
     }),
   );
   const { calls } = open(queue({ REJECTED: rows }), "en", "/review?show=rejected");
-  await waitFor(() => expect(screen.getAllByRole("button", { name: "Open" }).length).toBe(50));
+  await waitFor(() => expect(screen.getAllByRole("button", { name: /^Open/ }).length).toBe(50));
   expect(linkCalls(calls)).toEqual([]);
 });
 
@@ -386,7 +386,7 @@ test("opening a rejected link makes one link call and shows who, when and why in
     "/review?show=rejected",
   );
   await screen.findAllByText("24/118");
-  fireEvent.click(button("Open"));
+  fireEvent.click(button(/^Open/));
   expect(
     await screen.findByText("Rejected by Meena Rao (Investigating officer) on 12 Mar 2026"),
   ).toBeTruthy();
@@ -445,7 +445,7 @@ test("opening a possible match shows the explanation panel in the fixed order, d
     [`GET /links/${LINK}/explanation`]: json(200, explanation()),
   });
   await screen.findAllByText("24/118");
-  fireEvent.click(screen.getAllByRole("button", { name: "Open" })[0] as HTMLElement);
+  fireEvent.click(screen.getAllByRole("button", { name: /^Open/ })[0] as HTMLElement);
   expect(await screen.findByText("Please check this link")).toBeTruthy();
   expect(window.location.pathname).toBe(`/review/${LINK}`);
   expect(screen.getByText("Link 1 of 2")).toBeTruthy();
@@ -474,7 +474,7 @@ test("only Confirm is primary; Reject, Next one and Back are secondary", async (
     [`GET /links/${LINK}/explanation`]: json(200, explanation()),
   });
   await screen.findAllByText("24/118");
-  fireEvent.click(screen.getAllByRole("button", { name: "Open" })[0] as HTMLElement);
+  fireEvent.click(screen.getAllByRole("button", { name: /^Open/ })[0] as HTMLElement);
   await screen.findByText("Please check this link");
   expect(button("Confirm they are the same").getAttribute("data-variant")).toBe("primary");
   for (const name of ["Reject this link", "Next one", "Back to the list"]) {
@@ -493,7 +493,7 @@ test("Confirm, then Yes, confirm, sends the state the officer saw", async () => 
     ),
   });
   await screen.findAllByText("24/118");
-  fireEvent.click(screen.getAllByRole("button", { name: "Open" })[0] as HTMLElement);
+  fireEvent.click(screen.getAllByRole("button", { name: /^Open/ })[0] as HTMLElement);
   await screen.findByText("Please check this link");
   fireEvent.click(button("Confirm they are the same"));
   fireEvent.click(button("Yes, confirm"));
@@ -514,7 +514,7 @@ test("Reject needs a reason of 3 to 1000 characters and sends expected_state", a
     ),
   });
   await screen.findAllByText("24/118");
-  fireEvent.click(button("Open"));
+  fireEvent.click(button(/^Open/));
   await screen.findByText("Please check this link");
   fireEvent.click(button("Reject this link"));
   expect(screen.getByText("Reject this link?")).toBeTruthy();
@@ -548,7 +548,7 @@ test("No, go back leaves the reject step with nothing sent", async () => {
     [`GET /links/${LINK}/explanation`]: json(200, explanation()),
   });
   await screen.findAllByText("24/118");
-  fireEvent.click(button("Open"));
+  fireEvent.click(button(/^Open/));
   await screen.findByText("Please check this link");
   fireEvent.click(button("Reject this link"));
   fireEvent.click(button("No, go back"));
@@ -868,7 +868,7 @@ test("the list shows Show more past the first page", async () => {
   });
   await screen.findAllByText("24/118");
   fireEvent.click(button("Show more"));
-  await waitFor(() => expect(screen.getAllByRole("button", { name: "Open" }).length).toBe(2));
+  await waitFor(() => expect(screen.getAllByRole("button", { name: /^Open/ }).length).toBe(2));
 });
 
 test("Next one opens the following link in the list", async () => {
@@ -880,7 +880,7 @@ test("Next one opens the following link in the list", async () => {
     [`GET /links/${LINK2}/explanation`]: json(200, explanation({ link_id: LINK2 })),
   });
   await screen.findAllByText("24/118");
-  fireEvent.click(screen.getAllByRole("button", { name: "Open" })[0] as HTMLElement);
+  fireEvent.click(screen.getAllByRole("button", { name: /^Open/ })[0] as HTMLElement);
   await screen.findByText("Link 1 of 2");
   fireEvent.click(button("Next one"));
   expect(await screen.findByText("Link 2 of 2")).toBeTruthy();
@@ -898,7 +898,7 @@ test("the page and the panel read in Hindi", async () => {
   );
   expect(await screen.findByRole("button", { name: "प्रतीक्षा में (1)" })).toBeTruthy();
   expect(screen.getByText(t("queue.show", "hi"))).toBeTruthy();
-  fireEvent.click(screen.getAllByRole("button", { name: "खोलें" })[0] ?? button("Open"));
+  fireEvent.click(screen.getAllByRole("button", { name: /खोलें$/ })[0] ?? button(/^Open/));
   expect(await screen.findByText("कृपया इस लिंक को जाँचें")).toBeTruthy();
   expect(t("queue.panel.possible", "hi")).not.toBe(t("queue.panel.possible", "en"));
   expect(screen.getByRole("button", { name: t("queue.confirm", "hi") })).toBeTruthy();
@@ -1002,7 +1002,7 @@ test("a late Show more answer for an earlier filter is not added to the new list
   await screen.findAllByText("24/118");
   await act(async () => release());
   expect(screen.queryByText("LATE/1")).toBeNull();
-  expect(screen.getAllByRole("button", { name: "Open" }).length).toBe(1);
+  expect(screen.getAllByRole("button", { name: /^Open/ }).length).toBe(1);
 });
 
 test("when Show more fails the loaded rows stay and the failure shows under them", async () => {
@@ -1025,10 +1025,10 @@ test("when Show more fails the loaded rows stay and the failure shows under them
   expect(
     await screen.findByText("The system is paused for a safety check. Try again later."),
   ).toBeTruthy();
-  expect(screen.getAllByRole("button", { name: "Open" }).length).toBe(1);
+  expect(screen.getAllByRole("button", { name: /^Open/ }).length).toBe(1);
   failing = false;
   fireEvent.click(button("Try again"));
-  await waitFor(() => expect(screen.getAllByRole("button", { name: "Open" }).length).toBe(2));
+  await waitFor(() => expect(screen.getAllByRole("button", { name: /^Open/ }).length).toBe(2));
   expect(
     screen.queryByText("The system is paused for a safety check. Try again later."),
   ).toBeNull();
@@ -1072,7 +1072,7 @@ test("Back from a link keeps the Type, Area and waiting-time filters", async () 
   fireEvent.change(screen.getByLabelText("Area"), { target: { value: DISTRICT } });
   fireEvent.click(screen.getByLabelText("Waiting more than 7 days"));
   await waitFor(() => expect(window.location.search).toContain("old=1"));
-  fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Open/ }));
   await screen.findByText("Please check this link");
   fireEvent.click(button("Back to the list"));
   await screen.findAllByText("24/118");
@@ -1283,10 +1283,10 @@ test("a waiting link in the high band reads Strong match, one in the medium band
   const rows = within(table).getAllByRole("row");
   const high = rows.find((r) => r.textContent?.includes("100")) as HTMLElement;
   const medium = rows.find((r) => r.textContent?.includes("45")) as HTMLElement;
-  expect(within(high).getByText("Strong match")).toBeTruthy();
-  expect(within(high).queryByText(/Possible match/)).toBeNull();
-  expect(within(medium).getByText(/Possible match/)).toBeTruthy();
-  expect(within(medium).queryByText("Strong match")).toBeNull();
+  expect(within(high).getByText("Strong")).toBeTruthy();
+  expect(within(high).queryByText(/Possible/)).toBeNull();
+  expect(within(medium).getByText(/Possible/)).toBeTruthy();
+  expect(within(medium).queryByText("Strong")).toBeNull();
 });
 
 test("the opened link of a waiting high-band pair is headed by its strength, with Confirm still offered", async () => {
@@ -1296,7 +1296,7 @@ test("the opened link of a waiting high-band pair is headed by its strength, wit
     [`GET /links/${LINK}/explanation`]: json(200, explanation()),
   });
   await screen.findAllByText("24/118");
-  fireEvent.click(screen.getAllByRole("button", { name: "Open" })[0] as HTMLElement);
+  fireEvent.click(screen.getAllByRole("button", { name: /^Open/ })[0] as HTMLElement);
   expect(await screen.findByText("Why these are linked")).toBeTruthy();
   expect(screen.queryByText("Please check this link")).toBeNull();
   expect(screen.getByRole("button", { name: /Confirm/ })).toBeTruthy();
@@ -1380,4 +1380,101 @@ test("an opened confirmed medium-band link shows the made-link wording, not Poss
   expect(await screen.findByText("Why these are linked")).toBeTruthy();
   expect(screen.getByText("Strong match")).toBeTruthy();
   expect(screen.queryByText("Please check this link")).toBeNull();
+});
+
+// ---- T-010: priority, explained levels, shorter rows
+
+/** The list read is the one call that sorts; the count reads only ask for one row. The page size is not asserted. */
+function listCall(urls: URL[]) {
+  return urls.find((u) => u.searchParams.has("sort"));
+}
+
+function watched(rows: unknown[]) {
+  const urls: URL[] = [];
+  const routes: Routes = {
+    "GET /review-queue": ({ url }) => {
+      urls.push(new URL(url));
+      return json(200, { items: rows, next_cursor: null, total: rows.length });
+    },
+    "GET /jurisdictions": places,
+  };
+  return { urls, routes };
+}
+
+test("the waiting list opens with the strongest links first (T-010)", async () => {
+  const { urls, routes } = watched([item()]);
+  open(routes);
+  await screen.findAllByText("24/118");
+  const asked = listCall(urls);
+  expect(asked?.searchParams.get("sort")).toBe("score");
+  expect(asked?.searchParams.get("order")).toBe("desc");
+});
+
+test("a line says how the list is sorted, and follows a click on another column (T-010)", async () => {
+  open(watched([item()]).routes);
+  expect(await screen.findByText("Sorted by strength: strongest first.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Sort by Waiting since" }));
+  expect(await screen.findByText("Sorted by waiting time: longest waiting first.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Sort by Waiting since" }));
+  expect(await screen.findByText("Sorted by waiting time: newest first.")).toBeTruthy();
+});
+
+test("the two levels are explained in words above the list (T-010)", async () => {
+  open(watched([item()]).routes);
+  await screen.findAllByText("24/118");
+  expect(
+    screen.getByText(
+      "Strong match: the system joined these items itself. Possible match: a person must check the link. The score runs from 0 to 100.",
+    ),
+  ).toBeTruthy();
+});
+
+test("the sort line and the level words are in Hindi too (T-010)", async () => {
+  open(watched([item()]).routes, "hi");
+  await screen.findAllByText("24/118");
+  expect(screen.getByText(t("queue.sorted.strength.down", "hi"))).toBeTruthy();
+  expect(screen.getByText(t("queue.levels", "hi"))).toBeTruthy();
+});
+
+test("decided lists do not show the strength line (T-010)", async () => {
+  open(queue({ REJECTED: [rejectedRow()] }), "en", "/review?show=rejected");
+  await screen.findAllByText("24/118");
+  expect(screen.queryByText(/^Sorted by/)).toBeNull();
+});
+
+test("the main reason is one clipped line with the full words on hover (T-010)", async () => {
+  open(watched([item()]).routes);
+  await screen.findAllByText("24/118");
+  const clipped = document.querySelector("td .admin-cell-clip");
+  expect(clipped).not.toBeNull();
+  expect(clipped?.getAttribute("title")).toBe(clipped?.textContent);
+});
+
+test("every Open button on the queue has its own name, also for two links about one phone (T-018)", async () => {
+  const rows = [
+    item({ link_id: LINK, ends: [end(1, "C-101"), end(2, "C-201")] }),
+    item({ link_id: LINK2, ends: [end(1, "C-102"), end(2, "C-202")] }),
+  ];
+  open(watched(rows).routes);
+  await screen.findAllByText("C-101");
+  const names = screen
+    .getAllByRole("button", { name: /^Open link/ })
+    .map((b) => b.getAttribute("aria-label"));
+  expect(names).toHaveLength(2);
+  expect(new Set(names).size).toBe(2);
+  expect(names[0]).toBe("Open link: Phone number 90000 14471, C-101 and C-201");
+});
+
+test("Hindi Open names are unique and end with the Hindi word (T-018)", async () => {
+  const rows = [
+    item({ link_id: LINK, ends: [end(1, "C-101"), end(2, "C-201")] }),
+    item({ link_id: LINK2, ends: [end(1, "C-102"), end(2, "C-202")] }),
+  ];
+  open(watched(rows).routes, "hi");
+  await screen.findAllByText("C-101");
+  const names = screen
+    .getAllByRole("button", { name: /खोलें$/ })
+    .map((b) => b.getAttribute("aria-label"));
+  expect(names.length).toBeGreaterThanOrEqual(2);
+  expect(new Set(names).size).toBe(names.length);
 });

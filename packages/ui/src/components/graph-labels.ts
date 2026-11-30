@@ -19,6 +19,7 @@ const LABEL_H = 20;
 const WORD_H = 20;
 const SHAPE_HALF = 30;
 const PAD = 3;
+const BOX_PAD = 4;
 
 /** A label longer than this is cut with an ellipsis; the full name stays in the title and the list. */
 export const LABEL_MAX_CHARS = 20;
@@ -42,6 +43,12 @@ export function labelRect(p: GraphPoint, label: string, restricted: boolean): Re
   const baseline = p.y + (restricted ? 42 : 46);
   const half = labelHalfWidth(label);
   return { x: p.x - half, y: baseline - LABEL_H + 5, w: half * 2, h: LABEL_H };
+}
+
+/** Paper box behind a drawn label, in the node's own coordinates: the label rectangle plus side padding. */
+export function labelBox(label: string, restricted: boolean): Rect {
+  const r = labelRect({ x: 0, y: 0 }, label, restricted);
+  return { x: r.x - BOX_PAD, y: r.y, w: r.w + BOX_PAD * 2, h: r.h };
 }
 
 function shapeRect(p: GraphPoint): Rect {

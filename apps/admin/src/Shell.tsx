@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { AdminApi } from "./api";
 import { messageKeyFor, type FailureResult } from "./api/resultKeys";
 import type { components } from "./api/schema";
+import { areaWords, type AreaNames } from "./areaWords";
 import { t, type Language } from "./i18n";
 import { entryForPath, graphEntryForPath, navFor } from "./nav";
 import { usePath } from "./router";
@@ -21,7 +22,7 @@ type User = components["schemas"]["User"];
 
 type Me =
   | { state: "loading" }
-  | { state: "ready"; user: User; areaName: string | undefined }
+  | { state: "ready"; user: User; names: AreaNames }
   | { state: "failed"; result: FailureResult };
 
 interface ShellProps {
@@ -57,16 +58,24 @@ export function Shell({ api, lang, onLanguageChange, onSignOutChosen }: ShellPro
       return;
     }
     const user = result.data;
-    let areaName: string | undefined;
-    if (user.district_id) {
+    // The area words come from the one helper the Users list and Approvals also use.
+    const districts = new Map<string, string>();
+    const states = new Map<string, string>();
+    const coverage = user.coverage;
+    const lists =
+      (coverage?.state_ids.length ?? 0) + (coverage?.district_ids.length ?? 0) > 0 &&
+      coverage?.all_states !== true;
+    if (user.district_id || lists) {
       const places = await api.client.listJurisdictions();
       if (places.kind === "ok") {
-        areaName = places.data.items
-          .flatMap((state) => state.districts)
-          .find((district) => district.district_id === user.district_id)?.name;
+        for (const state of places.data.items) {
+          states.set(state.state_id, state.name);
+          for (const district of state.districts)
+            districts.set(district.district_id, district.name);
+        }
       }
     }
-    setMe({ state: "ready", user, areaName });
+    setMe({ state: "ready", user, names: { districts, states } });
   }, [api]);
 
   useEffect(() => {
@@ -111,10 +120,15 @@ export function Shell({ api, lang, onLanguageChange, onSignOutChosen }: ShellPro
     );
   }
 
-  const area = me.areaName ?? (me.user.district_id ? undefined : t("shell.noArea", lang));
+  // The same words as the Users list and Approvals: they all call areaWords.
+  const area = areaWords(
+    { districtId: me.user.district_id, coverage: me.user.coverage },
+    me.names,
+    lang,
+  ).text;
   const header = {
     userName: me.user.display_name,
-    ...(area ? { jurisdiction: area } : {}),
+    jurisdiction: area,
     onSignOut: signOut,
   };
 
