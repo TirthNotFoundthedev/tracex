@@ -992,7 +992,7 @@ test("reissue: a user who already has a password gets a plain answer", async () 
   fireEvent.click(screen.getByRole("button", { name: "Yes, send for approval" }));
   expect(
     await screen.findByText(
-      "A new setup code is only for a user who is turned on and has not set a password yet. Nothing was sent.",
+      "This user cannot get a new code. A code is only for a user who is on and has no password yet. Nothing was sent.",
     ),
   ).toBeTruthy();
 });

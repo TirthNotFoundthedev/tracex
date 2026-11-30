@@ -257,8 +257,7 @@ export const hi: Record<keyof typeof en, string> = {
   "approvals.change.setupReissue": "{name} के लिए नया सेटअप कोड",
   "approvals.setup.title": "{name} के लिए सेटअप कोड",
   "approvals.setup.label": "सेटअप कोड",
-  "approvals.setup.once":
-    "यह कोड दोबारा नहीं दिखाया जाएगा। इसे अभी {name} को भेजें। इसकी कोई प्रति न रखें।",
+  "approvals.setup.once": "यह कोड दोबारा नहीं दिखाया जाएगा। इसे कॉपी करें और अभी {name} को भेजें।",
   "approvals.setup.valid": "{date} तक मान्य।",
   "approvals.setup.reissueNote": "पुराना कोड अब काम नहीं करेगा।",
   "approvals.setup.copy": "कोड कॉपी करें",
@@ -326,7 +325,8 @@ export const hi: Record<keyof typeof en, string> = {
   "users.reissue.confirm":
     "{name} के लिए नया सेटअप कोड माँगें? इसे एक वरिष्ठ अधिकारी को मंज़ूर करना होगा। कोड केवल वही अधिकारी देखेगा।",
   "users.reissue.notNeeded":
-    "नया सेटअप कोड केवल उस उपयोगकर्ता के लिए है जो चालू है और जिसने अभी पासवर्ड नहीं बनाया। कुछ नहीं भेजा गया।",
+    "यह उपयोगकर्ता नया कोड नहीं पा सकता। नया कोड केवल उसके लिए है जो चालू है और जिसने अभी पासवर्ड नहीं बनाया। कुछ नहीं भेजा गया।",
+  "users.reissue.yes": "हाँ, मंज़ूरी के लिए भेजें",
   "users.reissue.waiting": "नए सेटअप कोड की माँग पहले से मंज़ूरी की प्रतीक्षा में है।",
   "users.readOnly": "उपयोगकर्ताओं में बदलाव का प्रस्ताव केवल एडमिन दे सकते हैं।",
   "users.error.area": "कृपया एक क्षेत्र चुनें।",

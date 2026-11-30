@@ -410,6 +410,7 @@ body {
   font-family: var(--font-mono);
   font-size: var(--text-md);
   font-weight: var(--weight-semibold);
-  overflow-wrap: anywhere;
+  /* Breaks only after a dash, never inside a group of four. */
+  overflow-wrap: normal;
   user-select: all;
 }

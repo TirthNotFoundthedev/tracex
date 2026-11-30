@@ -675,7 +675,7 @@ function UserForm({
           <p>{t("users.reissue.confirm", lang, { name: user.display_name })}</p>
           <div className="admin-actions">
             <Button variant="primary" icon="confirm" disabled={busy} onClick={reissue}>
-              {t("approvals.turnoff.yes", lang)}
+              {t("users.reissue.yes", lang)}
             </Button>
             <Button variant="secondary" disabled={busy} onClick={() => setStep("view")}>
               {t("confirm.no", lang)}

@@ -715,7 +715,7 @@ const withSetup = (base: Record<string, unknown>) =>
   json(200, {
     ...base,
     state: "APPROVED",
-    setup: { code: CODE, expires_at: "2026-03-15T14:05:00Z" },
+    setup: { code: CODE, expires_at: "2026-12-03T14:05:00Z" },
   });
 
 const districtList = json(200, {
@@ -755,11 +755,35 @@ test("approving a new user shows the setup code once, with its end date and a no
   await openChanges();
   await approveFirst("Add user Sunil Rao");
   expect(await screen.findByText(CODE)).toBeTruthy();
-  expect(screen.getByText(/Valid until 1[5-6] Mar 2026/)).toBeTruthy();
-  expect(screen.getByText(/will not be shown again/i)).toBeTruthy();
+  expect(screen.getByText(/Valid until [3-4] Dec 2026/)).toBeTruthy();
+  expect(
+    screen.getByText("This code will not be shown again. Copy it and send it to Sunil Rao now."),
+  ).toBeTruthy();
+  expect(document.body.textContent).not.toMatch(/do not keep a copy/i);
   expect(screen.getByRole("heading", { name: "Setup code for Sunil Rao" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Copy the code" })).toBeTruthy();
   expect(screen.getByText("You approved this change. It is now in effect.")).toBeTruthy();
+});
+
+test("after approving, focus moves to the setup code heading and the panel is scrolled into view", async () => {
+  const scroll = vi.fn();
+  Element.prototype.scrollIntoView = scroll;
+  seniorWith([createChange()], withSetup(createChange()));
+  await openChanges();
+  await approveFirst("Add user Sunil Rao");
+  const heading = await screen.findByRole("heading", { name: "Setup code for Sunil Rao" });
+  await waitFor(() => expect(document.activeElement).toBe(heading));
+  expect(scroll).toHaveBeenCalled();
+});
+
+test("the code has a visible label line, no aria-label, and a reissue note on its own line", async () => {
+  seniorWith([reissueChange()], withSetup(reissueChange()));
+  await openChanges();
+  await approveFirst("New setup code for Ravi Kumar");
+  const code = await screen.findByText(CODE);
+  expect(code.getAttribute("aria-label")).toBeNull();
+  expect(screen.getByText("Setup code")).toBeTruthy();
+  expect(screen.getByText("The old code no longer works.").tagName).toBe("P");
 });
 
 test("approving a reissue shows the new setup code with the user's name", async () => {
@@ -895,4 +919,5 @@ test("the setup code panel is in Hindi on a Hindi page", async () => {
   expect(document.body.textContent).toContain(
     t("approvals.setup.once", "hi", { name: "Sunil Rao" }),
   );
+  expect(document.body.textContent).toContain("3 दिसंबर 2026");
 });

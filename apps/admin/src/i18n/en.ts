@@ -254,8 +254,7 @@ export const en = {
   "approvals.change.setupReissue": "New setup code for {name}",
   "approvals.setup.title": "Setup code for {name}",
   "approvals.setup.label": "Setup code",
-  "approvals.setup.once":
-    "This code will not be shown again. Send it to {name} now. Do not keep a copy.",
+  "approvals.setup.once": "This code will not be shown again. Copy it and send it to {name} now.",
   "approvals.setup.valid": "Valid until {date}.",
   "approvals.setup.reissueNote": "The old code no longer works.",
   "approvals.setup.copy": "Copy the code",
@@ -325,7 +324,8 @@ export const en = {
   "users.reissue.confirm":
     "Ask for a new setup code for {name}? A senior officer must approve it. Only that officer sees the code.",
   "users.reissue.notNeeded":
-    "A new setup code is only for a user who is turned on and has not set a password yet. Nothing was sent.",
+    "This user cannot get a new code. A code is only for a user who is on and has no password yet. Nothing was sent.",
+  "users.reissue.yes": "Yes, send for approval",
   "users.reissue.waiting": "A new setup code is already waiting for approval.",
   "users.readOnly": "Only an administrator can propose changes to users.",
   "users.error.area": "Please choose an area.",

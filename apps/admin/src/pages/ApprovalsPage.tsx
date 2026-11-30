@@ -562,6 +562,13 @@ function SetupCodePanel({
   reissue: boolean;
 }) {
   const [copy, setCopy] = useState<"idle" | "done" | "failed">("idle");
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The Approve button is gone by now, so focus would be lost. The heading takes it: a screen reader
+  // reads the title, and the panel comes into view (on a phone it sits below the fold).
+  useEffect(() => {
+    heading.current?.focus();
+    heading.current?.scrollIntoView?.({ block: "start" });
+  }, []);
   const copyCode = async () => {
     try {
       await navigator.clipboard.writeText(setup.code);
@@ -572,17 +579,18 @@ function SetupCodePanel({
   };
   return (
     <section className="admin-setup" aria-labelledby="admin-setup-title">
-      <h3 id="admin-setup-title">{t("approvals.setup.title", lang, { name })}</h3>
+      <h3 id="admin-setup-title" ref={heading} tabIndex={-1}>
+        {t("approvals.setup.title", lang, { name })}
+      </h3>
       <p className="admin-body">
         <strong>{t("approvals.setup.once", lang, { name })}</strong>
       </p>
-      <code className="admin-setup__code" aria-label={t("approvals.setup.label", lang)}>
-        {setup.code}
-      </code>
+      <p className="admin-hint">{t("approvals.setup.label", lang)}</p>
+      <code className="admin-setup__code">{setup.code}</code>
       <p className="admin-body">
         {t("approvals.setup.valid", lang, { date: dateTime(setup.expires_at, lang) })}
-        {reissue ? ` ${t("approvals.setup.reissueNote", lang)}` : ""}
       </p>
+      {reissue ? <p className="admin-body">{t("approvals.setup.reissueNote", lang)}</p> : null}
       <div className="admin-actions">
         <Button variant="secondary" onClick={() => void copyCode()}>
           {t("approvals.setup.copy", lang)}

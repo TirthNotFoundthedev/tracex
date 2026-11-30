@@ -33,6 +33,12 @@ test("the table caption repeats the page title, so it is visually hidden but sta
   expect(caption).toMatch(/clip-path:\s*inset\(50%\)/);
 });
 
+test("the setup code breaks only at its dashes, never inside a group of four", () => {
+  const code = rule(".admin-setup__code {");
+  expect(code).not.toMatch(/overflow-wrap:\s*anywhere/);
+  expect(code).not.toMatch(/word-break:\s*break-all/);
+});
+
 test("the three score zones wrap or stack on a phone", () => {
   expect(rule(".admin-zones {")).toMatch(/flex-wrap:\s*wrap/);
   expect(phone(".admin-zones {")).toMatch(/\.admin-zone\b/);
