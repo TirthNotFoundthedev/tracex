@@ -15,6 +15,7 @@ import {
   DENSE_NODE_COUNT,
   edgeWordSize,
   labelHalfWidth,
+  labelBox,
   labelRect,
   overlaps,
   placeEdgeWords,
@@ -257,5 +258,44 @@ describe("link lines stay off node labels (TIR-95)", () => {
     const width = Number(box?.getAttribute("width"));
     expect(width).toBeGreaterThanOrEqual(labelHalfWidth(en["restricted.title"]) * 2);
     expect(Number(box?.getAttribute("x"))).toBeCloseTo(-width / 2, 5);
+  });
+
+  test("the box size and position come from the label placement helper", () => {
+    const nodes: GraphNode[] = [
+      { id: "o1", type: "org", label: "Shree Balaji Traders" },
+      { id: "s1", restricted: true },
+    ];
+    const { container } = render(
+      <UiProvider lang="en" app="admin">
+        <GraphCanvas nodes={nodes} edges={[]} onSelect={() => {}} />
+      </UiProvider>,
+    );
+    const cases: [string, string, boolean][] = [
+      ["o1", "Shree Balaji Traders", false],
+      ["s1", en["restricted.title"], true],
+    ];
+    for (const [id, text, restricted] of cases) {
+      const box = container.querySelector(`[data-node="${id}"] rect.tx-graph__label-bg`);
+      const want = labelBox(text, restricted);
+      expect(Number(box?.getAttribute("x"))).toBeCloseTo(want.x, 5);
+      expect(Number(box?.getAttribute("y"))).toBeCloseTo(want.y, 5);
+      expect(Number(box?.getAttribute("width"))).toBeCloseTo(want.w, 5);
+      expect(Number(box?.getAttribute("height"))).toBeCloseTo(want.h, 5);
+    }
+  });
+
+  test("the box is drawn under the node shape, so the focus ring is never cut by it", () => {
+    const nodes: GraphNode[] = [{ id: "b1", type: "bank", label: "SBIN 4471" }];
+    const { container } = render(
+      <UiProvider lang="en" app="admin">
+        <GraphCanvas nodes={nodes} edges={[]} onSelect={() => {}} />
+      </UiProvider>,
+    );
+    const node = container.querySelector('[data-node="b1"]');
+    const box = node?.querySelector("rect.tx-graph__label-bg");
+    const shape = node?.querySelector(".tx-graph__shape");
+    expect(box).toBeTruthy();
+    expect(shape).toBeTruthy();
+    expect(box?.compareDocumentPosition(shape as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 });

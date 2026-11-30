@@ -6,8 +6,9 @@ import type { ApiResult } from "../api/http";
 import type { FailureResult } from "../api/resultKeys";
 import type { components } from "../api/schema";
 import { FailureView } from "../components/FailureView";
-import { dateOnly } from "../format";
+import { dateOnly, dateTime } from "../format";
 import { t, type AnyMessageKey, type Language, type MessageKey } from "../i18n";
+import { areaWords } from "../areaWords";
 import type { Role } from "../nav";
 
 type AccessItem = components["schemas"]["AccessRequestToDecide"];
@@ -19,6 +20,7 @@ const DAYS = [7, 30, 90] as const;
 const NO_VALUE = "—";
 
 type Tab = "access" | "changes";
+type StateChoice = "PENDING" | "APPROVED" | "DENIED" | "ALL";
 
 interface ApprovalsPageProps {
   api: AdminApi;
@@ -118,9 +120,20 @@ interface ListViewProps<T> {
   columns: Column<T>[];
   rowKey: (row: T) => string;
   onOpen: (row: T) => void;
+  /** Names the row for its "Open" button (a screen reader hears which one). */
+  rowName: (row: T) => string;
 }
 
-function ListView<T>({ lang, list, caption, empty, columns, rowKey, onOpen }: ListViewProps<T>) {
+function ListView<T>({
+  lang,
+  list,
+  caption,
+  empty,
+  columns,
+  rowKey,
+  onOpen,
+  rowName,
+}: ListViewProps<T>) {
   const { load, more, moreFailure, refresh, loadMore } = list;
   if (load.state === "loading") return <Loading label={t("loading.default", lang)} />;
   if (load.state === "failed") {
@@ -136,6 +149,7 @@ function ListView<T>({ lang, list, caption, empty, columns, rowKey, onOpen }: Li
         rowKey={rowKey}
         columns={columns}
         onOpenRow={onOpen}
+        rowName={rowName}
       />
       {next ? (
         more ? (
@@ -352,6 +366,9 @@ function AccessTab({
       empty={t("approvals.access.empty", lang)}
       rowKey={(row) => row.request_id}
       onOpen={setOpened}
+      rowName={(r) =>
+        `${r.requester.display_name}, ${r.far_case_number}, ${dateTime(r.requested_at, lang)}`
+      }
       columns={[
         {
           id: "by",
@@ -395,26 +412,29 @@ const record = (value: unknown): Record<string, unknown> =>
  */
 function areaOf(value: Record<string, unknown>, areas: Areas, lang: Language): string | undefined {
   if (areas.status !== "ready") return undefined;
-  if (typeof value.district_id === "string") return areas.districts.get(value.district_id);
   const coverage = record(value.coverage);
-  if (value.coverage && typeof value.coverage === "object") {
-    if (coverage.all_states === true) return t("shell.noArea", lang);
-    const names = [
-      ...(Array.isArray(coverage.state_ids) ? coverage.state_ids : []).map((id) =>
-        areas.states.get(String(id)),
-      ),
-      ...(Array.isArray(coverage.district_ids) ? coverage.district_ids : []).map((id) =>
-        areas.districts.get(String(id)),
-      ),
-    ];
-    if (names.length === 0) return t("approvals.area.none", lang);
-    return names.some((n) => n === undefined) ? undefined : names.join(", ");
-  }
-  return t("approvals.area.none", lang);
+  const ids = (list: unknown) => (Array.isArray(list) ? list.map(String) : []);
+  const words = areaWords(
+    {
+      districtId: typeof value.district_id === "string" ? value.district_id : undefined,
+      coverage:
+        value.coverage && typeof value.coverage === "object"
+          ? {
+              all_states: coverage.all_states === true,
+              state_ids: ids(coverage.state_ids),
+              district_ids: ids(coverage.district_ids),
+            }
+          : undefined,
+    },
+    areas,
+    lang,
+  );
+  return words.known ? words.text : undefined;
 }
 
+/** The same words as every other screen; a name that cannot be found reads "unknown area". */
 const areaText = (value: Record<string, unknown>, areas: Areas, lang: Language) =>
-  areaOf(value, areas, lang) ?? t("approvals.area.unknown", lang);
+  areaOf(value, areas, lang) ?? t("area.unknown", lang);
 
 /** True when this change shows an area whose name we cannot give. Approve stays hidden until it loads. */
 function areaMissing(change: Change, areas: Areas, lang: Language): boolean {
@@ -719,6 +739,8 @@ function ChangesTab({
   areas,
   onRetryAreas,
   onTotal,
+  stateChoice,
+  setStateChoice,
 }: {
   api: AdminApi;
   lang: Language;
@@ -727,16 +749,18 @@ function ChangesTab({
   areas: Areas;
   onRetryAreas: () => void;
   onTotal: (n: number) => void;
+  /** The page keeps the choice: the tab count names the state it counts. */
+  stateChoice: StateChoice;
+  setStateChoice: (choice: StateChoice) => void;
 }) {
-  // A senior officer decides pending changes; an administrator sees all the changes they proposed.
   const fetchPage = useCallback(
     (cursor?: string) =>
       api.client.listPendingChanges({
-        ...(role === "ADMIN" ? {} : { state: "PENDING" as const }),
+        ...(stateChoice === "ALL" ? {} : { state: stateChoice }),
         limit: PAGE,
         ...(cursor ? { cursor } : {}),
       }),
-    [api, role],
+    [api, stateChoice],
   );
   const list = usePagedList<Change>(fetchPage);
   const [opened, setOpened] = useState<Change | undefined>();
@@ -761,13 +785,56 @@ function ChangesTab({
     );
   }
   return (
+    <>
+      <div className="admin-filters">
+        <Select
+          label={t("common.status", lang)}
+          value={stateChoice}
+          options={[
+            { value: "PENDING", label: t("approvals.status.waiting", lang) },
+            { value: "APPROVED", label: t("approvals.status.approved", lang) },
+            { value: "DENIED", label: t("approvals.status.refused", lang) },
+            { value: "ALL", label: t("approvals.filter.all", lang) },
+          ]}
+          onChange={(value) => setStateChoice(value as StateChoice)}
+        />
+      </div>
+      <ChangeList
+        lang={lang}
+        list={list}
+        areas={areas}
+        onOpen={setOpened}
+        empty={t(
+          stateChoice === "PENDING" ? "approvals.change.empty" : "approvals.change.emptyState",
+          lang,
+        )}
+      />
+    </>
+  );
+}
+
+function ChangeList({
+  lang,
+  list,
+  areas,
+  onOpen,
+  empty,
+}: {
+  lang: Language;
+  list: ReturnType<typeof usePagedList<Change>>;
+  areas: Areas;
+  onOpen: (change: Change) => void;
+  empty: string;
+}) {
+  return (
     <ListView
       lang={lang}
       list={list}
       caption={t("approvals.title", lang)}
-      empty={t("approvals.change.empty", lang)}
+      empty={empty}
       rowKey={(row) => row.change_id}
-      onOpen={setOpened}
+      onOpen={onOpen}
+      rowName={(r) => `${changeText(r, areas, lang)}, ${dateTime(r.proposed_at, lang)}`}
       columns={[
         {
           id: "by",
@@ -787,7 +854,7 @@ function ChangesTab({
         {
           id: "date",
           header: t("common.date", lang),
-          cell: (r) => <span className="admin-nowrap">{dateOnly(r.proposed_at, lang)}</span>,
+          cell: (r) => <span className="admin-nowrap">{dateTime(r.proposed_at, lang)}</span>,
         },
         {
           id: "status",
@@ -818,6 +885,8 @@ export function ApprovalsPage({ api, lang, role, userId }: ApprovalsPageProps) {
   const [total, setTotal] = useState<number | undefined>();
   const [areas, setAreas] = useState<Areas>({ status: "loading" });
   const [areasTry, setAreasTry] = useState(0);
+  // The changes list opens on Waiting, so a waiting item is found first (T-015).
+  const [stateChoice, setStateChoice] = useState<StateChoice>("PENDING");
   const wantsAreas = tabs.includes("changes");
 
   useEffect(() => {
@@ -851,8 +920,10 @@ export function ApprovalsPage({ api, lang, role, userId }: ApprovalsPageProps) {
           ? "approvals.show.access"
           : "approvals.tab.access"
         : open && total !== undefined
-          ? "approvals.show.changes"
+          ? "approvals.show.changesState"
           : "approvals.tab.changes";
+    // The number counts the chosen state, so the label says which one ("Changes, Waiting (12)").
+    const stateWord = t(`approvals.stateWord.${stateChoice}` as AnyMessageKey, lang);
     return (
       <Button
         key={which}
@@ -866,7 +937,7 @@ export function ApprovalsPage({ api, lang, role, userId }: ApprovalsPageProps) {
           setTab(which);
         }}
       >
-        {t(key, lang, { n: total ?? 0 })}
+        {t(key, lang, { n: total ?? 0, state: stateWord })}
       </Button>
     );
   };
@@ -888,6 +959,12 @@ export function ApprovalsPage({ api, lang, role, userId }: ApprovalsPageProps) {
           areas={areas}
           onRetryAreas={() => setAreasTry((n) => n + 1)}
           onTotal={setTotal}
+          stateChoice={stateChoice}
+          setStateChoice={(next) => {
+            // A new state is a new list, so the old number must not stay on the tab.
+            setTotal(undefined);
+            setStateChoice(next);
+          }}
         />
       )}
     </div>

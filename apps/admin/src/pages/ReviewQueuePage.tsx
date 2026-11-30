@@ -83,9 +83,10 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
   const area = params.get("area") ?? undefined;
   const old = params.get("old") === "1" && state === "SUGGESTED";
 
+  // The strongest links come first: the list is read for priority (T-010). "down" is high to low.
   const [sort, setSort] = useState<{ id: SortId; dir: "up" | "down" }>({
-    id: "waiting",
-    dir: "up",
+    id: "strength",
+    dir: "down",
   });
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [places, setPlaces] = useState<{ value: string; label: string }[]>([]);
@@ -265,7 +266,11 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
           header: t("queue.col.strength", lang),
           sortable: true,
           cell: (r: Item) => (
-            <StrengthBadge strength={strengthOf(r.state, r.band)} adminScore={r.score} />
+            <StrengthBadge
+              strength={strengthOf(r.state, r.band)}
+              adminScore={r.score}
+              compact
+            />
           ),
         },
         item,
@@ -273,8 +278,16 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
         {
           id: "reason",
           header: t("queue.col.mainReason", lang),
-          cell: (r: Item) =>
-            renderTemplate(r.main_reason.template_key, r.main_reason.params, lang) ?? "",
+          cell: (r: Item) => {
+            // One line keeps the row short; the full words are in the title and in the link panel.
+            const text =
+              renderTemplate(r.main_reason.template_key, r.main_reason.params, lang) ?? "";
+            return (
+              <span className="admin-cell-clip" title={text}>
+                {text}
+              </span>
+            );
+          },
         },
         {
           id: "waiting",
@@ -338,7 +351,7 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
         <Select
           label={t("queue.filter.area", lang)}
           value={area ?? ""}
-          options={[{ value: "", label: t("shell.noArea", lang) }, ...places]}
+          options={[{ value: "", label: t("area.all", lang) }, ...places]}
           onChange={(value) => go({ area: value })}
         />
         {state === "SUGGESTED" ? (
@@ -359,7 +372,14 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
             <p className="admin-body">
               {t(state === "REJECTED" ? "queue.rejected.intro" : "queue.undone.intro", lang)}
             </p>
-          ) : null}
+          ) : (
+            <div className="admin-sortnote">
+              <p className="admin-hint">{t("queue.levels", lang)}</p>
+              <p className="admin-hint" data-testid="sort-line">
+                {t(`queue.sorted.${sort.id}.${sort.dir}` as AnyMessageKey, lang)}
+              </p>
+            </div>
+          )}
           {load.items.length === 0 ? (
             <EmptyState
               title={t(
@@ -394,6 +414,13 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
                 rowKey={(row) => row.link_id}
                 columns={columnsFor()}
                 onOpenRow={(row) => openLink(row.link_id)}
+                rowName={(row) =>
+                  t("queue.rowName", lang, {
+                    item: itemText(row),
+                    a: row.ends[0]?.case.case_number ?? "",
+                    b: row.ends[1]?.case.case_number ?? "",
+                  })
+                }
                 {...(state === "SUGGESTED"
                   ? { sort: { columnId: sort.id, direction: sort.dir } }
                   : {})}
