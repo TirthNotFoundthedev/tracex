@@ -13,19 +13,30 @@ export interface StrengthBadgeProps {
    * no number appears on the first view there.
    */
   adminScore?: number;
+  /**
+   * Admin tables only: one line with the icon, one short word ("Strong", "Possible"), the score and a small
+   * 3-step bar, so table rows stay short. All five channels of section 8 stay (colour, icon, words, border style,
+   * bar). The page must say in words what the two levels mean.
+   */
+  compact?: boolean;
 }
 
 /** Colour + icon + words + border style + 3-step bar, so one failing channel leaves four. */
-export function StrengthBadge({ strength, adminScore }: StrengthBadgeProps) {
+export function StrengthBadge({ strength, adminScore, compact }: StrengthBadgeProps) {
   const { app, t } = useUi();
   const filled = strength === "strong" ? 3 : 2;
+  const words = compact
+    ? t(strength === "strong" ? "graph.edge.strongShort" : "graph.edge.possibleShort")
+    : t(strength === "strong" ? "strength.strong" : "strength.possible");
   return (
-    <span className="tx-strength" data-strength={strength}>
+    <span
+      className="tx-strength"
+      data-strength={strength}
+      data-compact={compact ? "true" : undefined}
+    >
       <span className="tx-strength__head">
         <Icon name={strength} />
-        <span className="tx-strength__words">
-          {t(strength === "strong" ? "strength.strong" : "strength.possible")}
-        </span>
+        <span className="tx-strength__words">{words}</span>
         {app === "admin" && adminScore !== undefined ? (
           <span className="tx-strength__score">{t("strength.score", { score: adminScore })}</span>
         ) : null}

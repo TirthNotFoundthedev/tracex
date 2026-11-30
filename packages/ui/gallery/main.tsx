@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import {
   Badge,
@@ -279,6 +279,28 @@ const stubEdges: GraphEdge[] = [
 
 function GraphStress({ part }: { part: string }) {
   const [selected, setSelected] = useState<string>("l1");
+  // The keyboard-focused diamond (?only=graph-stress-focus): its focus ring must not be cut by the label box.
+  useEffect(() => {
+    if (part !== "focus") return;
+    const id = window.setTimeout(() => {
+      (document.querySelector('[data-node="f2"]') as SVGGElement | null)?.focus();
+    }, 400);
+    return () => window.clearTimeout(id);
+  }, [part]);
+  if (part === "focus") {
+    return (
+      <Block title="Focused diamond (TIR-95 follow-up)">
+        <GraphCanvas
+          nodes={[
+            { id: "f1", type: "person", label: "Mohd. Irfan" },
+            { id: "f2", type: "bank", label: "SBIN 4471" },
+          ]}
+          edges={[{ id: "z1", from: "f1", to: "f2", kind: "connected" }]}
+          onSelect={setSelected}
+        />
+      </Block>
+    );
+  }
   if (part === "restricted") {
     return (
       <Block title="Link to another police area (TIR-95)">
