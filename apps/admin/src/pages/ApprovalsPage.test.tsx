@@ -827,23 +827,21 @@ test("the code is never written to browser storage, the address or the console",
   const spies = (["log", "info", "warn", "error", "debug"] as const).map((m) =>
     vi.spyOn(console, m).mockImplementation(() => undefined),
   );
-  localStorage.clear();
-  sessionStorage.clear();
+  // Whatever storage the browser has: every write goes through Storage.setItem.
+  const writes = vi.spyOn(Storage.prototype, "setItem");
   const before = window.location.href;
   seniorWith([createChange()], withSetup(createChange()));
   await openChanges();
   await approveFirst("Add user Sunil Rao");
   await screen.findByText(CODE);
   fireEvent.click(screen.getByRole("button", { name: "Copy the code" }));
-  const stored = [localStorage, sessionStorage].flatMap((s) =>
-    Object.keys(s).map((k) => `${k}=${s.getItem(k)}`),
-  );
-  expect(stored.join("|")).not.toContain("K7QM");
+  expect(JSON.stringify(writes.mock.calls)).not.toContain("K7QM");
   expect(window.location.href).toBe(before);
   for (const spy of spies) {
     expect(JSON.stringify(spy.mock.calls)).not.toContain("K7QM");
     spy.mockRestore();
   }
+  writes.mockRestore();
 });
 
 test("a change that gives no code shows no setup panel", async () => {
@@ -894,5 +892,7 @@ test("the setup code panel is in Hindi on a Hindi page", async () => {
   fireEvent.click(screen.getByRole("button", { name: t("approvals.approve.yes", "hi") }));
   expect(await screen.findByText(CODE)).toBeTruthy();
   expect(screen.getByRole("button", { name: t("approvals.setup.copy", "hi") })).toBeTruthy();
-  expect(document.body.textContent).toContain(t("approvals.setup.once", "hi", { name: "Sunil Rao" }));
+  expect(document.body.textContent).toContain(
+    t("approvals.setup.once", "hi", { name: "Sunil Rao" }),
+  );
 });

@@ -14,7 +14,7 @@ export function dateTime(iso: string, lang: Language): string {
   }).format(date);
 }
 
-/** "12 Mar 2026, 14:05:07": the exact time to the second, for the Activity log. */
+/** "12 Mar 2026, 14:05:07": the exact time to the second, for the Audit log. */
 export function dateTimeExact(iso: string, lang: Language): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;

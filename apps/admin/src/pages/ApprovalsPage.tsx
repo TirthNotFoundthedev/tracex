@@ -6,12 +6,13 @@ import type { ApiResult } from "../api/http";
 import type { FailureResult } from "../api/resultKeys";
 import type { components } from "../api/schema";
 import { FailureView } from "../components/FailureView";
-import { dateOnly } from "../format";
+import { dateOnly, dateTime } from "../format";
 import { t, type AnyMessageKey, type Language, type MessageKey } from "../i18n";
 import type { Role } from "../nav";
 
 type AccessItem = components["schemas"]["AccessRequestToDecide"];
 type Change = components["schemas"]["PendingChange"];
+type SetupCode = components["schemas"]["SetupCode"];
 
 const PAGE = 50;
 const NOTE_MAX = 200;
@@ -544,6 +545,57 @@ const statusKey = (state: Change["state"]): MessageKey =>
       ? "approvals.status.approved"
       : "approvals.status.refused";
 
+/**
+ * The setup code, shown once to the senior officer who approved. It is drawn from the props only and
+ * the copy button reads the same prop: nothing here writes the code to storage, the address or a log,
+ * and a failed copy is not logged either.
+ */
+function SetupCodePanel({
+  lang,
+  setup,
+  name,
+  reissue,
+}: {
+  lang: Language;
+  setup: SetupCode;
+  name: string;
+  reissue: boolean;
+}) {
+  const [copy, setCopy] = useState<"idle" | "done" | "failed">("idle");
+  const copyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(setup.code);
+      setCopy("done");
+    } catch {
+      setCopy("failed");
+    }
+  };
+  return (
+    <section className="admin-setup" aria-labelledby="admin-setup-title">
+      <h3 id="admin-setup-title">{t("approvals.setup.title", lang, { name })}</h3>
+      <p className="admin-body">
+        <strong>{t("approvals.setup.once", lang, { name })}</strong>
+      </p>
+      <code className="admin-setup__code" aria-label={t("approvals.setup.label", lang)}>
+        {setup.code}
+      </code>
+      <p className="admin-body">
+        {t("approvals.setup.valid", lang, { date: dateTime(setup.expires_at, lang) })}
+        {reissue ? ` ${t("approvals.setup.reissueNote", lang)}` : ""}
+      </p>
+      <div className="admin-actions">
+        <Button variant="secondary" onClick={() => void copyCode()}>
+          {t("approvals.setup.copy", lang)}
+        </Button>
+      </div>
+      <div role="status">
+        {copy === "done" ? <p>{t("approvals.setup.copied", lang)}</p> : null}
+        {copy === "failed" ? <p>{t("approvals.setup.copyFailed", lang)}</p> : null}
+      </div>
+    </section>
+  );
+}
+
 function ChangeDetail({
   api,
   lang,
@@ -567,6 +619,9 @@ function ChangeDetail({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<FailureResult | undefined>();
   const [done, setDone] = useState<"approved" | "refused" | undefined>();
+  // The one place the setup code lives (TIR-115). It is plain component state: it goes when this
+  // detail closes, the tab changes or the page changes. Never put it in storage, a URL or a log.
+  const [setup, setSetup] = useState<SetupCode | undefined>();
 
   const proposer = item.proposer.user_id === userId;
   const subject = item.subject?.user_id === userId;
@@ -591,6 +646,8 @@ function ChangeDetail({
     setBusy(false);
     setStep("view");
     if (result.kind !== "ok") return setFailure(result);
+    // Only the approver's answer carries a code (USER_CREATE and SETUP_REISSUE); it is never read again.
+    setSetup(result.data.setup);
     setDone("approved");
   };
 
@@ -637,6 +694,14 @@ function ChangeDetail({
         <Message kind="success">
           {t(done === "approved" ? "approvals.done.approved" : "approvals.done.refused", lang)}
         </Message>
+      ) : null}
+      {setup ? (
+        <SetupCodePanel
+          lang={lang}
+          setup={setup}
+          name={item.subject?.display_name ?? String(record(item.new_value).display_name ?? "")}
+          reissue={item.kind === "SETUP_REISSUE"}
+        />
       ) : null}
       {failure ? <ChangeFailure result={failure} lang={lang} /> : null}
       {role === "SENIOR" && item.state === "PENDING" && proposer ? (

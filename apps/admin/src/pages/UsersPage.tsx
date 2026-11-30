@@ -355,6 +355,14 @@ interface FormProps {
   onBack: () => void;
 }
 
+/** Plain words for the two answers a request for a new setup code can get; other failures use the shared text. */
+function reissueMessage(failure: FailureResult): MessageKey | undefined {
+  if (failure.kind === "invalid") return "users.reissue.notNeeded";
+  if (failure.kind === "conflict" && failure.code === "PENDING_EXISTS")
+    return "users.reissue.waiting";
+  return undefined;
+}
+
 function UserForm({
   api,
   lang,
@@ -386,7 +394,9 @@ function UserForm({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<FailureResult | undefined>();
   const [sentNow, setSentNow] = useState(false);
-  const [step, setStep] = useState<"view" | "confirm">("view");
+  const [step, setStep] = useState<"view" | "confirm" | "reissue">("view");
+  // True once the failure on screen came from a request for a new setup code.
+  const [reissueTried, setReissueTried] = useState(false);
 
   const roleChanged = !!user && role !== user.role;
   // What the area part of the form asks for, by the role chosen and the role the user has now.
@@ -413,6 +423,7 @@ function UserForm({
   const send = async (body: Proposal) => {
     setBusy(true);
     setFailure(undefined);
+    setReissueTried(body.kind === "SETUP_REISSUE");
     const result = await api.client.proposeChange(body);
     setBusy(false);
     setStep("view");
@@ -466,6 +477,11 @@ function UserForm({
     setBad({ area: !built.ok });
     if (!built.ok) return;
     void send(built.body);
+  };
+
+  const reissue = () => {
+    if (!user) return;
+    void send({ kind: "SETUP_REISSUE", subject_user_id: user.user_id });
   };
 
   const turn = () =>
@@ -549,7 +565,11 @@ function UserForm({
       {showSent ? <Message kind="info">{t("approvals.sent", lang)}</Message> : null}
       {pendingNow || sentNow ? <PendingTag lang={lang} /> : null}
       {refused && !pendingNow && !sentNow ? <RefusedTag lang={lang} /> : null}
-      {failure ? <FailureView result={failure} lang={lang} /> : null}
+      {failure && reissueTried && reissueMessage(failure) ? (
+        <Message kind="error">{t(reissueMessage(failure) as MessageKey, lang)}</Message>
+      ) : failure ? (
+        <FailureView result={failure} lang={lang} />
+      ) : null}
       {canEdit ? (
         <form
           className="admin-form"
@@ -637,6 +657,30 @@ function UserForm({
           >
             {t(user.active ? "users.turnOff" : "users.turnOn", lang)}
           </Button>
+        </div>
+      ) : null}
+      {canEdit && user && user.active && step === "view" ? (
+        <div className="admin-actions">
+          <Button
+            variant="secondary"
+            disabled={busy || pendingNow || sentNow}
+            onClick={() => setStep("reissue")}
+          >
+            {t("users.reissue", lang)}
+          </Button>
+        </div>
+      ) : null}
+      {canEdit && user && step === "reissue" ? (
+        <div className="admin-form">
+          <p>{t("users.reissue.confirm", lang, { name: user.display_name })}</p>
+          <div className="admin-actions">
+            <Button variant="primary" icon="confirm" disabled={busy} onClick={reissue}>
+              {t("approvals.turnoff.yes", lang)}
+            </Button>
+            <Button variant="secondary" disabled={busy} onClick={() => setStep("view")}>
+              {t("confirm.no", lang)}
+            </Button>
+          </div>
         </div>
       ) : null}
       {canEdit && user && step === "confirm" ? (
