@@ -13,7 +13,7 @@ from typing import Any
 from tracex_engine.graph import Entity
 from tracex_engine.matching.corpus import Corpus
 from tracex_engine.matching.model import ENGINE_ACTOR, SameAsEdge
-from tracex_engine.scoring import Breakdown, EvidenceItem, Source
+from tracex_engine.scoring import Breakdown, EvidenceItem, FailedGate, Source
 from tracex_engine.scoring.ruleset import (
     CAP_TEMPLATE_KEY,
     CLAMP_TEMPLATE_KEY,
@@ -97,6 +97,14 @@ def evidence_json(corpus: Corpus, a: Entity, b: Entity, breakdown: Breakdown) ->
     }
 
 
+def failed_gate_json(gate: FailedGate) -> dict[str, Any]:
+    """A failed gate; G5 names the unclear records by their index in `records`."""
+    out: dict[str, Any] = {"gate": gate.gate, "template_key": gate.template_key}
+    if gate.records:
+        out["records"] = list(gate.records)
+    return out
+
+
 def build_explanation(edge: SameAsEdge) -> dict[str, Any]:
     """The full payload of one link, as the API stores and serves it."""
     return {
@@ -113,7 +121,7 @@ def build_explanation(edge: SameAsEdge) -> dict[str, Any]:
         "ruleset_version": edge.ruleset_version,
         "gates": {
             "passed": not edge.gates_failed,
-            "failed": [{"gate": g.gate, "template_key": g.template_key} for g in edge.gates_failed],
+            "failed": [failed_gate_json(g) for g in edge.gates_failed],
         },
         **edge.evidence,
         "history": [

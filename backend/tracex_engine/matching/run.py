@@ -8,6 +8,13 @@ PROMOTED unless a human reopened it; a SUGGESTED edge below medium_min is WITHDR
 
 While a pair waits for its turn, its own earlier AUTO edge is left out of the cluster checks,
 so a rerun on an unchanged store reaches exactly the first run's decisions (AC-23).
+
+Ruleset 1.2 (spec section 4 rule 2): one identical identifier value alone is SUGGESTED, failing
+only G1 and G3. Such an edge still counts for persons and orgs: SHARED_* items and the Tier 3
+exclusion read the *linked* identifier graph, which holds AUTO and CONFIRMED edges plus every
+SUGGESTED, never reopened identifier edge with ID_EXACT whose failed gates are within {G1, G3}.
+That is exactly the set that was AUTO under ruleset 1.1, so person and org scores do not change.
+Identifier cluster checks (C3, C4) read the same graph, so they are never looser than before.
 """
 
 from collections import Counter
@@ -17,6 +24,7 @@ from decimal import Decimal
 
 from tracex_engine.graph import CaseGraphStore, Entity, EntityType, entity_sort_key
 from tracex_engine.matching.blocking import Pair, canonical, identifier_candidates, party_candidates
+from tracex_engine.matching.checks import checks_json
 from tracex_engine.matching.clusters import ActiveGraph, cluster_verdict
 from tracex_engine.matching.corpus import Corpus
 from tracex_engine.matching.evidence import (
@@ -66,8 +74,17 @@ class Scored:
         return (self.a.entity_id, self.b.entity_id)
 
     def order(self) -> tuple[Decimal, tuple[int, int, int], tuple[int, int, int]]:
+        """C5 order. Identifier pairs sort on their score without ID_SAME_OWNER: the second
+        signal changes a pair's state, never the order of the cluster checks, so the linked
+        identifier graph is the one ruleset 1.1 built (person scores stay unchanged)."""
+        key = self.breakdown.score
+        if self.a.type in IDENTIFIER_TYPES:
+            key -= sum(
+                (i.contribution for i in self.breakdown.items if i.kind == "ID_SAME_OWNER"),
+                Decimal(0),
+            )
         return (
-            -self.breakdown.score,
+            -key,
             entity_sort_key(self.a.entity_id),
             entity_sort_key(self.b.entity_id),
         )
@@ -118,7 +135,8 @@ class MatchRun:
         self.active = ActiveGraph()
         for edge in self.stored.values():
             if edge.state is LinkState.CONFIRMED or (
-                edge.state is LinkState.AUTO and edge.pair not in pending
+                edge.pair not in pending
+                and (edge.state is LinkState.AUTO or _basis_only(edge, edge.gates_failed))
             ):
                 self.active.add(*edge.pair)
         confirmed_pairs = frozenset(
@@ -201,7 +219,13 @@ class MatchRun:
                 reason = ReasonCode.PROMOTED if target is LinkState.AUTO else ReasonCode.DEMOTED
             self._update(existing, s, failed, target, now, (reason,) if reason else ())
         self.by_state[final.value if final else "NONE"] += 1
-        if final is LinkState.AUTO:
+        reopened = existing is not None and existing.reopened
+        if final is LinkState.AUTO or (
+            final is LinkState.SUGGESTED
+            and not reopened
+            and s.a.type in IDENTIFIER_TYPES
+            and _eligible(s.breakdown, failed)
+        ):
             self.active.add(*s.pair)
 
     def _content(self, s: Scored, failed: tuple[FailedGate, ...]) -> dict[str, object]:
@@ -209,7 +233,10 @@ class MatchRun:
             "score": s.breakdown.score,
             "band": s.band,
             "gates_failed": failed,
-            "evidence": evidence_json(self.corpus, s.a, s.b, s.breakdown),
+            "evidence": {
+                **evidence_json(self.corpus, s.a, s.b, s.breakdown),
+                "checks": checks_json(self.ctx, s.a, s.b, s.breakdown, failed),
+            },
             "ruleset_version": RULESET_VERSION,
             "thresholds_version": self.thresholds.version,
             "high_min": self.thresholds.high_min,
@@ -285,6 +312,28 @@ class MatchRun:
         )
         self.links.remove(edge.link_id)
         self.transitions.extend(records)
+
+
+# Gates an identifier pair may fail and still feed person evidence (ruleset 1.2).
+BASIS_GATES = frozenset({"G1", "G3"})
+
+
+def _eligible(breakdown: Breakdown, failed: tuple[FailedGate, ...]) -> bool:
+    """An identifier pair with ID_EXACT that fails nothing but the score and the second-signal
+    gates: under ruleset 1.1 it would have been AUTO."""
+    return any(i.kind == "ID_EXACT" for i in breakdown.items) and all(
+        g.gate in BASIS_GATES for g in failed
+    )
+
+
+def _basis_only(edge: SameAsEdge, failed: tuple[FailedGate, ...]) -> bool:
+    """A stored SUGGESTED identifier edge that counts in the linked graph (see module text)."""
+    if edge.state is not LinkState.SUGGESTED or edge.reopened:
+        return False
+    if edge.entity_type not in IDENTIFIER_TYPES:
+        return False
+    kinds = {i["kind"] for t in edge.evidence["support"] for i in t["items"]}
+    return "ID_EXACT" in kinds and all(g.gate in BASIS_GATES for g in failed)
 
 
 def _entry(record: TransitionRecord) -> HistoryEntry:

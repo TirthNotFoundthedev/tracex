@@ -30,6 +30,9 @@ AC11 = [
     item("PER_CO_LOCATION"),
 ]
 
+ONE_SIGNAL = "G3:match.gate.id_single_signal"
+OWNER_AGREES = [item("ID_EXACT"), item("ID_SAME_OWNER")]
+
 CASES: list[
     tuple[str, EntityType, list[EvidenceItem], tuple[float, float], ClusterVerdict, str]
 ] = [
@@ -52,13 +55,44 @@ CASES: list[
         SAFE,
         "G1 G2",
     ),
-    ("AC-19 low extraction", EntityType.VEHICLE, [item("ID_EXACT")], (0.9, 0.5), SAFE, "G5"),
-    ("AC-02 identifier passes", EntityType.VEHICLE, [item("ID_EXACT")], CLEAR, SAFE, ""),
-    ("AC-03 identifier below high", PHONE, [item("PHONE_TRANSPOSED")], CLEAR, SAFE, "G1"),
+    (
+        "AC-19 low extraction names the record",
+        EntityType.VEHICLE,
+        [item("ID_EXACT")],
+        (0.9, 0.5),
+        SAFE,
+        f"G1 {ONE_SIGNAL} G5@1",
+    ),
+    ("both records unclear", PHONE, OWNER_AGREES, (0.5, 0.6), SAFE, "G5@0,1"),
+    (
+        "AC-02 one identifier alone",
+        EntityType.VEHICLE,
+        [item("ID_EXACT")],
+        CLEAR,
+        SAFE,
+        f"G1 {ONE_SIGNAL}",
+    ),
+    ("AC-30 identifier with agreeing owner passes", PHONE, OWNER_AGREES, CLEAR, SAFE, ""),
+    (
+        "weak owner signal is not a second kind of check",
+        PHONE,
+        [item("ID_EXACT"), item("ID_SAME_OWNER", "0.45")],
+        CLEAR,
+        SAFE,
+        f"G1 {ONE_SIGNAL}",
+    ),
+    (
+        "AC-03 identifier below high",
+        PHONE,
+        [item("PHONE_TRANSPOSED")],
+        CLEAR,
+        SAFE,
+        f"G1 {ONE_SIGNAL}",
+    ),
     (
         "AC-26 cluster conflict",
         EntityType.ACCOUNT,
-        [item("ID_EXACT")],
+        OWNER_AGREES,
         CLEAR,
         ClusterVerdict(conflict=True),
         "G6:match.gate.cluster_conflict",
@@ -103,8 +137,10 @@ KEYS = {
 def expected(failed: str) -> tuple[FailedGate, ...]:
     out = []
     for token in failed.split():
+        token, _, records = token.partition("@")
         gate, _, key = token.partition(":")
-        out.append(FailedGate(gate, key or KEYS[gate]))
+        indices = tuple(int(r) for r in records.split(",")) if records else ()
+        out.append(FailedGate(gate, key or KEYS[gate], indices))
     return tuple(out)
 
 

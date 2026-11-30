@@ -247,10 +247,12 @@ def test_wrong_band_fails_only_that_link(gt: dict[str, Any], broken: dict[str, A
 
 
 def test_wrong_state_fails_only_that_link(gt: dict[str, Any], broken: dict[str, Any]) -> None:
-    edge_of_link(broken, gt, "EL-FX02-0-1")["state"] = "SUGGESTED"
+    # Matching ruleset 1.2: phone 9000014471 (Irfan in both cases) is the AC-01 identifier link
+    # that stays AUTO; a plain AC-02 plate pair is now SUGGESTED.
+    edge_of_link(broken, gt, "EL-ACC-4471-0-1")["state"] = "SUGGESTED"
     report = score(gt, broken)
-    assert [(w["id"], w["kind"]) for w in report["wrong_links"]] == [("EL-FX02-0-1", "state")]
-    assert _failing_acs(report) == {"AC-02"}
+    assert [(w["id"], w["kind"]) for w in report["wrong_links"]] == [("EL-ACC-4471-0-1", "state")]
+    assert _failing_acs(report) == {"AC-01"}
 
 
 def test_gates_failed_compare_as_a_set(gt: dict[str, Any], broken: dict[str, Any]) -> None:

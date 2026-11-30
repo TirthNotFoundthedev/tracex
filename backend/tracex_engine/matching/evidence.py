@@ -4,7 +4,8 @@
     ACCT_BANK_CONFLICT   same account digits, both IFSCs known and different (veto)
     SHARED_PHONE/_ACCOUNT/_VEHICLE
                          person or org pair: each side tied to an identifier, the two
-                         identifiers joined by an AUTO or CONFIRMED SAME_AS (section 4 rule 2)
+                         identifiers joined in the linked identifier graph (section 4 rule 2:
+                         AUTO, CONFIRMED, or SUGGESTED with ID_EXACT failing only G1 and G3)
     PER_DOB_CONFLICT / PER_DOB_MISMATCH / PER_GENDER_CONFLICT
                          exact comparisons of stated facts; they only ever lower a score
 
@@ -30,7 +31,8 @@ SHARED_KIND = {
 }
 ONE = Decimal("1.0")
 
-# Is there an AUTO or CONFIRMED SAME_AS between these two identifier entities?
+# Are these two entities joined in the run's linked graph (AUTO or CONFIRMED, plus identifier
+# edges that would have been AUTO under ruleset 1.1; see run.py)?
 ActiveLink = Callable[[str, str], bool]
 
 

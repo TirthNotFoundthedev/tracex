@@ -40,7 +40,7 @@ def test_ground_truth_validates_against_its_schema(gt: dict[str, Any]) -> None:
     schema = json.loads((KIT_ROOT / "schema" / "ground_truth.schema.json").read_text("utf-8"))
     Draft202012Validator(schema).validate(gt)
     assert gt["schema_version"] == "data-kit-gt/1"
-    assert gt["ruleset_version"] == "engine-matching/1.1"
+    assert gt["ruleset_version"] == "engine-matching/1.2"
     assert gt["batches"] == ["b01", "b02"]
     assert gt["tier"] == "small"
 
@@ -256,14 +256,17 @@ def _find(gt: dict[str, Any], ac: str, type_: str, state: str) -> list[dict[str,
 @pytest.mark.parametrize(
     ("ac", "type_", "state", "band", "value", "mode", "gates"),
     [
-        ("AC-01", "PHONE", "AUTO", "HIGH", 100, "exact", []),
+        # Matching ruleset 1.2: one identical identifier alone is SUGGESTED at 65 (G1, G3);
+        # AUTO needs the owner second signal (phone 9000014471: Irfan in both cases).
+        ("AC-01", "PHONE", "AUTO", "HIGH", 87.5, "exact", []),
+        ("AC-01", "PHONE", "SUGGESTED", "MEDIUM", 65, "exact", ["G1", "G3"]),
         ("AC-01", "PERSON", "AUTO", "HIGH", 85.5, "exact", []),
-        ("AC-02", "VEHICLE", "AUTO", "HIGH", 100, "band", []),
-        ("AC-03", "PHONE", "SUGGESTED", "MEDIUM", 55, "band", ["G1"]),
+        ("AC-02", "VEHICLE", "SUGGESTED", "MEDIUM", 65, "band", ["G1", "G3"]),
+        ("AC-03", "PHONE", "SUGGESTED", "MEDIUM", 55, "band", ["G1", "G3"]),
         ("AC-05", "PERSON", "SUGGESTED", "MEDIUM", 48.2, "band", ["G1", "G2", "G3"]),
-        ("AC-07", "PHONE", "AUTO", "HIGH", 100, "exact", []),
+        ("AC-07", "PHONE", "SUGGESTED", "MEDIUM", 65, "exact", ["G1", "G3"]),
         ("AC-08", "PERSON", "SUGGESTED", "MEDIUM", 56.5, "exact", ["G1", "G2"]),
-        ("AC-09", "ACCOUNT", "AUTO", "HIGH", 100, "exact", []),
+        ("AC-09", "ACCOUNT", "SUGGESTED", "MEDIUM", 65, "exact", ["G1", "G3"]),
         ("AC-10", "PERSON", "SUGGESTED", "MEDIUM", 45.0, "exact", ["G1", "G4"]),
         ("AC-11", "PERSON", "SUGGESTED", "HIGH", 90.0, "band", ["G2"]),
         ("AC-12", "PERSON", "AUTO", "HIGH", 99.0, "exact", []),
@@ -296,17 +299,17 @@ def _find(gt: dict[str, Any], ac: str, type_: str, state: str) -> list[dict[str,
             [{"gate": "G6", "template_key": "match.gate.cluster_same_case"}],
         ),
         ("AC-17", "PERSON", "SUGGESTED", "MEDIUM", 75.0, "exact", ["G1"]),
-        ("AC-19", "VEHICLE", "SUGGESTED", "HIGH", 100, "band", ["G5"]),
+        ("AC-19", "VEHICLE", "SUGGESTED", "MEDIUM", 65, "band", ["G1", "G3", "G5"]),
         ("AC-21", "ORG", "SUGGESTED", "HIGH", None, "band", ["G7"]),
         ("AC-22", "PERSON", "AUTO", "HIGH", 99.0, "exact", []),
         (
             "AC-26",
             "ACCOUNT",
             "SUGGESTED",
-            "HIGH",
-            100,
+            "MEDIUM",
+            65,
             "band",
-            [{"gate": "G6", "template_key": "match.gate.cluster_conflict"}],
+            ["G1", "G3", {"gate": "G6", "template_key": "match.gate.cluster_conflict"}],
         ),
     ],
 )
