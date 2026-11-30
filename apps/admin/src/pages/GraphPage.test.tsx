@@ -519,3 +519,57 @@ test("a stub that carries far-side fields never puts them in the card or the pag
     expect(document.body.innerHTML).not.toContain(secret);
   }
 });
+
+// ------------------------------------------------------------------ T-009
+
+test("a waiting link in the high band is drawn and listed as strong; a medium-band one as possible", async () => {
+  open(
+    routes({
+      [`GET /entities/${E1}/graph`]: json(
+        200,
+        graph({
+          edges: [
+            {
+              link_id: LINK,
+              state: "SUGGESTED",
+              band: "HIGH",
+              from_entity_id: E1,
+              to_entity_id: E2,
+            },
+            {
+              link_id: LINK2,
+              state: "SUGGESTED",
+              band: "MEDIUM",
+              from_entity_id: E1,
+              to_entity_id: E3,
+            },
+          ],
+        }),
+      ),
+    }),
+  );
+  await showNetwork();
+  const words = [...document.querySelectorAll(".tx-graph__edge-label")].map((e) => e.textContent);
+  expect(words).toContain("Strong");
+  expect(words).toContain("Possible");
+  expect(words.filter((w) => w === "Strong")).toHaveLength(1);
+});
+
+test("the panel row of a confirmed medium-band link reads Strong match; a waiting one reads Possible match", async () => {
+  const data = graph({
+    edges: [
+      { link_id: LINK, state: "CONFIRMED", band: "MEDIUM", from_entity_id: E1, to_entity_id: E2 },
+      { link_id: LINK2, state: "SUGGESTED", band: "MEDIUM", from_entity_id: E1, to_entity_id: E3 },
+    ],
+  });
+  open(routes({ [`GET /entities/${E1}/graph`]: json(200, data) }));
+  await showNetwork();
+  fireEvent.click(nodeEl(E1));
+  const panel = await screen.findByRole("region", { name: "Selected item" });
+  const rows = within(panel).getAllByRole("listitem");
+  const confirmed = rows.find((r) => r.textContent?.includes("9000014471")) as HTMLElement;
+  const waiting = rows.find((r) => r.textContent?.includes("Meena Rao")) as HTMLElement;
+  expect(confirmed.textContent).toContain("Strong match");
+  expect(confirmed.textContent).not.toContain("Possible match");
+  expect(waiting.textContent).toContain("Possible match");
+});

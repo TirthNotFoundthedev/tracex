@@ -5,12 +5,12 @@ import type { AdminApi } from "../api";
 import type { FailureResult } from "../api/resultKeys";
 import type { components } from "../api/schema";
 import { FailureView } from "../components/FailureView";
-import { dateTime } from "../format";
+import { dateTimeExact } from "../format";
 import { t, type AnyMessageKey, type Language } from "../i18n";
 import type { Role } from "../nav";
 import { usePageSize } from "../pageSize";
 import { PagedView, usePagedList } from "../usePagedList";
-import { EVENT_WORDS, GROUPS, GROUP_WORDS, TARGET_WORDS } from "./auditWords";
+import { ACTION_OPTIONS, CHANGE_WORDS, EVENT_WORDS, GROUPS, TARGET_WORDS } from "./auditWords";
 
 type Row = components["schemas"]["AuditRow"];
 type User = components["schemas"]["User"];
@@ -82,6 +82,8 @@ interface AuditPageProps {
   api: AdminApi;
   lang: Language;
   role: Role;
+  /** The signed-in person, so their own rows can say so. */
+  selfId?: string;
 }
 
 /**
@@ -90,7 +92,7 @@ interface AuditPageProps {
  * is shown; the one exception is the first bad entry of a BROKEN check, which only a Senior officer can
  * run (D45). Role codes are never shown and an Administrator sees no case content (design flows A5).
  */
-export function AuditPage({ api, lang, role }: AuditPageProps) {
+export function AuditPage({ api, lang, role, selfId }: AuditPageProps) {
   const [draft, setDraft] = useState<Filters>(NO_FILTERS);
   const [applied, setApplied] = useState<Filters>(NO_FILTERS);
   const [dateProblem, setDateProblem] = useState(false);
@@ -156,18 +158,51 @@ export function AuditPage({ api, lang, role }: AuditPageProps) {
     if (row.actor.kind === "SYSTEM") return t("audit.person.system", lang);
     if (row.actor.kind === "ANONYMOUS") return t("audit.person.anonymous", lang);
     const named = row.actor.user_id ? nameOf.get(row.actor.user_id) : undefined;
-    if (named) return named;
     // No name to give: the role in words, never the code.
-    return row.actor.role
-      ? t(`role.${row.actor.role.toLowerCase()}` as AnyMessageKey, lang)
-      : t("audit.person.unknown", lang);
+    const who =
+      named ??
+      (row.actor.role
+        ? t(`role.${row.actor.role.toLowerCase()}` as AnyMessageKey, lang)
+        : t("audit.person.unknown", lang));
+    return selfId && row.actor.user_id === selfId
+      ? t("audit.person.you", lang, { name: who })
+      : who;
+  };
+
+  /** What the row is about: a failed sign-in names the user ID typed; a change says what it changes and for whom. */
+  const item = (r: Row) => {
+    const detail = r.detail;
+    if (r.event_type === "AUTH_LOGIN_FAILED" && detail) {
+      const parts = [
+        detail.claimed_username
+          ? t("audit.item.userId", lang, { id: detail.claimed_username })
+          : undefined,
+        detail.throttled === true ? t("audit.item.lockout", lang) : undefined,
+      ].filter((x): x is string => x !== undefined);
+      if (parts.length > 0) {
+        return (
+          <>
+            {parts.map((text) => (
+              <span key={text} className="admin-block">
+                {text}
+              </span>
+            ))}
+          </>
+        );
+      }
+    }
+    if (detail?.kind) {
+      const subject = detail.subject_id ? nameOf.get(detail.subject_id) : undefined;
+      return t(CHANGE_WORDS[detail.kind], lang, { name: subject ?? t("audit.item.aUser", lang) });
+    }
+    return r.target_type ? t(TARGET_WORDS[r.target_type], lang) : NO_VALUE;
   };
 
   const columns = [
     {
       id: "time",
       header: t("audit.col.time", lang),
-      cell: (r: Row) => <span className="admin-nowrap">{dateTime(r.occurred_at, lang)}</span>,
+      cell: (r: Row) => <span className="admin-nowrap">{dateTimeExact(r.occurred_at, lang)}</span>,
     },
     { id: "person", header: t("audit.col.person", lang), cell: person },
     {
@@ -175,12 +210,11 @@ export function AuditPage({ api, lang, role }: AuditPageProps) {
       header: t("audit.col.action", lang),
       cell: (r: Row) => (
         <>
-          <span>{t(EVENT_WORDS[r.event_type], lang)}</span>
+          <span className="admin-block">{t(EVENT_WORDS[r.event_type], lang)}</span>
           {r.outcome !== "SUCCESS" ? (
-            <>
-              {" "}
-              <span>{t(`audit.outcome.${r.outcome}` as AnyMessageKey, lang)}</span>
-            </>
+            <span className="admin-block">
+              {t(`audit.outcome.${r.outcome}` as AnyMessageKey, lang)}
+            </span>
           ) : null}
         </>
       ),
@@ -210,7 +244,7 @@ export function AuditPage({ api, lang, role }: AuditPageProps) {
     {
       id: "item",
       header: t("audit.col.item", lang),
-      cell: (r: Row) => (r.target_type ? t(TARGET_WORDS[r.target_type], lang) : NO_VALUE),
+      cell: item,
     },
   ];
 
@@ -261,7 +295,10 @@ export function AuditPage({ api, lang, role }: AuditPageProps) {
           value={draft.action}
           options={[
             { value: "", label: t("audit.filter.any", lang) },
-            ...GROUPS.map((group) => ({ value: group, label: t(GROUP_WORDS[group], lang) })),
+            ...ACTION_OPTIONS.map((option) => ({
+              value: option.value,
+              label: t(option.label, lang),
+            })),
           ]}
           onChange={(action) => setDraft((d) => ({ ...d, action }))}
         />

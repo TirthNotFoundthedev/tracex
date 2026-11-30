@@ -219,7 +219,7 @@ test("filters: date range, person and action in words; nothing is read until Sho
   expect(fake.calls.filter((c) => c.path === "/users")).toHaveLength(1);
 });
 
-test("the action filter holds exactly the six group words of the design, in words, and Any", async () => {
+test("the action filter holds the six group words of the design, then Signed in or tried to and Proposed or decided a change", async () => {
   setup("SENIOR");
   await inTable("Asha Devi");
   const select = screen.getByLabelText("What they did");
@@ -573,4 +573,110 @@ test("when both reads fail and then work, one press of Try again loads both, wit
   expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   expect(calls(fake).filter((c) => c === "GET /users")).toHaveLength(2);
   expect(calls(fake).filter((c) => c === "GET /audit")).toHaveLength(2);
+});
+
+// ------------------------------------------------------------------ T-012 and T-013
+
+test("the time is exact to the second", async () => {
+  setup("SENIOR", { "GET /audit": auditPage([row({ occurred_at: "2026-03-12T14:05:07Z" })]) });
+  const table = await screen.findByRole("table");
+  const time = within(table).getByText(/2026/);
+  expect(time.textContent).toMatch(/:\d\d:07$/);
+});
+
+test("the signed-in person's own rows say so, with the name", async () => {
+  const fake = fakeApi({
+    "GET /audit": auditPage([
+      row({
+        row_ref: "own",
+        actor: { kind: "USER", user_id: MEENA, role: "SENIOR", district_id: D1 },
+      }),
+      row({ row_ref: "other" }),
+    ]),
+    "GET /users": json(200, {
+      items: [user(MEENA, "Meena Rao", "SENIOR"), user(ASHA, "Asha Devi", "JUNIOR")],
+      next_cursor: null,
+      total: 2,
+    }),
+  });
+  renderPage(<AuditPage api={fake.api} lang="en" role="SENIOR" selfId={MEENA} />);
+  expect(await inTable("Meena Rao (you)")).toBeTruthy();
+  expect(tableView().getAllByText("Asha Devi")).toHaveLength(1);
+  expect(tableView().queryByText("Asha Devi (you)")).toBeNull();
+});
+
+test("a proposed change names what it is about, so two proposals can be told apart", async () => {
+  setup("SENIOR", {
+    "GET /audit": auditPage([
+      row({
+        row_ref: "a",
+        event_type: "CHANGE_PROPOSED",
+        target_type: "CHANGE",
+        refs: [],
+        detail: { kind: "USER_ROLE", subject_id: ASHA },
+      }),
+      row({
+        row_ref: "b",
+        event_type: "CHANGE_PROPOSED",
+        target_type: "CHANGE",
+        refs: [],
+        detail: { kind: "USER_DISABLE", subject_id: MEENA },
+      }),
+      row({
+        row_ref: "c",
+        event_type: "CHANGE_PROPOSED",
+        target_type: "CHANGE",
+        refs: [],
+        detail: { kind: "THRESHOLDS" },
+      }),
+    ]),
+  });
+  expect(await inTable("Change the role of Asha Devi")).toBeTruthy();
+  expect(tableView().getByText("Turn off Meena Rao")).toBeTruthy();
+  expect(tableView().getByText("Change the match settings")).toBeTruthy();
+});
+
+test("a proposed change about someone the reader cannot name still says what kind it is", async () => {
+  setup("SUPERVISOR", {
+    "GET /audit": auditPage([
+      row({
+        event_type: "CHANGE_PROPOSED",
+        target_type: "CHANGE",
+        refs: [],
+        detail: { kind: "USER_ROLE", subject_id: "c0000000-0000-4000-8000-0000000000ff" },
+      }),
+    ]),
+  });
+  expect(await inTable("Change the role of a user")).toBeTruthy();
+});
+
+test("a failed sign-in shows the user ID that was typed, and says if it was a lockout; the words do not run together", async () => {
+  setup("ADMIN", {
+    "GET /audit": auditPage([
+      row({
+        event_type: "AUTH_LOGIN_FAILED",
+        outcome: "FAILED",
+        actor: { kind: "ANONYMOUS" },
+        refs: [],
+        target_type: undefined,
+        detail: { claimed_username: "kiran", throttled: true },
+      }),
+      row({
+        row_ref: "plain",
+        event_type: "AUTH_LOGIN_FAILED",
+        outcome: "FAILED",
+        actor: { kind: "ANONYMOUS" },
+        refs: [],
+        target_type: undefined,
+        detail: { claimed_username: "meena", throttled: false },
+      }),
+    ]),
+  });
+  expect(await inTable("User ID: kiran")).toBeTruthy();
+  expect(tableView().getByText("User ID: meena")).toBeTruthy();
+  expect(tableView().getAllByText("Too many tries")).toHaveLength(1);
+  const action = tableView().getAllByText("Tried to sign in and failed")[0] as HTMLElement;
+  const outcome = tableView().getAllByText("Did not work")[0] as HTMLElement;
+  expect(outcome.className).toContain("admin-block");
+  expect(action.className).toContain("admin-block");
 });

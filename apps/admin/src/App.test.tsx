@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { App } from "./App";
 import { createApi } from "./api";
+import { t } from "./i18n";
 
 const DISTRICT = "22222222-2222-4222-8222-222222222222";
 
@@ -149,6 +150,13 @@ test("a role outside the panel gets one line and a way to sign out", async () =>
   expect(await screen.findByText(/This panel is for supervisors/)).toBeTruthy();
   expect(screen.queryByRole("navigation", { name: /Main sections/i })).toBeNull();
   expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
+});
+
+test("a role outside the panel is told what to do next, in English and in Hindi", async () => {
+  await signIn(setup(() => json(200, person("JUNIOR"))));
+  expect(await screen.findByText(/Use the officer app for your cases/)).toBeTruthy();
+  expect(screen.getByText(/ask a senior officer/i)).toBeTruthy();
+  expect(t("shell.notForRole.next", "hi").length).toBeGreaterThan(10);
 });
 
 test("a page the role may not open goes to its first page", async () => {
@@ -333,4 +341,39 @@ test("the menu button reads in Hindi", async () => {
   );
   await screen.findByRole("navigation", { name: /Main sections|मुख्य/i });
   expect(screen.getByRole("button", { name: "मेन्यू" })).toBeTruthy();
+});
+
+// ------------------------------------------------------------------ T-006: back to the typed address after sign-in
+
+test("a typed address shows a plain note on the sign-in page, and the same address opens after sign-in", async () => {
+  window.history.replaceState(null, "", "/review?show=rejected");
+  const api = setup(() => json(200, person("SENIOR", null)));
+  render(<App api={api} lang="en" />);
+  expect(screen.getByText("Sign in to open this page.")).toBeTruthy();
+  expect(window.location.pathname + window.location.search).toBe("/review?show=rejected");
+  fireEvent.change(screen.getByLabelText(/user ID/), { target: { value: "meena" } });
+  fireEvent.change(screen.getByLabelText(/^Your password/), { target: { value: "pw" } });
+  fireEvent.click(screen.getAllByRole("button", { name: /^Sign in$/ }).at(0) as HTMLElement);
+  await screen.findByRole("navigation", { name: /Main sections/i });
+  expect(window.location.pathname + window.location.search).toBe("/review?show=rejected");
+});
+
+test("the front page has no such note", () => {
+  window.history.replaceState(null, "", "/");
+  render(<App api={setup(() => json(200, person("SENIOR", null)))} lang="en" />);
+  expect(screen.queryByText("Sign in to open this page.")).toBeNull();
+});
+
+test("the sign-in note is in Hindi too", () => {
+  window.history.replaceState(null, "", "/audit");
+  render(<App api={setup(() => json(200, person("SENIOR", null)))} lang="hi" />);
+  expect(screen.getByText(t("signIn.returnNote", "hi"))).toBeTruthy();
+  expect(t("signIn.returnNote", "hi")).not.toBe(t("signIn.returnNote", "en"));
+});
+
+test("an address the role may not open still goes to its first page after sign-in", async () => {
+  window.history.replaceState(null, "", "/upload");
+  await signIn(setup(() => json(200, person("SUPERVISOR"))));
+  await screen.findByRole("navigation", { name: /Main sections/i });
+  expect(window.location.pathname).toBe("/review");
 });
