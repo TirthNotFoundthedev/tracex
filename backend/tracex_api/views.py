@@ -31,14 +31,23 @@ from tracex_api.policy import (
 )
 from tracex_api.security import CursorError, open_cursor, seal_cursor
 
+# A phone in free text: 10 digits with a short run (up to 3) of spaces, line breaks or dashes
+# (hyphen, en dash, em dash) between any two of them, and an optional `+91`, `91` or `0` in front
+# (TIR-107, TIR-114). Spaced or dashed forms must start with 6 to 9 so dates and serial numbers
+# are left alone. The run is bounded, so a long line cannot slow the match down.
+_SEP = r"[\s\-–—]{0,3}"
+_SPACED_PHONE = rf"[6-9](?:{_SEP}\d){{9}}(?!\d)"
 DIGITS_10 = re.compile(
-    r"(?<![\d])(?:\+\s?91[\s-]?|91(?=[6-9]\d{9}(?!\d))|0(?=[6-9]\d{9}(?!\d)))?"
-    r"(?:\d{5}[\s-]\d{5}|\d{10})(?![\d])"
+    rf"(?<![\d])(?:\+{_SEP}91{_SEP}|(?:91|0){_SEP}(?={_SPACED_PHONE}))?"
+    rf"(?:\d{{10}}|{_SPACED_PHONE})(?![\d])"
 )
 # A UPI ID that is a phone number: digits, then `@` and the handle.
 UPI_ID = re.compile(r"^[+\d\s-]{10,}@[A-Za-z][A-Za-z0-9.]*$")
 DIGITS_LONG = re.compile(r"(?<![\d])\d{11,18}(?![\d])")
 STUB_MESSAGE_KEY = "access.stub.connection_exists"
+# Links whose evidence can carry a full number: an identifier link, or a person or organisation
+# link that shares an identifier (TIR-114). Vehicle links are included so none is left out.
+MASKED_LINK_TYPES = MASKED_TYPES | {"PERSON", "ORG", "VEHICLE"}
 
 
 def as_uuid(value: str) -> uuid.UUID | None:
@@ -527,7 +536,7 @@ def visible_checks(
 
 def needs_masking(ctx: Ctx, f: LinkFacts) -> bool:
     """A link's values are masked unless the caller may read the full values of every end."""
-    if f.row["entity_type"] not in MASKED_TYPES and f.row["entity_type"] != "PERSON":
+    if f.row["entity_type"] not in MASKED_LINK_TYPES:
         return False
     for end in (f.a, f.b):
         grant_far = f.via_grant and end.case_id == _far_case(ctx, f)
