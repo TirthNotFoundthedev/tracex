@@ -266,11 +266,7 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
           header: t("queue.col.strength", lang),
           sortable: true,
           cell: (r: Item) => (
-            <StrengthBadge
-              strength={strengthOf(r.state, r.band)}
-              adminScore={r.score}
-              compact
-            />
+            <StrengthBadge strength={strengthOf(r.state, r.band)} adminScore={r.score} compact />
           ),
         },
         item,
