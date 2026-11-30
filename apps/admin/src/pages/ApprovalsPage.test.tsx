@@ -985,6 +985,7 @@ test.each([
   fireEvent.click(screen.getByRole("button", { name: "Refuse this change" }));
   await waitFor(() => expect(document.querySelector('[role="alert"]')).not.toBeNull());
   expect(screen.queryByText(/may be approved already/)).toBeNull();
+});
 
 test("Open buttons name the request and the change they open (T-018)", async () => {
   setup("SENIOR");
