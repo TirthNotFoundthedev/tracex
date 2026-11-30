@@ -144,10 +144,13 @@ def _throttle(ctx: Ctx, username: str, ip: str) -> tuple[str, bool]:
     return key, failures is not None and int(failures["n"]) >= THROTTLE_FAILURES
 
 
-def _sign_in_failure(ctx: Ctx, key: str, typed: str, user: Row | None, throttled: bool) -> ApiError:
+def _sign_in_failure(
+    ctx: Ctx, key: str, typed: str, user: Row | None, throttled: bool, route: str | None = None
+) -> ApiError:
     """The one answer to a failed sign-in or a failed first-password setup. The typed name is
     matched to an account after trimming and lower-casing, so "ASHA" and " asha" are recorded as
-    asha; any other text is stored only as a keyed hash."""
+    asha; any other text is stored only as a keyed hash. A setup failure carries `route` "setup"
+    so an admin can tell code guessing from password guessing."""
     if not throttled:
         ctx.conn.execute("INSERT INTO login_attempts (key, at) VALUES (%s, %s)", (key, ctx.now()))
         ctx.conn.commit()
@@ -157,6 +160,8 @@ def _sign_in_failure(ctx: Ctx, key: str, typed: str, user: Row | None, throttled
         else keyed_hash(ctx.state.settings.hmac_key, typed),
         "throttled": throttled,
     }
+    if route is not None:
+        detail["route"] = route
     failed = ctx.event("AUTH_LOGIN_FAILED", outcome="FAILED", detail=detail, actor=audit.ANONYMOUS)
     error = ApiError("TOO_MANY_REQUESTS" if throttled else "UNAUTHENTICATED", audits=[failed])
     if throttled:
@@ -186,7 +191,7 @@ def setup_password(ctx: Ctx = Depends(public_ctx)) -> Response:
         user_id = found["user_id"] if found else None
         ctx.conn.commit()  # a wrong code counts against the account even though this answers 401
     if user_id is None or user is None:
-        raise _sign_in_failure(ctx, key, body.username, user, throttled)
+        raise _sign_in_failure(ctx, key, body.username, user, throttled, "setup")
     if weak_password(body.new_password, username):
         raise invalid("new_password", "too_weak")
     stored = one(
@@ -195,7 +200,7 @@ def setup_password(ctx: Ctx = Depends(public_ctx)) -> Response:
         (user_id, digest, hash_password(body.new_password), ctx.now()),
     )
     if not stored or not stored["done"]:
-        raise _sign_in_failure(ctx, key, body.username, user, False)
+        raise _sign_in_failure(ctx, key, body.username, user, False, "setup")
     ctx.principal = None
     ctx.audit(
         "AUTH_PASSWORD_SET",

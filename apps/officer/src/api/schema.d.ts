@@ -73,7 +73,8 @@ export interface paths {
      *     user, wrong, used, voided or expired code, disabled user) answers 401 exactly as a failed sign-in does, and
      *     counts in the sign-in throttle (429 as for sign-in). A weak password (under 12 characters, equal to the
      *     username, or a common one) is 422 on `new_password`, answered only after the code was accepted. Success is
-     *     204 with no body; the user then signs in with `POST /auth/login`.
+     *     204 with no body; the user then signs in with `POST /auth/login`. A lost or voided code is replaced through a
+     *     SETUP_REISSUE change.
      */
     post: operations["setupPassword"];
     delete?: never;
@@ -910,7 +911,7 @@ export interface paths {
      * Approve a pending change and apply it
      * @description The approver presents the `change_hash` they saw. A changed proposal is a new record needing new approval
      *     (409 `CHANGE_HASH_STALE`). If the current value no longer equals `old_value`, 409 `OLD_VALUE_CHANGED`; for a coverage change the current value is the user's whole coverage. Every change with a subject user records that user's role with the district (or, for a SENIOR, the coverage) in `old_value`, so a change goes stale when the user moves, is promoted or changes role while it waits.
-     *     Approving a USER_CREATE also returns `setup`: the new user's one-time setup code, shown once to the approver (never to the proposing ADMIN, never in a GET or the audit log), with `Cache-Control: no-store`. The new user sets a first password with `POST /auth/setup`.
+     *     Approving a USER_CREATE or a SETUP_REISSUE also returns `setup`: the user's one-time setup code, shown once to the approver (never to the proposing ADMIN, never in a GET or the audit log), with `Cache-Control: no-store`. A SETUP_REISSUE voids the old code. The user sets a first password with `POST /auth/setup`.
      *     Disabling or moving the last SENIOR able to approve a jurisdiction is refused (409 `LAST_APPROVER`). Not the
      *     proposer and not the subject (403). Applying a change that alters a user's role, jurisdiction, assignment or
      *     active flag bumps that user's `authz_version`: old tokens 401, refresh tokens revoked, grants closed.
@@ -1534,7 +1535,8 @@ export interface components {
       | "USER_JURISDICTION"
       | "ASSIGNMENT_ADD"
       | "ASSIGNMENT_REMOVE"
-      | "THRESHOLDS";
+      | "THRESHOLDS"
+      | "SETUP_REISSUE";
     /** @enum {string} */
     ChangeState: "PENDING" | "APPROVED" | "DENIED";
     ProposeUserCreate: {
@@ -1552,6 +1554,12 @@ export interface components {
     ProposeUserActive: {
       /** @enum {string} */
       kind: "USER_ENABLE" | "USER_DISABLE";
+      subject_user_id: components["schemas"]["Uuid"];
+    };
+    /** @description Void the account's setup code and issue a new one. Only for an active account whose first setup is not done yet (else 422 on `kind`). Carries no `new_value`. The new code is shown once, in the approve response, to the approving SENIOR only. */
+    ProposeSetupReissue: {
+      /** @constant */
+      kind: "SETUP_REISSUE";
       subject_user_id: components["schemas"]["Uuid"];
     };
     ProposeUserRole: {
@@ -1598,7 +1606,8 @@ export interface components {
       | components["schemas"]["ProposeUserRole"]
       | components["schemas"]["ProposeUserJurisdiction"]
       | components["schemas"]["ProposeAssignment"]
-      | components["schemas"]["ProposeThresholds"];
+      | components["schemas"]["ProposeThresholds"]
+      | components["schemas"]["ProposeSetupReissue"];
     PendingChange: {
       change_id: components["schemas"]["Uuid"];
       kind: components["schemas"]["ChangeKind"];
@@ -1863,6 +1872,11 @@ export interface components {
       schema_version?: number;
       claimed_username?: string;
       throttled?: boolean;
+      /**
+       * @description Present on a failed setup attempt (`POST /auth/setup`); absent on a failed sign-in.
+       * @constant
+       */
+      route?: "setup";
       /** @description Present on every view event (audit spec section 3); true when access came from a grant. */
       via_grant?: boolean;
       failure?: string;

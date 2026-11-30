@@ -44,6 +44,7 @@ KINDS = (
     "ASSIGNMENT_ADD",
     "ASSIGNMENT_REMOVE",
     "THRESHOLDS",
+    "SETUP_REISSUE",
 )
 INTERNAL_KEYS = ("coverage_rows", "case_id")
 DISTRICT_ROLES = ("JUNIOR", "INVESTIGATOR", "SUPERVISOR")
@@ -58,6 +59,7 @@ TOP_KEYS_BY_KIND: dict[str, frozenset[str]] = {
     "ASSIGNMENT_ADD": frozenset({"kind", "subject_user_id", "new_value"}),
     "ASSIGNMENT_REMOVE": frozenset({"kind", "subject_user_id", "new_value"}),
     "THRESHOLDS": frozenset({"kind", "new_value"}),
+    "SETUP_REISSUE": frozenset({"kind", "subject_user_id"}),
 }
 NEW_VALUE_KEYS_BY_KIND: dict[str, frozenset[str]] = {
     "USER_CREATE": frozenset({"username", "display_name", "role", "district_id", "coverage"}),
@@ -70,6 +72,7 @@ NEW_VALUE_KEYS_BY_KIND: dict[str, frozenset[str]] = {
     "ASSIGNMENT_ADD": frozenset({"case_number"}),
     "ASSIGNMENT_REMOVE": frozenset({"case_number"}),
     "THRESHOLDS": frozenset({"high_min", "medium_min"}),
+    "SETUP_REISSUE": frozenset(),
 }
 COVERAGE_KEYS = frozenset({"all_states", "state_ids", "district_ids"})
 USERNAME_RE = re.compile(r"[a-z0-9._-]{3,64}")
@@ -233,6 +236,12 @@ def _current_value(ctx: Ctx, kind: str, subject: Row | None, new: dict[str, Any]
     scope = _scope_of(ctx, subject)
     if kind in ("USER_ENABLE", "USER_DISABLE"):
         return {"active": subject["active"], **scope}
+    if kind == "SETUP_REISSUE":
+        return {
+            "password_set": subject["password_hash"] is not None,
+            "active": subject["active"],
+            **scope,
+        }
     if kind in ("USER_ROLE", "USER_JURISDICTION"):
         return scope
     if kind in ("ASSIGNMENT_ADD", "ASSIGNMENT_REMOVE"):
@@ -406,6 +415,14 @@ def propose_change(ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]:
         new = {}
         if subject["active"] is (kind == "USER_ENABLE"):
             raise invalid("kind", "no_change")
+        districts = _user_districts(ctx, subject)
+        needs_all = subject["role"] == "ADMIN" or _user_all_states(ctx, subject)
+    elif kind == "SETUP_REISSUE":
+        subject = need(subject)
+        # Only an account that cannot sign in yet and could still use a code.
+        if subject["password_hash"] is not None or not subject["active"]:
+            raise invalid("kind", "not_applicable")
+        new = {}
         districts = _user_districts(ctx, subject)
         needs_all = subject["role"] == "ADMIN" or _user_all_states(ctx, subject)
     elif kind == "USER_ROLE":
@@ -711,28 +728,28 @@ def approve_change(change_id: str, ctx: Ctx = Depends(authed_ctx)) -> dict[str, 
     done = _change(ctx, change_id)
     done = need(done)
     out = change_out(ctx, done)
-    if c["kind"] == "USER_CREATE":
-        # The approving senior is shown the new user's setup code once, here and nowhere else.
-        out["setup"] = _issue_setup_code(ctx, c)
+    if c["kind"] in ("USER_CREATE", "SETUP_REISSUE"):
+        # The approving senior is shown the setup code once, here and nowhere else.
+        out["setup"] = _issue_setup_code(ctx, c, subject)
         return JSONResponse(out, headers={"Cache-Control": "no-store"})  # type: ignore[return-value]
     return out
 
 
-def _issue_setup_code(ctx: Ctx, c: Row) -> dict[str, str]:
-    """A one-time code for the account a USER_CREATE just made. Only its digest is stored; the
-    code is returned to the approver and is in no log, audit row or later response."""
-    created = need(
-        one(ctx.conn, "SELECT id FROM users WHERE username = %s", (c["new_value"]["username"],))
+def _issue_setup_code(ctx: Ctx, c: Row, subject: Row | None) -> dict[str, str]:
+    """A one-time code for the account a USER_CREATE just made, or for the subject of a
+    SETUP_REISSUE (which voids the old code). Only its digest is stored; the code is returned to
+    the approver and is in no log, audit row or later response."""
+    account = subject or need(
+        one(ctx.conn, "SELECT * FROM users WHERE username = %s", (c["new_value"]["username"],))
     )
     code = make_setup_code()
     expires = ctx.now() + timedelta(hours=SETUP_CODE_HOURS)
-    username = c["new_value"]["username"]
     plain = need(normalise_setup_code(code))
     ctx.conn.execute(
         "SELECT issue_setup_code(%s, %s, %s, %s)",
-        (created["id"], setup_digest(username, plain), ctx.now(), expires),
+        (account["id"], setup_digest(account["username"], plain), ctx.now(), expires),
     )
-    ctx.audit("SETUP_CODE_ISSUED", target_type="USER", target_id=str(created["id"]))
+    ctx.audit("SETUP_CODE_ISSUED", target_type="USER", target_id=str(account["id"]))
     return {"code": code, "expires_at": need(iso(expires))}
 
 
@@ -757,7 +774,7 @@ def _after_apply(ctx: Ctx, c: Row, subject: Row | None) -> None:
                 },
             )
         return
-    if subject is None:
+    if subject is None or kind == "SETUP_REISSUE":
         return
     fresh = one(ctx.conn, "SELECT * FROM users WHERE id = %s", (subject["id"],))
     fresh = need(fresh)
