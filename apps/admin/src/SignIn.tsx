@@ -10,9 +10,11 @@ interface SignInProps {
   lang: Language;
   /** True after the session ended on its own (expired or refused), so the page says so. */
   sessionEnded: boolean;
+  /** True when the address asks for a page other than the front page: the page says it opens after sign-in. */
+  hasTarget?: boolean;
 }
 
-export function SignIn({ session, lang, sessionEnded }: SignInProps) {
+export function SignIn({ session, lang, sessionEnded, hasTarget = false }: SignInProps) {
   const [userId, setUserId] = useState("");
   const [password, setPassword] = useState("");
   const [shown, setShown] = useState(false);
@@ -47,6 +49,7 @@ export function SignIn({ session, lang, sessionEnded }: SignInProps) {
   return (
     <main className="admin-signin">
       <h2>{t("signIn.title", lang)}</h2>
+      {hasTarget ? <p>{t("signIn.returnNote", lang)}</p> : null}
       <form onSubmit={(event) => void submit(event)} noValidate>
         {notice ? <Message kind="error">{t(notice, lang)}</Message> : null}
         <TextField

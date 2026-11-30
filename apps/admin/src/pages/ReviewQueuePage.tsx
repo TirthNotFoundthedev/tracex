@@ -17,6 +17,7 @@ import { FailureView } from "../components/FailureView";
 import { renderTemplate, groupPhone } from "../explain";
 import { dateOnly } from "../format";
 import { t, type AnyMessageKey, type Language } from "../i18n";
+import { strengthOf } from "../strength";
 import { usePageSize } from "../pageSize";
 import { LinkPanel } from "./LinkPanel";
 
@@ -264,10 +265,7 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
           header: t("queue.col.strength", lang),
           sortable: true,
           cell: (r: Item) => (
-            <StrengthBadge
-              strength={r.state === "AUTO" ? "strong" : "possible"}
-              adminScore={r.score}
-            />
+            <StrengthBadge strength={strengthOf(r.state, r.band)} adminScore={r.score} />
           ),
         },
         item,
