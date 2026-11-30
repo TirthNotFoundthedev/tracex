@@ -969,3 +969,19 @@ test("other changes and the known 409 answers do not get the new-code line", asy
   await screen.findByText(/edited after you opened it/);
   expect(screen.queryByText(/may be approved already/)).toBeNull();
 });
+
+test.each([
+  ["a server error", json(500, { code: "BOOM" })],
+  ["a 409 with a code the page does not know", json(409, { code: "ALREADY_DECIDED" })],
+])("refusing a new user (%s) does not point to a new setup code", async (_name, answer) => {
+  setup("SENIOR", {
+    "GET /pending-changes": page([createChange()]),
+    "GET /jurisdictions": districtList,
+    [`POST /pending-changes/${CHG}/deny`]: answer,
+  });
+  await openChanges();
+  await openRow("Add user Sunil Rao");
+  fireEvent.click(screen.getByRole("button", { name: "Refuse this change" }));
+  await waitFor(() => expect(document.querySelector('[role="alert"]')).not.toBeNull());
+  expect(screen.queryByText(/may be approved already/)).toBeNull();
+});

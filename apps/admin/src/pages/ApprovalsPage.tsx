@@ -626,6 +626,9 @@ function ChangeDetail({
   const [step, setStep] = useState<"view" | "confirm">("view");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<FailureResult | undefined>();
+  // Approve and Refuse share `failure`; this says which one failed, because only a failed approve may
+  // have made a setup code.
+  const [failedOn, setFailedOn] = useState<"approve" | "refuse">("approve");
   const [done, setDone] = useState<"approved" | "refused" | undefined>();
   // The one place the setup code lives (TIR-115). It is plain component state: it goes when this
   // detail closes, the tab changes or the page changes. Never put it in storage, a URL or a log.
@@ -647,6 +650,7 @@ function ChangeDetail({
   const approve = async () => {
     setBusy(true);
     setFailure(undefined);
+    setFailedOn("approve");
     // The hash the person saw: if the proposal changed meanwhile, the API answers 409 (stale).
     const result = await api.client.approveChange(item.change_id, {
       change_hash: item.change_hash,
@@ -662,6 +666,7 @@ function ChangeDetail({
   const refuse = async () => {
     setBusy(true);
     setFailure(undefined);
+    setFailedOn("refuse");
     const result = await api.client.denyChange(item.change_id);
     setBusy(false);
     if (result.kind !== "ok") return setFailure(result);
@@ -711,7 +716,14 @@ function ChangeDetail({
           reissue={item.kind === "SETUP_REISSUE"}
         />
       ) : null}
-      {failure ? <ChangeFailure result={failure} lang={lang} kind={item.kind} /> : null}
+      {failure ? (
+        <ChangeFailure
+          result={failure}
+          lang={lang}
+          kind={item.kind}
+          approving={failedOn === "approve"}
+        />
+      ) : null}
       {role === "SENIOR" && item.state === "PENDING" && proposer ? (
         <Message kind="info">{t("approvals.noRight.proposer", lang)}</Message>
       ) : null}
@@ -770,15 +782,19 @@ function ChangeFailure({
   result,
   lang,
   kind,
+  approving,
 }: {
   result: FailureResult;
   lang: Language;
   kind: Change["kind"];
+  /** False when a refusal failed: nothing was issued, so the new-code hint would mislead. */
+  approving: boolean;
 }) {
   const known = ["CHANGE_HASH_STALE", "OLD_VALUE_CHANGED", "LAST_APPROVER"];
   // The answer to an approve may be lost after the API made the code. Only a new setup code helps then,
   // so the approver is told where to ask for one (the code is never shown again).
   const maybeApproved =
+    approving &&
     (kind === "USER_CREATE" || kind === "SETUP_REISSUE") &&
     (result.kind === "networkError" ||
       result.kind === "serverError" ||
