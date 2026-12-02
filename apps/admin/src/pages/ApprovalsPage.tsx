@@ -13,6 +13,7 @@ import type { Role } from "../nav";
 
 type AccessItem = components["schemas"]["AccessRequestToDecide"];
 type Change = components["schemas"]["PendingChange"];
+type SetupCode = components["schemas"]["SetupCode"];
 
 const PAGE = 50;
 const NOTE_MAX = 200;
@@ -564,6 +565,65 @@ const statusKey = (state: Change["state"]): MessageKey =>
       ? "approvals.status.approved"
       : "approvals.status.refused";
 
+/**
+ * The setup code, shown once to the senior officer who approved. It is drawn from the props only and
+ * the copy button reads the same prop: nothing here writes the code to storage, the address or a log,
+ * and a failed copy is not logged either.
+ */
+function SetupCodePanel({
+  lang,
+  setup,
+  name,
+  reissue,
+}: {
+  lang: Language;
+  setup: SetupCode;
+  name: string;
+  reissue: boolean;
+}) {
+  const [copy, setCopy] = useState<"idle" | "done" | "failed">("idle");
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The Approve button is gone by now, so focus would be lost. The heading takes it: a screen reader
+  // reads the title, and the panel comes into view (on a phone it sits below the fold).
+  useEffect(() => {
+    heading.current?.focus();
+    heading.current?.scrollIntoView?.({ block: "start" });
+  }, []);
+  const copyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(setup.code);
+      setCopy("done");
+    } catch {
+      setCopy("failed");
+    }
+  };
+  return (
+    <section className="admin-setup" aria-labelledby="admin-setup-title">
+      <h3 id="admin-setup-title" ref={heading} tabIndex={-1}>
+        {t("approvals.setup.title", lang, { name })}
+      </h3>
+      <p className="admin-body">
+        <strong>{t("approvals.setup.once", lang, { name })}</strong>
+      </p>
+      <p className="admin-hint">{t("approvals.setup.label", lang)}</p>
+      <code className="admin-setup__code">{setup.code}</code>
+      <p className="admin-body">
+        {t("approvals.setup.valid", lang, { date: dateTime(setup.expires_at, lang) })}
+      </p>
+      {reissue ? <p className="admin-body">{t("approvals.setup.reissueNote", lang)}</p> : null}
+      <div className="admin-actions">
+        <Button variant="secondary" onClick={() => void copyCode()}>
+          {t("approvals.setup.copy", lang)}
+        </Button>
+      </div>
+      <div role="status">
+        {copy === "done" ? <p>{t("approvals.setup.copied", lang)}</p> : null}
+        {copy === "failed" ? <p>{t("approvals.setup.copyFailed", lang)}</p> : null}
+      </div>
+    </section>
+  );
+}
+
 function ChangeDetail({
   api,
   lang,
@@ -586,7 +646,13 @@ function ChangeDetail({
   const [step, setStep] = useState<"view" | "confirm">("view");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<FailureResult | undefined>();
+  // Approve and Refuse share `failure`; this says which one failed, because only a failed approve may
+  // have made a setup code.
+  const [failedOn, setFailedOn] = useState<"approve" | "refuse">("approve");
   const [done, setDone] = useState<"approved" | "refused" | undefined>();
+  // The one place the setup code lives (TIR-115). It is plain component state: it goes when this
+  // detail closes, the tab changes or the page changes. Never put it in storage, a URL or a log.
+  const [setup, setSetup] = useState<SetupCode | undefined>();
 
   const proposer = item.proposer.user_id === userId;
   const subject = item.subject?.user_id === userId;
@@ -604,6 +670,7 @@ function ChangeDetail({
   const approve = async () => {
     setBusy(true);
     setFailure(undefined);
+    setFailedOn("approve");
     // The hash the person saw: if the proposal changed meanwhile, the API answers 409 (stale).
     const result = await api.client.approveChange(item.change_id, {
       change_hash: item.change_hash,
@@ -611,12 +678,15 @@ function ChangeDetail({
     setBusy(false);
     setStep("view");
     if (result.kind !== "ok") return setFailure(result);
+    // Only the approver's answer carries a code (USER_CREATE and SETUP_REISSUE); it is never read again.
+    setSetup(result.data.setup);
     setDone("approved");
   };
 
   const refuse = async () => {
     setBusy(true);
     setFailure(undefined);
+    setFailedOn("refuse");
     const result = await api.client.denyChange(item.change_id);
     setBusy(false);
     if (result.kind !== "ok") return setFailure(result);
@@ -658,7 +728,22 @@ function ChangeDetail({
           {t(done === "approved" ? "approvals.done.approved" : "approvals.done.refused", lang)}
         </Message>
       ) : null}
-      {failure ? <ChangeFailure result={failure} lang={lang} /> : null}
+      {setup ? (
+        <SetupCodePanel
+          lang={lang}
+          setup={setup}
+          name={item.subject?.display_name ?? String(record(item.new_value).display_name ?? "")}
+          reissue={item.kind === "SETUP_REISSUE"}
+        />
+      ) : null}
+      {failure ? (
+        <ChangeFailure
+          result={failure}
+          lang={lang}
+          kind={item.kind}
+          approving={failedOn === "approve"}
+        />
+      ) : null}
       {role === "SENIOR" && item.state === "PENDING" && proposer ? (
         <Message kind="info">{t("approvals.noRight.proposer", lang)}</Message>
       ) : null}
@@ -713,7 +798,35 @@ function ChangeDetail({
 }
 
 /** Change decisions add three 409 reasons; a 404 is the plain "no such change" (access spec 3.2). */
-function ChangeFailure({ result, lang }: { result: FailureResult; lang: Language }) {
+function ChangeFailure({
+  result,
+  lang,
+  kind,
+  approving,
+}: {
+  result: FailureResult;
+  lang: Language;
+  kind: Change["kind"];
+  /** False when a refusal failed: nothing was issued, so the new-code hint would mislead. */
+  approving: boolean;
+}) {
+  const known = ["CHANGE_HASH_STALE", "OLD_VALUE_CHANGED", "LAST_APPROVER"];
+  // The answer to an approve may be lost after the API made the code. Only a new setup code helps then,
+  // so the approver is told where to ask for one (the code is never shown again).
+  const maybeApproved =
+    approving &&
+    (kind === "USER_CREATE" || kind === "SETUP_REISSUE") &&
+    (result.kind === "networkError" ||
+      result.kind === "serverError" ||
+      (result.kind === "conflict" && !known.includes(result.code ?? "")));
+  if (maybeApproved) {
+    return (
+      <>
+        <FailureView result={result} lang={lang} />
+        <Message kind="info">{t("approvals.error.maybeApproved", lang)}</Message>
+      </>
+    );
+  }
   if (result.kind === "conflict") {
     const key: MessageKey | undefined =
       result.code === "CHANGE_HASH_STALE"

@@ -14,6 +14,11 @@ test("English and Hindi both use the 24-hour clock", () => {
   );
 });
 
+test("a Hindi date and time writes the month in full (DESIGN_RULES section 13)", () => {
+  expect(dateTime("2026-12-03T10:05:00", "hi")).toContain("दिसंबर");
+  expect(dateTime("2026-12-03T10:05:00", "en")).toContain("Dec");
+});
+
 test("midnight is 00:xx, not 12:xx am, in both languages", () => {
   expect(dateTime("2026-03-12T00:05:00", "en")).toMatch(/00:05$/);
   expect(dateTime("2026-03-12T00:05:00", "hi")).toMatch(/00:05$/);
