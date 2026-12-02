@@ -27,6 +27,9 @@ def run(*graphs: CaseGraph) -> tuple[Matcher, list[SameAsEdge]]:
     return m, list(m.links.edges())
 
 
+BELOW, ONE_SIGNAL = "match.gate.below_high", "match.gate.id_single_signal"
+
+
 def by_type(edges: list[SameAsEdge], type_: str) -> list[SameAsEdge]:
     return [e for e in edges if e.entity_type.value == type_]
 
@@ -42,8 +45,10 @@ def kinds(edge: SameAsEdge) -> set[str]:
 
 
 def test_worked_scenario_tier1_links_three_phones_and_suggests_the_person() -> None:
-    """AC-01 with Tier 1 only: the phones are AUTO 100; the person pair has the SHARED_PHONE
-    anchor (45.0) and waits for PER_NAME_SIM (Tier 2) and PER_SHARED_NETWORK (Tier 3)."""
+    """AC-01 with Tier 1 only: each phone alone is 65, SUGGESTED (ruleset 1.2: one identical
+    number is one kind of check, G1 and G3 fail). Such a phone link still feeds the person pair:
+    it has the SHARED_PHONE anchor (45.0) and waits for PER_NAME_SIM (Tier 2) and
+    PER_SHARED_NETWORK (Tier 3), exactly as under ruleset 1.1."""
     _, edges = run(*ac01_graphs())
 
     phones = by_type(edges, "PHONE")
@@ -53,7 +58,9 @@ def test_worked_scenario_tier1_links_three_phones_and_suggests_the_person() -> N
         "9000028816",
     ]
     assert all(
-        (e.state, e.score, e.band) == (LinkState.AUTO, Decimal(100), Band.HIGH) for e in phones
+        (e.state, e.score, e.band, gates(e))
+        == (LinkState.SUGGESTED, Decimal(65), Band.MEDIUM, ["G1", "G3"])
+        for e in phones
     )
     [irfan] = by_type(edges, "PERSON")
     assert (irfan.state, irfan.score, irfan.band) == (
@@ -79,13 +86,18 @@ def test_worked_scenario_tier1_links_three_phones_and_suggests_the_person() -> N
 
 
 def test_identical_plates_link_automatically() -> None:
-    """AC-02."""
+    """AC-02 (ruleset 1.2): two identical plates and nothing else agree: 65, Medium, SUGGESTED,
+    with the plain G3 text for identifier links."""
     _, [edge] = run(
         build("C-103", [], [], [vehicle("UP32AB1234")]),
         build("C-104", [], [], [vehicle("UP32AB1234", 3, "notes.txt")]),
     )
 
-    assert (edge.state, edge.score, gates(edge)) == (LinkState.AUTO, Decimal(100), [])
+    assert (edge.state, edge.score, edge.band) == (LinkState.SUGGESTED, Decimal(65), Band.MEDIUM)
+    assert [(g.gate, g.template_key) for g in edge.gates_failed] == [
+        ("G1", "match.gate.below_high"),
+        ("G3", "match.gate.id_single_signal"),
+    ]
 
 
 def test_same_account_at_two_banks_is_vetoed_and_stores_nothing() -> None:
@@ -99,17 +111,25 @@ def test_same_account_at_two_banks_is_vetoed_and_stores_nothing() -> None:
 
 
 def test_a_hardly_legible_plate_waits_for_an_officer() -> None:
-    """AC-19: score 100, G5 fails, SUGGESTED."""
+    """AC-19: score 65, G5 fails and names the unclear record (index 1, C-211), SUGGESTED."""
     _, [edge] = run(
         build("C-121", [], [], [vehicle("UP32CD9021")]),
         build("C-211", [], [], [vehicle("UP32CD9021", 3, "notes.txt", confidence=0.5)]),
     )
 
-    assert (edge.state, edge.band, gates(edge)) == (LinkState.SUGGESTED, Band.HIGH, ["G5"])
+    assert (edge.state, edge.band, gates(edge)) == (
+        LinkState.SUGGESTED,
+        Band.MEDIUM,
+        ["G1", "G3", "G5"],
+    )
+    assert edge.gates_failed[-1].records == (1,)
+    assert edge.evidence["records"][1]["case_id"] == "C-211"
 
 
 def test_veto_inside_a_cluster_holds_the_second_link_for_review() -> None:
-    """AC-26: A1~A2 AUTO, A2~A3 SUGGESTED (cluster_conflict), no A1~A3 edge."""
+    """AC-26 (ruleset 1.2, Tier 1 only, no owners): A1~A2 is SUGGESTED failing only G1 and G3,
+    so it still counts in the linked identifier graph; A2~A3 keeps its cluster_conflict, no
+    A1~A3 edge."""
     acc = "5010000088801"
     _, edges = run(
         build("C-124", [], [], [account(acc, 2, "bank.csv", ifsc="SYNB0000123")]),
@@ -121,8 +141,11 @@ def test_veto_inside_a_cluster_holds_the_second_link_for_review() -> None:
         (e.case_a, e.case_b): (e.state, [g.template_key for g in e.gates_failed]) for e in edges
     }
     assert states == {
-        ("C-124", "C-214"): (LinkState.AUTO, []),
-        ("C-214", "C-306"): (LinkState.SUGGESTED, ["match.gate.cluster_conflict"]),
+        ("C-124", "C-214"): (LinkState.SUGGESTED, [BELOW, ONE_SIGNAL]),
+        ("C-214", "C-306"): (
+            LinkState.SUGGESTED,
+            [BELOW, ONE_SIGNAL, "match.gate.cluster_conflict"],
+        ),
     }
 
 
@@ -162,7 +185,8 @@ def test_sim_registered_to_someone_else_is_low_on_tier1() -> None:
 
 
 def test_mule_account_links_the_accounts_but_none_of_the_owners() -> None:
-    """AC-09: MULTI_USER, factor 0.2: 10.0, Low."""
+    """AC-09: MULTI_USER, factor 0.2: 10.0, Low. The owners' names differ, so the account
+    links have no second signal: SUGGESTED (ruleset 1.2)."""
     graphs = [
         build(
             case,
@@ -179,7 +203,7 @@ def test_mule_account_links_the_accounts_but_none_of_the_owners() -> None:
     _, edges = run(*graphs)
 
     assert [e.entity_type.value for e in edges] == ["ACCOUNT"] * 3
-    assert all(e.state is LinkState.AUTO for e in edges)
+    assert all(e.state is LinkState.SUGGESTED for e in edges)
 
 
 def test_a_dob_conflict_takes_the_shared_phone_pair_below_medium() -> None:

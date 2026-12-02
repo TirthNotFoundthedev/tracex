@@ -1,0 +1,458 @@
+.admin-frame {
+  display: flex;
+  align-items: stretch;
+  min-block-size: calc(100vh - var(--topbar-height));
+}
+
+@media (max-width: 40em) {
+  .admin-frame {
+    flex-direction: column;
+  }
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  background: var(--color-paper);
+}
+
+/* The menu is the side navigation; on a phone it folds behind one "Menu" button (DESIGN_RULES section 4). */
+.admin-menu {
+  flex: none;
+}
+
+.admin-menu__toggle {
+  display: none;
+}
+
+@media (max-width: 40em) {
+  .admin-menu {
+    inline-size: 100%;
+  }
+
+  .admin-menu__toggle {
+    display: block;
+    padding: var(--space-1) var(--space-3);
+    background: var(--color-sunken);
+  }
+
+  .admin-menu[data-open="false"] .tx-sidenav {
+    display: none;
+  }
+
+  /* A shorter header: tighter gaps and button padding so the name, the language and Sign out share one row. */
+  .tx-topbar {
+    gap: var(--space-2) var(--space-3);
+    padding-block: var(--space-2);
+  }
+
+  .tx-topbar .tx-button {
+    padding-inline: var(--space-3);
+  }
+
+  .tx-topbar__title {
+    font-size: var(--text-body);
+  }
+}
+
+/* The page title is already the heading above the table, so the caption is for screen readers only. */
+.admin-main .tx-table__caption {
+  position: absolute;
+  inline-size: 0.0625rem;
+  block-size: 0.0625rem;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Several case numbers in one cell: the line breaks between numbers, never inside one, in a bounded column. */
+.admin-case-list {
+  display: block;
+  max-inline-size: 28rem;
+}
+
+/* Case numbers and dates stay on one line; the reason column takes the rest of the width. */
+.admin-nowrap {
+  white-space: nowrap;
+}
+
+.admin-main {
+  flex: 1;
+  min-inline-size: 0;
+  padding: var(--space-4);
+}
+
+.admin-signin {
+  max-inline-size: 28rem;
+  margin-inline: auto;
+  padding: var(--space-4);
+}
+
+.admin-signin form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+
+/* On a phone the fields and buttons use the full width, so the user ID and password are easy to hit. */
+@media (max-width: 40em) {
+  .admin-signin form {
+    align-items: stretch;
+  }
+}
+
+.admin-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.admin-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+  max-inline-size: 36rem;
+}
+
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* On a phone every decision gets its own full-width row, primary first (DOM order), so no label is squeezed. */
+@media (max-width: 40em) {
+  .admin-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .admin-actions .tx-button {
+    inline-size: 100%;
+  }
+}
+
+.admin-hint {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.admin-error {
+  margin: 0;
+  color: var(--color-danger);
+}
+
+.admin-values {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+}
+
+.admin-values dd {
+  margin: 0;
+  font-family: var(--font-mono);
+}
+
+.admin-pending {
+  border: var(--border-2) dashed var(--color-line);
+  padding: var(--space-3);
+}
+
+/* Three score zones, told apart by pattern and by words (never colour alone). */
+.admin-zones {
+  display: flex;
+  flex-wrap: wrap;
+  border: var(--border-2) solid var(--color-ink);
+  min-block-size: var(--tap-min);
+}
+
+.admin-zone {
+  flex-basis: 0;
+  min-inline-size: fit-content;
+  padding: var(--space-2) var(--space-3);
+  display: flex;
+  align-items: center;
+  font-weight: var(--weight-semibold);
+}
+
+.admin-zone + .admin-zone {
+  border-inline-start: var(--border-2) solid var(--color-ink);
+}
+
+.admin-zone[data-zone="none"] {
+  background: var(--color-paper);
+}
+
+.admin-zone[data-zone="check"] {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--color-sunken) 0 var(--space-1),
+    var(--color-line-soft) var(--space-1) var(--space-2)
+  );
+}
+
+.admin-zone[data-zone="auto"] {
+  background: var(--color-strong-bg);
+  color: var(--color-strong-fg);
+}
+
+/* On a phone the three zones stack, so none is cut off at the right edge. */
+@media (max-width: 40em) {
+  .admin-zone {
+    flex: 1 1 100%;
+  }
+
+  .admin-zone + .admin-zone {
+    border-inline-start: 0;
+    border-block-start: var(--border-2) solid var(--color-ink);
+  }
+}
+
+.admin-files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.admin-files li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.admin-main {
+  max-inline-size: var(--page-width-wide);
+}
+
+.admin-panel-title {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.admin-body {
+  margin: 0;
+  max-inline-size: var(--measure);
+}
+
+.admin-block {
+  display: block;
+}
+
+.admin-mono {
+  font-family: var(--font-mono);
+}
+
+.admin-plain {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* A status word with a tag beside it: the same gap for every tag. */
+.admin-status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.admin-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.admin-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.admin-switch__label {
+  font-weight: var(--weight-semibold);
+}
+
+.admin-switch .tx-button[aria-pressed="true"] {
+  border: var(--border-2) solid var(--color-action);
+  font-weight: var(--weight-bold);
+}
+
+.admin-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.admin-compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-4);
+}
+
+.admin-compare__side {
+  border: var(--border-2) solid var(--color-line);
+  padding: var(--space-3);
+}
+
+.admin-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.admin-coverage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-2) solid var(--color-line);
+  max-inline-size: 36rem;
+}
+
+.admin-coverage__districts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-inline-start: var(--space-4);
+}
+
+/*
+ * Review queue (T-010): short rows so more links fit on one screen. Cells are tight, the strength badge is the
+ * compact one-line form (icon, short word, score, small bar), case numbers stay on one line, and the reason
+ * is at most two lines on a wide screen and whole on a phone (no hover there). The words above the list
+ * explain the two levels and the sort order.
+ */
+.admin-main[data-page="reviewQueue"] .tx-table th,
+.admin-main[data-page="reviewQueue"] .tx-table td {
+  padding-block: var(--space-1);
+}
+
+.admin-main[data-page="reviewQueue"] .tx-table .admin-cell-clip {
+  display: -webkit-box;
+  max-inline-size: 14rem;
+  overflow: hidden;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+@media (max-width: 40em) {
+  .admin-main[data-page="reviewQueue"] .tx-table .admin-cell-clip {
+    display: block;
+    max-inline-size: none;
+    overflow: visible;
+    -webkit-line-clamp: unset;
+  }
+}
+
+.admin-sortnote {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* One line with an ellipsis; the full text is in the opened link and in the title. */
+.admin-cell-clip {
+  display: block;
+  max-inline-size: 20rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * A8: legend in a row above the drawing, the drawing at full width, the selected-item panel below it.
+ * Nothing sits beside or over the drawing or the list tables.
+ */
+.admin-graph {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.admin-graph .tx-legend {
+  flex-direction: row;
+  flex-wrap: wrap;
+  column-gap: var(--space-6);
+  align-items: flex-start;
+}
+
+.admin-graph .tx-legend__title,
+.admin-graph .tx-legend__head {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.admin-graph .tx-legend__list {
+  flex-direction: row;
+  flex-wrap: wrap;
+  column-gap: var(--space-5);
+}
+
+/*
+ * The drawing sits in a box of bounded height that scrolls inside itself, so 150 nodes never stretch the
+ * page. The side padding leaves room for long labels at the edge, so no label is cut off.
+ */
+.admin-graph .tx-graph__frame {
+  max-block-size: min(75vh, 44rem);
+  overflow: auto;
+  padding-inline: 3rem;
+}
+
+/* On a phone the padding would shrink the drawing below readable size, so it stays small. */
+@media (max-width: 48rem) {
+  .admin-graph .tx-graph__frame {
+    padding-inline: var(--space-1);
+  }
+}
+
+.admin-graph .tx-graph__svg {
+  overflow: visible;
+}
+
+.admin-graph .tx-graph__lists {
+  min-inline-size: 0;
+  overflow-x: auto;
+}
+
+.admin-graph__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  max-inline-size: 40rem;
+}
+
+/* The setup code, shown once to the approver (TIR-115). */
+.admin-setup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--border-3) solid var(--color-ink);
+}
+
+.admin-setup__code {
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  /* Breaks only after a dash, never inside a group of four. */
+  overflow-wrap: normal;
+  user-select: all;
+}

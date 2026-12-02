@@ -83,7 +83,7 @@ Title: "Case 24/118". Breadcrumb: "My cases > Case 24/118". Subtitle: "People, p
 | (landmark) Bank accounts (1)                    |
 | (car) Vehicles (2)                              |
 ```
-Rows with no other cases show "Only in this case". Row with a possible match waiting for the officer shows "(alert) Please check". Primary action: none on this screen (rows are the actions). Rule 5 exception recorded: navigation screens have no button.
+An organisation item stays in the People group; its second line says "Organisation" so the row is not called a person. There is no fifth group (DESIGN_RULES section 4). Rows with no other cases show "Only in this case". Row with a possible match waiting for the officer shows "(alert) Please check". Primary action: none on this screen (rows are the actions). Rule 5 exception recorded: navigation screens have no button.
 
 ### O4 Item
 Title: the value, e.g. "Mohd. Irfan" or "98xxxx1234". Under it, the type: "Person in Case 24/118". Facts as plain label-value lines ("Age: 34", "Address: ..."). Primary button:
@@ -163,7 +163,7 @@ Errors: empty -> "Please write your reason. [Fix]"; short -> "Please write a lit
 - No connection: "No connection. Nothing was changed. [Try again]".
 - Not allowed: "You do not have access to this. [Back to my cases]".
 - Server problem: "Something went wrong on our side. Nothing was changed. [Try again]. If it keeps happening, tell your admin."
-- Session ending: "You will be signed out in 2 minutes. [Stay signed in]".
+- Session ending: "You will be signed out in 2 minutes. Your decisions are already saved. Please sign in again after." No button: the 8 hour limit cannot be extended (DESIGN_RULES section 11).
 
 ### Officer flow in one line
 Sign in -> My cases -> Case -> Item -> Also appears in -> Why linked -> Confirm or Reject (role permitting) -> Back to this case. Restricted branch: Also appears in -> Another police area -> Ask for access -> Request sent. Maximum 6 clicks from sign-in to a decision.
@@ -173,10 +173,10 @@ Sign in -> My cases -> Case -> Item -> Also appears in -> Why linked -> Confirm 
 Layout: left navigation (icon + label) with Upload, Matching, Review queue, Approvals, Users and roles, Audit log, Thresholds, Network graph. Header: user name, area, `[(languages) हिंदी]`, `[(log-out) Sign out]`. Each page has one title and at most one primary button.
 
 ### A1 Upload case material
-Title: "Upload case material". Fields: "Case" (select from list or "New case number"), a drop area "Drop files here or [Choose files]", accepted types written in words: "PDF, Word, Excel, text, images". Primary: `[ * Upload files ]`. Result table: File, Case, Status ("Waiting", "Reading", "Done", "Could not read: [reason in words]"), `[Open]`. Failure row action: `[Try again]`.
+Title: "Upload case material". Fields: "Case" (the admin writes a case number; hint "Write an existing case number or a new one."), "Police area", a drop area "Drop files here or [Choose files]", accepted types written in words: "PDF, Word, Excel, text, images". Chosen files show in a list, each with a Remove button. Primary: `[ * Upload files ]`. After an upload the page says "Files sent to case 24/118." Result table: File, Status ("Waiting", "Reading", "Done", "Could not read: [reason in words]. Choose the file again to try it again."). There is no Case column: an Administrator sees no case data (D47), so the page only names the case the admin typed. There is no Open and no Try again button; retry is choosing the file again (no retry route; D47).
 
 ### A2 Matching
-Title: "Find links between cases". Line: "Last run: 12 Mar 2026, 14:05. Found 6 strong, 14 possible." Primary: `[ * Start matching ]`. While running: progress line "Matching 120 of 480 records..." and the line "A run cannot be stopped. Please wait." (runs cannot be cancelled in the MVP; there is no Stop button). When done: message "Matching finished. 14 possible matches need review. [Go to review queue]".
+Title: "Find links between cases". Line: "Last run: 12 Mar 2026, 14:05. Found 6 strong, 14 possible." Primary: `[ * Start matching ]`. While running: "Matching is running..." and the line "A run cannot be stopped. Please wait." (runs cannot be cancelled in the MVP; there is no Stop button). There is no "X of Y records" progress: the run returns no counts (D49). After 10 seconds the shared slow line shows (DESIGN_RULES section 11). When done: message "Matching finished. 14 possible matches are waiting for officers to check." There is no "Go to review queue" button for an Administrator, who has no queue (D29, D47); a role that has the queue keeps the button.
 
 ### A3 Review queue (possible matches)
 Title: "Links to check". Table, 44px rows, columns: Strength (badge, words + score), Item, Case A, Case B, Main reason, Waiting since. Sort labels in words. Filters: Type, Area, "Waiting more than 7 days". Row button `[Open]`.
@@ -284,7 +284,7 @@ A missing button always comes with its line (DESIGN_RULES 5), never a greyed but
 | officer.rejected.mistake | You rejected this link. If this was a mistake, ask your supervisor. | आपने यह लिंक अस्वीकार किया। अगर यह ग़लती थी, तो अपने सुपरवाइज़र से कहें। |
 
 ### A4 Approvals (access requests and changes)
-Title: "Approvals". A two-choice switch under the title, same design as the A3 status switch: "Access requests (n)" and "Changes (n)". Supervisors see only "Access requests"; Senior officers and Administrators see both. Access requests: Table: Requested by, For case (admin sees it), From area, Reason, Date, Status. Row: `[Open]`. Detail: reason text in full, and `[ * Approve ]` `[ Refuse ]`; Refuse has an optional "Reason for refusing". Approve needs second step: "Give [name] access to Case 31/207 for 30 days? [ * Yes, approve ] [No, go back]". Access end date field "Access ends": default 30 days.
+Title: "Approvals". A two-choice switch under the title, same design as the A3 status switch: "Access requests (n)" and "Changes (n)". Supervisors see only "Access requests"; Senior officers see both; Administrators see only "Changes", never "Access requests". Access requests: Table: Requested by, For case (the decider sees it), From area, Reason, Date, Status. Row: `[Open]`. Detail: reason text in full, and `[ * Approve ]` `[ Refuse ]`; Refuse has an optional "Reason for refusing". Approve needs second step: "Give [name] access to Case 31/207 for 30 days? [ * Yes, approve ] [No, go back]". Access end date field "Access ends": default 30 days.
 
 #### A4a Changes to approve (D35)
 Every Administrator change to users, roles, areas, case assignments and match settings is a proposal. It takes effect only when a Senior officer approves it. The page reuses the A4 pattern, so there is no new screen.

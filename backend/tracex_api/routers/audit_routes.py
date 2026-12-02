@@ -5,6 +5,7 @@ Spec: docs/specs/api-audit-log.md section 7. A row exists for the reader only if
 sorting run only over what the reader can see.
 """
 
+import logging
 import uuid
 from datetime import datetime
 from typing import Any
@@ -20,8 +21,23 @@ from tracex_api.errors import ApiError, invalid
 from tracex_api.security import CursorError, open_cursor, row_ref, seal_cursor
 from tracex_api.views import as_uuid
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter()
 SORTS = ("occurred_at", "event_type", "outcome")
+# The six action words of the Activity log (design-flows A6). Every `*_VIEWED` event is VIEWED.
+EVENT_GROUPS: dict[str, frozenset[str]] = {
+    "VIEWED": frozenset(
+        {e for e in EVENTS if e.endswith("_VIEWED")} | {"CASE_LISTED", "LINKS_LISTED", "SEARCH_RUN"}
+    ),
+    "CONFIRMED": frozenset({"LINK_CONFIRMED"}),
+    "REJECTED": frozenset({"LINK_REJECTED"}),
+    "REQUESTED": frozenset({"ACCESS_REQUEST_CREATED"}),
+    "APPROVED": frozenset({"ACCESS_REQUEST_APPROVED"}),
+    "UPLOADED": frozenset({"DATA_UPLOADED"}),
+    "SIGNED_IN": frozenset({"AUTH_LOGIN_SUCCESS", "AUTH_LOGIN_FAILED", "AUTH_LOGOUT"}),
+    "CHANGES": frozenset({"CHANGE_PROPOSED", "CHANGE_APPROVED", "CHANGE_DENIED"}),
+}
 
 
 def _row_cases(row: Row) -> list[str]:
@@ -106,6 +122,16 @@ def serialize(ctx: Ctx, row: Row) -> tuple[dict[str, Any], bool]:
         if r["case_id"] in facts and me.can_view_case(r["case_id"], facts[r["case_id"]].district_id)
     ]
     dropped = len(visible) != len(refs)
+    # The number is read only for entries the reader may see, so it is never given for a case
+    # whose id is hidden. It comes from the case the entry names (numbers repeat across districts).
+    numbers = {
+        str(c["id"]): c["case_number"]
+        for c in many(
+            ctx.conn,
+            "SELECT id, case_number FROM cases WHERE id = ANY(%s)",
+            ([uuid.UUID(r["case_id"]) for r in visible],),
+        )
+    }
     klass = EVENTS[row["event_type"]]
     detail: dict[str, Any] = {}
     for key, value in row["detail"].items():
@@ -130,7 +156,14 @@ def serialize(ctx: Ctx, row: Row) -> tuple[dict[str, Any], bool]:
         "event_type": row["event_type"],
         "outcome": row["outcome"],
         "actor": actor,
-        "refs": [{"case_id": r["case_id"], "district_id": r["district_id"]} for r in visible],
+        "refs": [
+            {
+                "case_id": r["case_id"],
+                "district_id": r["district_id"],
+                "case_number": numbers[r["case_id"]],
+            }
+            for r in visible
+        ],
         "detail": detail,
     }
     if row["reason_code"]:
@@ -160,6 +193,7 @@ def _sort_key(sort: str, out: dict[str, Any]) -> tuple[str, str]:
 def list_audit(
     ctx: Ctx = Depends(authed_ctx),
     event_type: str | None = Query(None),
+    event_group: str | None = Query(None),
     outcome: str | None = Query(None),
     actor_user_id: str | None = Query(None),
     case_id: str | None = Query(None),
@@ -175,10 +209,13 @@ def list_audit(
         raise invalid("sort", "invalid_enum")
     if order not in ("asc", "desc"):
         raise invalid("order", "invalid_enum")
+    if event_group is not None and event_group not in EVENT_GROUPS:
+        raise invalid("event_group", "invalid_enum")
     if outcome is not None and outcome not in ("SUCCESS", "DENIED", "FAILED"):
         raise invalid("outcome", "invalid_enum")
     filters = {
-        "event_type": event_type, "outcome": outcome, "actor_user_id": actor_user_id,
+        "event_type": event_type, "event_group": event_group, "outcome": outcome,
+        "actor_user_id": actor_user_id,
         "case_id": case_id, "target_id": target_id,
         "occurred_from": occurred_from.isoformat() if occurred_from else None,
         "occurred_to": occurred_to.isoformat() if occurred_to else None,
@@ -203,6 +240,8 @@ def list_audit(
             continue
         out, dropped = serialize(ctx, row)
         if event_type and out["event_type"] != event_type:
+            continue
+        if event_group and out["event_type"] not in EVENT_GROUPS[event_group]:
             continue
         if outcome and out["outcome"] != outcome:
             continue
@@ -251,24 +290,35 @@ def list_audit(
 
 @endpoint(router, "POST", "/audit/verify", policy=SENIOR_ONLY, audit_event="AUDIT_VERIFY_RUN")
 def verify_chain(ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]:
+    from tracex_api.main import record_chain  # local import: main imports this module
+
     path = ctx.state.settings.audit_anchor_path
-    ok, bad = audit.verify(ctx.conn, path)
+    result: audit.VerifyResult | None
+    with ctx.state.chain_lock:  # one writer of the latest result, and the anchor is the row checked
+        try:
+            result = audit.verify_checked(ctx.conn, path)
+        except Exception:
+            logger.exception("audit verify failed; treating the chain as BROKEN")
+            result = None
+        ok = result is not None and result.ok
+        record_chain(ctx.state, ok)
+        if result is not None and result.ok:
+            audit.anchor_checked(path, result)
+    bad = result.first_bad_seq if result is not None else None
     head = one(ctx.conn, "SELECT max(seq) AS m FROM audit_log")
-    anchor = audit.read_anchor(path)
     detail: dict[str, Any] = {
         "result": "OK" if ok else "BROKEN",
         "range_from": 1,
         "range_to": int(head["m"]) if head and head["m"] is not None else 0,
         "head_seq": int(head["m"]) if head and head["m"] is not None else 0,
     }
+    anchor = audit.read_anchor(path)
     if anchor:
         detail["anchor_seq"] = int(anchor["seq"])
     if bad is not None:
         detail["first_bad_seq"] = bad
     ctx.audit("AUDIT_VERIFY_RUN", target_type="AUDIT", target_id="chain", detail=detail)
     if ok:
-        ctx.commit()
-        audit.write_anchor(ctx.conn, path)
         return {"result": "OK"}
     return {"result": "BROKEN", "first_bad_seq": bad}
 

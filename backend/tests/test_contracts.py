@@ -23,7 +23,7 @@ EXAMPLES = sorted((CONTRACTS / "examples").glob("*.json"))
 ARCHITECTURE = REPO / "docs" / "architecture.md"
 
 HTTP_METHODS = ("get", "post", "put", "patch", "delete")
-PUBLIC_OPERATIONS = {"getHealth", "getReady", "login", "refreshToken"}
+PUBLIC_OPERATIONS = {"getHealth", "getReady", "login", "refreshToken", "setupPassword"}
 NO_STORED_FIELDS = {
     "seq",
     "event_id",
@@ -97,12 +97,15 @@ AUDIT_EVENTS = {
     "GRANT_VIEWED",
     "CHANGE_VIEWED",
     "ENGINE_DIVERGENCE_REVERTED",
+    "AUTH_PASSWORD_SET",
+    "SETUP_CODE_ISSUED",
 }
 
 # Every evidence kind and gate in docs/specs/engine-matching.md sections 3 and 5.
 SUPPORT_KINDS = {
     "ID_EXACT",
     "PHONE_TRANSPOSED",
+    "ID_SAME_OWNER",
     "SHARED_PHONE",
     "SHARED_ACCOUNT",
     "SHARED_VEHICLE",
@@ -247,7 +250,11 @@ def test_schema_defines_every_evidence_kind_and_gate_in_the_matching_spec() -> N
             key = d["properties"]["template_key"]
             gate_keys.update([key["const"]] if "const" in key else key["enum"])
     assert set(GATES.values()) <= gate_keys
-    assert {"match.gate.cluster_bridge", "match.gate.cluster_same_case"} <= gate_keys
+    assert {
+        "match.gate.cluster_bridge",
+        "match.gate.cluster_same_case",
+        "match.gate.id_single_signal",
+    } <= gate_keys
 
 
 def _mutate(path: Path, change: Any) -> dict[str, Any]:
@@ -394,6 +401,29 @@ def test_authenticated_operations_answer_401_and_every_operation_but_probes_answ
             assert "500" in op["responses"], where
 
 
+GATE_EXEMPT_OPERATIONS = {"getHealth", "getReady", "verifyAuditChain"}
+
+
+def test_every_gated_operation_declares_the_safety_pause_503() -> None:
+    """The audit gate answers 503 NOT_READY on every route except the three exempt ones."""
+    seen_exempt = set()
+    for method, path, op in _operations():
+        where = f"{method.upper()} {path}"
+        if op["operationId"] in GATE_EXEMPT_OPERATIONS:
+            seen_exempt.add(op["operationId"])
+            assert "503" not in op["responses"] or op["operationId"] == "getReady", where
+            continue
+        assert op["responses"].get("503") == {"$ref": "#/components/responses/SafetyPause"}, where
+    assert seen_exempt == GATE_EXEMPT_OPERATIONS
+
+
+def test_the_safety_pause_body_is_fixed() -> None:
+    schema = _load_openapi()["components"]["schemas"]["SafetyPauseError"]
+    assert schema["properties"]["code"]["enum"] == ["NOT_READY"]
+    assert schema["properties"]["message_key"]["enum"] == ["error.not_ready"]
+    assert schema["additionalProperties"] is False
+
+
 def test_every_operation_with_an_id_in_the_path_answers_the_shared_404() -> None:
     for method, path, op in _operations():
         where = f"{method.upper()} {path}"
@@ -427,12 +457,14 @@ def test_error_examples_use_declared_codes_and_message_keys() -> None:
         assert example["message_key"].startswith("error.")
 
 
-def test_no_route_sets_or_resets_a_password() -> None:
+def test_no_route_changes_a_password_that_is_set() -> None:
+    """The only password route is the first-password setup with a one-time code (T-014)."""
     for _, path, _ in _operations():
-        assert "password" not in path and "reset" not in path, path
+        assert "reset" not in path, path
+        assert "password" not in path, path
     schemas = _load_openapi()["components"]["schemas"]
     for name, schema in schemas.items():
-        if name != "LoginRequest":
+        if name not in {"LoginRequest", "SetupRequest"}:
             assert "password" not in json.dumps(schema), name
 
 

@@ -11,10 +11,12 @@ from tracex_api.context import OFFICER, Ctx, authed_ctx, endpoint
 from tracex_api.db import many, need, one
 from tracex_api.engine_bridge import close_grants_if_needed, run_in_progress, send_decision
 from tracex_api.errors import ApiError, invalid
+from tracex_api.explanation_check import InvalidExplanation, check_explanation
 from tracex_api.policy import DECISIONS, LinkAccess, decision_block
 from tracex_api.views import (
     LinkFacts,
     as_uuid,
+    collapse_hidden,
     entity_row,
     explanation_payload,
     facts_for_links_of,
@@ -76,7 +78,7 @@ def list_links(
             "SELECT * FROM links WHERE state <> 'WITHDRAWN' ORDER BY updated_at DESC, link_id",
         )
         facts = link_facts(ctx, rows)
-    stub_facts = [f for f in facts if f.access is LinkAccess.REDACTED]
+    stub_facts = collapse_hidden(ctx, facts)
     visible = [f for f in facts if f.access is LinkAccess.ALLOW]
     wanted = {state} if state else {"AUTO", "SUGGESTED", "CONFIRMED"}
     visible = [f for f in visible if f.row["state"] in wanted]
@@ -137,6 +139,11 @@ def get_explanation(link_id: str, ctx: Ctx = Depends(authed_ctx)) -> dict[str, A
     f = one_link_facts(ctx, link_id)
     f = hidden_or_404(ctx, link_id, f, resolved=link_id if f else None)
     payload = explanation_payload(ctx, f)
+    try:
+        check_explanation(payload)
+    except InvalidExplanation as exc:
+        ctx.state.alert(f"explanation of link {f.link_id} breaks the contract at {exc.paths}")
+        raise ApiError("INTERNAL") from None
     ctx.audit(
         "EXPLANATION_VIEWED",
         refs=link_cases(f),

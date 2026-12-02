@@ -163,14 +163,57 @@ def allowed_actions(
     ]
 
 
+def can_read_user(principal: Principal, role: str, district_id: str | None) -> bool:
+    """`GET /users/{id}` answers 200 for a SENIOR (coverage) or ADMIN (everyone)."""
+    if principal.role == "ADMIN":
+        return True
+    if role in ("SENIOR", "ADMIN"):
+        return principal.coverage_all
+    return district_id is not None and principal.covers_district(district_id)
+
+
+def may_name_actor(principal: Principal, actor_id: str, role: str, district_id: str | None) -> bool:
+    """Access spec 4.2: a deciding person is named only to the person themselves, to the
+    SUPERVISOR of their district (JUNIOR, INVESTIGATOR or SUPERVISOR actors), or to a SENIOR who
+    could read them through `GET /users/{id}`. Everyone else, and any ADMIN actor, gets null."""
+    if actor_id == principal.user_id:
+        return True
+    if role == "ADMIN":
+        return False
+    if principal.role == "SUPERVISOR":
+        return (
+            role in ("JUNIOR", "INVESTIGATOR", "SUPERVISOR")
+            and district_id is not None
+            and district_id == principal.district_id
+        )
+    if principal.role == "SENIOR":
+        return can_read_user(principal, role, district_id)
+    return False
+
+
 def final_block(state: str) -> str | None:
     return "STATE_FINAL" if state == "WITHDRAWN" else None
 
 
+def national_digits(value: str) -> str:
+    """The digits of a phone number without a leading country code (91) or trunk zero (0), so one
+    phone gives one mask however it was written (TIR-107)."""
+    digits = "".join(c for c in value if c.isdigit())
+    if len(digits) == 12 and digits.startswith("91"):
+        return digits[2:]
+    if len(digits) == 11 and digits.startswith("0"):
+        return digits[1:]
+    return digits
+
+
 def mask_value(entity_type: str, value: str) -> str:
-    """Phone: first 2 and last 4 digits, the rest `x`. Account: 8 `x` then the last 4 digits."""
+    """Phone: first 2 and last 4 digits, the rest `x`; a UPI ID made of a phone keeps its handle.
+    Account: 8 `x` then the last 4 digits."""
     if entity_type == "PHONE":
-        digits = "".join(c for c in value if c.isdigit())
+        if "@" in value:
+            local, _, handle = value.partition("@")
+            return f"{mask_value('PHONE', local)}@{handle}"
+        digits = national_digits(value)
         if len(digits) <= 6:
             return "x" * len(digits)
         return digits[:2] + "x" * (len(digits) - 6) + digits[-4:]

@@ -56,14 +56,27 @@ def _params(kind: str, a: Entity, b: Entity, strength: str) -> dict[str, ParamVa
         "PER_AGE_CLOSE": {"age_a": 34, "age_b": 35},
         "PER_DOB_MATCH": {"dob": "1990-04-12"},
         "PER_CO_LOCATION": {"k": 3},
+        "ID_SAME_OWNER": {
+            "id_label": a.type.value,
+            "name_a": "mohammad irfan",
+            "how_a": "OWNS",
+            "case_a": a.case_id,
+            "name_b": "irfan",
+            "how_b": "OWNS",
+            "case_b": b.case_id,
+        },
     }
     return shapes.get(kind, {})
 
 
 IRFAN_A: Who = ("C-101", "mohammad irfan")
 IRFAN_B: Who = ("C-201", "irfan")
+# Ruleset 1.2: Irfan is the stated user of 9000014471 in both cases, so that phone link has its
+# second signal (ID_SAME_OWNER, name strength 0.75: 65 + 22.5 = 87.5, AUTO).
+PHONE_4471: frozenset[Who] = frozenset({("C-101", "9000014471"), ("C-201", "9000014471")})
 AC01_FIXTURE = {
-    frozenset({IRFAN_A, IRFAN_B}): [("PER_NAME_SIM", "0.75"), ("PER_SHARED_NETWORK", "0.6")]
+    frozenset({IRFAN_A, IRFAN_B}): [("PER_NAME_SIM", "0.75"), ("PER_SHARED_NETWORK", "0.6")],
+    PHONE_4471: [("ID_SAME_OWNER", "0.75")],
 }
 
 

@@ -1,4 +1,4 @@
-import { type ApiResult, buildUrl, type FetchLike, send } from "./http";
+import { type ApiResult, buildUrl, type FetchLike, type HttpResult, send } from "./http";
 import type { components } from "./schema";
 
 export type User = components["schemas"]["User"];
@@ -6,10 +6,13 @@ type TokenPair = components["schemas"]["TokenPair"];
 
 export type SignInResult = ApiResult<User> | { kind: "badCredentials" };
 
+/** Every 401 from POST /auth/setup is one result: the screen must not say which part was wrong. */
+export type SetupResult = ApiResult<undefined> | { kind: "badCredentials" };
+
 export type RefreshOutcome =
   | { kind: "refreshed"; token: string }
   | { kind: "signedOut" }
-  | { kind: "unavailable"; reason: "networkError" | "serverError" };
+  | { kind: "unavailable"; result: Exclude<HttpResult<never>, { kind: "ok" | "unauthorized" }> };
 
 export interface SessionState {
   user: User;
@@ -25,6 +28,11 @@ export interface SessionOptions {
 
 export interface Session {
   signIn(username: string, password: string): Promise<SignInResult>;
+  /**
+   * First password with a setup code (POST /auth/setup). Public: no token is sent, no session starts, and the
+   * code and the password are used for this one request only. Nothing is stored.
+   */
+  setupPassword(username: string, setupCode: string, newPassword: string): Promise<SetupResult>;
   signOut(): Promise<void>;
   /** Current access token, or undefined when signed out. */
   accessToken(): string | undefined;
@@ -77,9 +85,9 @@ export function createSession(options: SessionOptions): Session {
       adopt(result.data);
       return { kind: "refreshed", token: result.data.access_token };
     }
-    if (result.kind === "networkError") return { kind: "unavailable", reason: "networkError" };
-    if (result.kind === "serverError") return { kind: "unavailable", reason: "serverError" };
-    // Any other answer means the server refused this refresh token: the session is over.
+    // Only a 401 (the server refused this refresh token) ends the session. Every other answer says nothing
+    // about the token, so the session stays and the screen shows the matching message.
+    if (result.kind !== "unauthorized") return { kind: "unavailable", result };
     clear();
     return { kind: "signedOut" };
   }
@@ -95,6 +103,16 @@ export function createSession(options: SessionOptions): Session {
         adopt(result.data);
         return { kind: "ok", data: result.data.user };
       }
+      if (result.kind === "unauthorized") return { kind: "badCredentials" };
+      return result;
+    },
+
+    async setupPassword(username, setupCode, newPassword) {
+      const result = await send<undefined>(fetchImpl, {
+        method: "POST",
+        url: buildUrl(options.baseUrl, "/auth/setup"),
+        body: { username, setup_code: setupCode, new_password: newPassword },
+      });
       if (result.kind === "unauthorized") return { kind: "badCredentials" };
       return result;
     },

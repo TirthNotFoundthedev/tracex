@@ -153,7 +153,7 @@ def test_optional_run_block_and_per_edge_link_id_validate(
 ) -> None:
     result = perfect_result(gt)
     result["run"] = {
-        "ruleset_version": "engine-matching/1.1",
+        "ruleset_version": "engine-matching/1.2",
         "thresholds_version": 1,
         "status": "SUCCEEDED",
         "counts": {"AUTO": 4, "SUGGESTED": 0},

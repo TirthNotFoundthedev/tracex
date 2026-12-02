@@ -1,0 +1,92 @@
+{
+  "link_id": "3b8e1f62-9c4a-4d0e-b7a1-5f2c9e8d4a17",
+  "entity_type": "PHONE",
+  "state": "SUGGESTED",
+  "score": 65.0,
+  "band": "MEDIUM",
+  "thresholds": { "high_min": 80, "medium_min": 45, "thresholds_version": 1 },
+  "ruleset_version": "engine-matching/1.2",
+  "gates": {
+    "passed": false,
+    "failed": [
+      { "gate": "G1", "template_key": "match.gate.below_high" },
+      { "gate": "G3", "template_key": "match.gate.id_single_signal" },
+      { "gate": "G5", "template_key": "match.gate.low_extraction", "records": [1] }
+    ]
+  },
+  "records": [
+    {
+      "entity_id": "ent_a12",
+      "case_id": "CASE-A",
+      "raw_text": "90000 14471",
+      "normalized": "9000014471",
+      "extraction_confidence": 0.9,
+      "source": { "case_id": "CASE-A", "document_id": "doc_fir_a", "line": 12 }
+    },
+    {
+      "entity_id": "ent_b03",
+      "case_id": "CASE-B",
+      "raw_text": "9000014471",
+      "normalized": "9000014471",
+      "extraction_confidence": 0.5,
+      "source": { "case_id": "CASE-B", "document_id": "doc_note_b", "line": 3 }
+    }
+  ],
+  "support": [
+    {
+      "tier": 1,
+      "cap": 65,
+      "raw": 65.0,
+      "cap_adjustment": { "value": 0.0, "template_key": "match.adjust.cap" },
+      "subtotal": 65.0,
+      "items": [
+        {
+          "evidence_id": "ev_1",
+          "kind": "ID_EXACT",
+          "strength": 1.0,
+          "weight": 65,
+          "contribution": 65.0,
+          "is_anchor": false,
+          "modifiers": [],
+          "template_key": "match.evidence.id_exact",
+          "params": { "id_label": "PHONE", "value": "9000014471" },
+          "sources": [
+            { "case_id": "CASE-A", "document_id": "doc_fir_a", "line": 12 },
+            { "case_id": "CASE-B", "document_id": "doc_note_b", "line": 3 }
+          ]
+        }
+      ]
+    }
+  ],
+  "against": [],
+  "clamp_adjustment": { "value": 0.0, "template_key": "match.adjust.clamp" },
+  "checks": [
+    {
+      "check": "OWNER_NAMES",
+      "outcome": "NO_DATA",
+      "template_key": "match.check.owner_names.no_data",
+      "sides": [{ "record": 1, "values": [], "sources": [] }]
+    },
+    {
+      "check": "TRAP_IDENTIFIER",
+      "outcome": "NONE",
+      "template_key": "match.check.trap_identifier.none",
+      "sides": []
+    },
+    {
+      "check": "LEGIBLE",
+      "outcome": "FOUND",
+      "template_key": "match.check.legible.found",
+      "sides": [{ "record": 1, "values": [], "sources": [] }]
+    },
+    {
+      "check": "CLUSTER",
+      "outcome": "NONE",
+      "template_key": "match.check.cluster.none",
+      "sides": []
+    }
+  ],
+  "history": [
+    { "from": null, "to": "SUGGESTED", "at": "2026-11-29T10:00:00Z", "reason_code": null }
+  ]
+}

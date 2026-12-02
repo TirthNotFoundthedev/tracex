@@ -11,7 +11,7 @@ import re
 import uuid
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from tracex_api.context import Ctx, iso
@@ -27,12 +27,27 @@ from tracex_api.policy import (
     final_block,
     link_access,
     mask_value,
+    may_name_actor,
 )
 from tracex_api.security import CursorError, open_cursor, seal_cursor
 
-DIGITS_10 = re.compile(r"(?<![\d])(?:\+\s?91[\s-]?)?(?:\d{5}[\s-]\d{5}|\d{10})(?![\d])")
+# A phone in free text: 10 digits with a short run (up to 3) of spaces, line breaks or dashes
+# (hyphen, en dash, em dash) between any two of them, and an optional `+91`, `91` or `0` in front
+# (TIR-107, TIR-114). Spaced or dashed forms must start with 6 to 9 so dates and serial numbers
+# are left alone. The run is bounded, so a long line cannot slow the match down.
+_SEP = r"[\s\-–—]{0,3}"
+_SPACED_PHONE = rf"[6-9](?:{_SEP}\d){{9}}(?!\d)"
+DIGITS_10 = re.compile(
+    rf"(?<![\d])(?:\+{_SEP}91{_SEP}|(?:91|0){_SEP}(?={_SPACED_PHONE}))?"
+    rf"(?:\d{{10}}|{_SPACED_PHONE})(?![\d])"
+)
+# A UPI ID that is a phone number: digits, then `@` and the handle.
+UPI_ID = re.compile(r"^[+\d\s-]{10,}@[A-Za-z][A-Za-z0-9.]*$")
 DIGITS_LONG = re.compile(r"(?<![\d])\d{11,18}(?![\d])")
 STUB_MESSAGE_KEY = "access.stub.connection_exists"
+# Links whose evidence can carry a full number: an identifier link, or a person or organisation
+# link that shares an identifier (TIR-114). Vehicle links are included so none is left out.
+MASKED_LINK_TYPES = MASKED_TYPES | {"PERSON", "ORG", "VEHICLE"}
 
 
 def as_uuid(value: str) -> uuid.UUID | None:
@@ -204,6 +219,14 @@ def counts_as_connection(f: LinkFacts) -> bool:
     return f.access is LinkAccess.ALLOW and f.row["state"] in VISIBLE_LINK_STATES
 
 
+def entity_group(entity_type: str, display_value: str) -> str:
+    """The heading an item is listed under. Matching treats a UPI ID that is a phone number as a
+    PHONE; it is not shown as a phone number (TIR-107)."""
+    if entity_type == "PHONE" and UPI_ID.match(display_value.strip()):
+        return "UPI"
+    return entity_type
+
+
 def entity_summaries(ctx: Ctx, rows: Sequence[Row]) -> list[dict[str, Any]]:
     """EntitySummary for entities the caller may see in full (own case or jurisdiction), or the
     far entity of a grant (restricted to the granted link)."""
@@ -232,6 +255,7 @@ def entity_summaries(ctx: Ctx, rows: Sequence[Row]) -> list[dict[str, Any]]:
             "entity_id": eid,
             "case_id": case_id,
             "type": r["type"],
+            "group": entity_group(r["type"], r["display_value"]),
             "display_value": mask_value(r["type"], r["display_value"])
             if masked
             else r["display_value"],
@@ -306,8 +330,72 @@ def near_entity(ctx: Ctx, f: LinkFacts) -> uuid.UUID:
     return f.row["entity_b_id"]  # type: ignore[no-any-return]
 
 
+def collapse_hidden(ctx: Ctx, facts: Iterable[LinkFacts]) -> list[LinkFacts]:
+    """One hidden link per visible entity, however many there are (TIR-100). Every hidden match
+    of an entity collapses into one restricted marker, so no response lets a viewer count hidden
+    links or cases.
+
+    The choice is stable for each viewer, so a new hidden link never changes the stub they hold:
+    first the link with the viewer's waiting request, then the link of the viewer's oldest stub
+    for it, then the lowest link id (a choice that carries no information). Once the chosen link
+    is granted it is no longer hidden and the next one stands in."""
+    hidden = [f for f in facts if f.access is LinkAccess.REDACTED]
+    if not hidden:
+        return []
+    me = uuid.UUID(ctx.me.user_id)
+    keys = [f.row["link_id"] for f in hidden]
+    waiting = {
+        r["link_id"]
+        for r in many(
+            ctx.conn,
+            "SELECT s.link_id FROM access_requests a JOIN stubs s ON s.stub_id = a.stub_id "
+            "WHERE a.requester_id = %s AND a.state = 'PENDING' AND s.link_id = ANY(%s)",
+            (me, keys),
+        )
+    }
+    seen = {
+        r["link_id"]: r["created_at"]
+        for r in many(
+            ctx.conn,
+            "SELECT link_id, created_at FROM stubs WHERE holder_user_id = %s AND link_id = ANY(%s)",
+            (me, keys),
+        )
+    }
+    epoch = datetime.min.replace(tzinfo=UTC)
+
+    def rank(f: LinkFacts) -> tuple[int, int, datetime, str]:
+        link = f.row["link_id"]
+        return (
+            0 if link in waiting else 1,
+            0 if link in seen else 1,
+            seen.get(link, epoch),
+            str(link),
+        )
+
+    chosen: dict[uuid.UUID, LinkFacts] = {}
+    for f in hidden:
+        near = near_entity(ctx, f)
+        held = chosen.get(near)
+        if held is None or rank(f) < rank(held):
+            chosen[near] = f
+    return sorted(chosen.values(), key=lambda f: str(f.row["link_id"]))
+
+
+def is_current_stub(ctx: Ctx, f: LinkFacts) -> bool:
+    """True when `f` is the link that stands for its near entity for this viewer. A stub of any
+    other hidden link of that entity answers like an id that does not exist."""
+    near = near_entity(ctx, f)
+    same = [
+        g
+        for g in facts_for_links_of(ctx, [str(near)])
+        if g.access is LinkAccess.REDACTED and near_entity(ctx, g) == near
+    ]
+    chosen = collapse_hidden(ctx, same)
+    return bool(chosen) and chosen[0].row["link_id"] == f.row["link_id"]
+
+
 def stubs_for(ctx: Ctx, facts: Iterable[LinkFacts]) -> list[dict[str, Any]]:
-    stubs = [stub_for(ctx, f) for f in facts if f.access is LinkAccess.REDACTED]
+    stubs = [stub_for(ctx, f) for f in collapse_hidden(ctx, facts)]
     return sorted(stubs, key=lambda s: s["stub_id"])
 
 
@@ -389,6 +477,13 @@ def explanation_payload(ctx: Ctx, f: LinkFacts) -> dict[str, Any]:
     for item in payload.get("against", []):
         for source in item.get("sources", []):
             fix_source(source)
+    if "checks" in payload:
+        record_cases = [str(r["case_id"]) for r in payload.get("records", [])]
+        payload["checks"] = visible_checks(ctx, f, payload["checks"], record_cases)
+        for check in payload["checks"]:
+            for side in check["sides"]:
+                for source in side["sources"]:
+                    fix_source(source)
     payload["state"] = row["state"]
     payload["history"] = [
         {
@@ -405,9 +500,43 @@ def explanation_payload(ctx: Ctx, f: LinkFacts) -> dict[str, Any]:
     return payload
 
 
+# Checks whose outcome is a fact about one record (ruleset 1.2, engine spec section 7). For a
+# viewer who cannot see that record's case (a grant holder, D43), such a check is left out unless
+# its outcome is already shown by an item or a failed gate the viewer receives anyway.
+SIDE_DEPENDENT_CHECKS = frozenset(
+    {"OWNER_NAMES", "BANK", "DOB", "AGE", "GENDER", "RELATIVE_NAME", "LEGIBLE"}
+)
+SHOWN_ELSEWHERE = frozenset({"FOUND", "AGREE"})
+
+
+def visible_checks(
+    ctx: Ctx, f: LinkFacts, checks: list[dict[str, Any]], record_cases: list[str]
+) -> list[dict[str, Any]]:
+    """The checks a viewer may see (D43): a side whose record is in a case the viewer cannot
+    view is removed, so no name, value or line of a hidden case is shown; a check whose outcome
+    depends on that record is removed unless the outcome is FOUND or AGREE. `record_cases` are
+    the API case ids of `records[0]` and `records[1]`; a record whose case is unknown counts as
+    hidden."""
+    facts = {end.case_id: end for end in (f.a, f.b)}
+    seen = tuple(
+        case in facts and ctx.me.can_view_case(case, facts[case].district_id)
+        for case in record_cases
+    )
+    if len(seen) != 2:
+        seen = (False, False)
+    out = []
+    for check in checks:
+        depends = check["check"] in SIDE_DEPENDENT_CHECKS
+        if not all(seen) and depends and check["outcome"] not in SHOWN_ELSEWHERE:
+            continue
+        sides = [side for side in check.get("sides", []) if seen[int(side["record"])]]
+        out.append({**check, "sides": sides})
+    return out
+
+
 def needs_masking(ctx: Ctx, f: LinkFacts) -> bool:
     """A link's values are masked unless the caller may read the full values of every end."""
-    if f.row["entity_type"] not in MASKED_TYPES and f.row["entity_type"] != "PERSON":
+    if f.row["entity_type"] not in MASKED_LINK_TYPES:
         return False
     for end in (f.a, f.b):
         grant_far = f.via_grant and end.case_id == _far_case(ctx, f)
@@ -459,6 +588,9 @@ def mask_payload(ctx: Ctx, f: LinkFacts, payload: dict[str, Any]) -> bool:
             item["params"] = _mask_params(item.get("params", {}))
     for item in payload.get("against", []):
         item["params"] = _mask_params(item.get("params", {}))
+    for check in payload.get("checks", []):
+        for side in check["sides"]:
+            side["values"] = _mask_params(side["values"])
     return repr(payload) != before
 
 
@@ -546,11 +678,49 @@ def decision_view(ctx: Ctx, f: LinkFacts) -> tuple[list[str], str | None]:
     return [], final_block(f.row["state"]) or "STATE_FINAL"
 
 
+def actor_refs(ctx: Ctx, user_ids: Iterable[Any]) -> dict[str, dict[str, Any] | None]:
+    """The `UserRef` of each deciding person the caller may know (access spec 4.2), else None.
+    Read from the current user record in one query; writes no audit row."""
+    ids = {u for u in user_ids if u}
+    refs: dict[str, dict[str, Any] | None] = {str(u): None for u in ids}
+    if not ids:
+        return refs
+    for u in many(
+        ctx.conn,
+        "SELECT id, display_name, role, district_id FROM users WHERE id = ANY(%s)",
+        (list(ids),),
+    ):
+        district = str(u["district_id"]) if u["district_id"] else None
+        if may_name_actor(ctx.me, str(u["id"]), u["role"], district):
+            refs[str(u["id"])] = {
+                "user_id": str(u["id"]),
+                "display_name": u["display_name"],
+                "role": u["role"],
+            }
+    return refs
+
+
+def decision_reason(f: LinkFacts, h: Row) -> str | None:
+    """The deciding officer's free text: never under a grant (one rule for history and queue)."""
+    return None if f.via_grant else h["reason_text"]
+
+
+def last_decision(f: LinkFacts, h: Row, actors: dict[str, dict[str, Any] | None]) -> dict[str, Any]:
+    return {
+        "to": h["to_state"],
+        "at": iso(h["at"]),
+        "actor": actors.get(str(h["actor_user_id"])) if h["actor_user_id"] else None,
+        "reason_text": decision_reason(f, h),
+    }
+
+
 def link_detail(ctx: Ctx, f: LinkFacts) -> dict[str, Any]:
     summary = link_summaries(ctx, [f])[0]
     actions, block = decision_view(ctx, f)
+    rows = overlay_history(ctx, f.row["link_id"])
+    actors = {} if f.via_grant else actor_refs(ctx, (h["actor_user_id"] for h in rows))
     history = []
-    for h in overlay_history(ctx, f.row["link_id"]):
+    for h in rows:
         entry: dict[str, Any] = {"from": h["from_state"], "to": h["to_state"], "at": iso(h["at"])}
         if f.via_grant:
             entry["reason_code"] = h["reason_code"]
@@ -558,8 +728,9 @@ def link_detail(ctx: Ctx, f: LinkFacts) -> dict[str, Any]:
             entry.update(
                 actor_kind=h["actor_kind"],
                 actor_user_id=str(h["actor_user_id"]) if h["actor_user_id"] else None,
+                actor=actors.get(str(h["actor_user_id"])) if h["actor_user_id"] else None,
                 reason_code=h["reason_code"],
-                reason_text=h["reason_text"],
+                reason_text=decision_reason(f, h),
             )
         history.append(entry)
     return {

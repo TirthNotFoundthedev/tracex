@@ -46,9 +46,37 @@ export interface paths {
      * Sign in with a seeded username and password
      * @description Access token 15 minutes, refresh token 8 hours absolute. Claims: `sub`, `sid`, `iat`, `exp`, `jti`, `ver`;
      *     role and jurisdiction are never claims. Five failed logins per (username string, IP) in 15 minutes give 429 for
-     *     15 minutes, whether or not the username exists. There is no route to set or reset a password.
+     *     15 minutes, whether or not the username exists. A new user's first password is set with `POST /auth/setup`; no route changes a password that is already set.
      */
     post: operations["login"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/auth/setup": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Set a new user's first password with the setup code
+     * @description When a SENIOR approves a USER_CREATE, the approve response carries a one-time setup code (`setup.code`),
+     *     shown once to the approver and never to the proposing ADMIN. The new user sends it here with a new password.
+     *     The code is 26 characters (case and dashes do not matter), valid for 72 hours, used once, and voided after ten
+     *     wrong attempts for the account. It works only for an account that has no password yet. Every failure (unknown
+     *     user, wrong, used, voided or expired code, disabled user) answers 401 exactly as a failed sign-in does, and
+     *     counts in the sign-in throttle (429 as for sign-in). A weak password (under 12 characters, equal to the
+     *     username, or a common one) is 422 on `new_password`, answered only after the code was accepted. Success is
+     *     204 with no body; the user then signs in with `POST /auth/login`. A lost or voided code is replaced through a
+     *     SETUP_REISSUE change.
+     */
+    post: operations["setupPassword"];
     delete?: never;
     options?: never;
     head?: never;
@@ -164,7 +192,7 @@ export interface paths {
     };
     /**
      * One entity with its visible links and stubs
-     * @description `links` are ALLOW links (at most 50, newest first; page the rest with `GET /links?entity_id=`). `stubs` are one per hidden link, same shape whatever the link state, ordered by `stub_id`, after the visible items. A stub never carries far-side fields. Under a grant (`via_grant` true) the far entity shows only the granted link: `link_count` 1, `has_hidden_connection` false, `needs_review` false, `stubs` empty, provenance only for the cited lines.
+     * @description `links` are ALLOW links (at most 50, newest first; page the rest with `GET /links?entity_id=`). `stubs` hold at most one stub for the entity, however many links are hidden (all hidden matches collapse into one restricted marker, so the response never gives their number); it has the same shape whatever the state of the link it stands for, and comes after the visible items. A stub never carries far-side fields. Under a grant (`via_grant` true) the far entity shows only the granted link: `link_count` 1, `has_hidden_connection` false, `needs_review` false, `stubs` empty, provenance only for the cited lines.
      */
     get: operations["getEntity"];
     put?: never;
@@ -229,7 +257,7 @@ export interface paths {
     };
     /**
      * Links the caller may see, plus stubs for those they may not
-     * @description ALLOW links first, then stubs ordered by `stub_id`. Stubs appear only for links with an end on a visible entity of the caller. **The stub set never depends on `state` or `entity_type`**: those filters narrow the visible links only, so stub counts cannot reveal the state of a hidden link. `total` counts ALLOW links only. Rejected and undone links are listed only when `state` asks for them. For decision work use `GET /review-queue`.
+     * @description ALLOW links first, then stubs ordered by `stub_id`. Stubs appear only for links with an end on a visible entity of the caller, and there is at most one stub per such entity, however many of its links are hidden. **The stub set never depends on `state` or `entity_type`**: those filters narrow the visible links only, so stub counts cannot reveal the state of a hidden link. `total` counts ALLOW links only. Rejected and undone links are listed only when `state` asks for them. For decision work use `GET /review-queue`.
      */
     get: operations["listLinks"];
     put?: never;
@@ -383,7 +411,7 @@ export interface paths {
     };
     /**
      * Links awaiting or open to a human decision
-     * @description ALLOW items only; a stub never appears here and queue sizes count ALLOW items only. `state` defaults to SUGGESTED (Waiting). `REJECTED` and `UNDONE` list decided links so a SUPERVISOR or SENIOR can reopen them (D34). Filters (`district_id`, `entity_type`, `waiting_days_min`) only narrow. Each item carries the main reason (highest-contribution support item) as a template key plus params. ADMIN answers 404.
+     * @description ALLOW items only; a stub never appears here and queue sizes count ALLOW items only. `state` defaults to SUGGESTED (Waiting). `REJECTED` and `UNDONE` list decided links so a SUPERVISOR or SENIOR can reopen them (D34). Filters (`district_id`, `entity_type`, `waiting_days_min`) only narrow. Each item carries the main reason (highest-contribution support item) as a template key plus params. REJECTED and UNDONE items carry `last_decision` (time, reason, and the deciding person when the caller may know them, access spec 4.2). `total` counts the ALLOW items that match the filters. ADMIN answers 404.
      */
     get: operations["listReviewQueue"];
     put?: never;
@@ -406,7 +434,7 @@ export interface paths {
      * @description Nodes and edges within `depth` hops over ALLOW links, capped at `limit` nodes (default 150, nearest first;
      *     `truncated` says so). A hidden link is an unlabelled leaf stub with no far-side edges. Degree counts ALLOW
      *     edges only.
-     *     Traversal runs over ALLOW edges only and is pruned at the first hidden edge; it is never a filter applied afterwards, so an entity reachable only through a hidden link does not appear. `truncated` is computed after pruning.
+     *     A node has at most one stub, however many hidden edges it has. Traversal runs over ALLOW edges only and is pruned at the first hidden edge; it is never a filter applied afterwards, so an entity reachable only through a hidden link does not appear. `truncated` is computed after pruning.
      */
     get: operations["getEntityGraph"];
     put?: never;
@@ -453,7 +481,7 @@ export interface paths {
      * Paths of active links leading out of an entity, as this viewer may see them
      * @description Each path is a list of segments over active links, up to `max_hops`. A segment is VISIBLE (link and far entity)
      *     or STUB; a stub ends its path: nothing beyond a hidden segment is listed. Path ids are random per response.
-     *     Paths are built over ALLOW edges and end at the first hidden segment.
+     *     Paths are built over ALLOW edges and end at the first hidden segment; one terminal stub per visible path prefix, however many hidden links leave that entity.
      */
     get: operations["getEntityPaths"];
     put?: never;
@@ -829,8 +857,8 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * Pending changes the caller proposed or may decide
-     * @description ADMIN sees changes they proposed. A SENIOR sees changes whose every touched jurisdiction (the subject's old and new district, the district of an assignment's case) lies in their coverage; threshold changes, ADMIN subjects and role changes to or from SENIOR or ADMIN only to an all-state SENIOR. Others do not exist for the caller.
+     * Changes the caller proposed or may decide, in every state unless filtered
+     * @description Lists changes in every state (PENDING, APPROVED and DENIED) unless `state` filters the list. ADMIN sees changes they proposed. A SENIOR sees changes whose every touched jurisdiction (the subject's old and new district, the district of an assignment's case) lies in their coverage; threshold changes, ADMIN subjects and role changes to or from SENIOR or ADMIN only to an all-state SENIOR. Others do not exist for the caller.
      */
     get: operations["listPendingChanges"];
     put?: never;
@@ -840,6 +868,11 @@ export interface paths {
      *     (SHA-256 of the canonical content). Thresholds: 70 <= high_min <= 100 and 30 <= medium_min <= high_min - 10.
      *     Case assignments name the case by `case_number`; an unknown number answers the same 422 as an invalid one.
      *     USER_CREATE makes an account with no usable password; a login for it fails exactly like a wrong password. No route sets or resets a password.
+     *     The change is checked now, not only when approved. USER_CREATE: `username` must match `^[a-z0-9._-]+$` (3 to 64
+     *     characters) and be unused, and `display_name` must be 1 to 120 characters (422 on that field). A USER_JURISDICTION
+     *     change for a SENIOR records the current coverage as `old_value`. If a change of the same kind is already PENDING for
+     *     the same subject user (for an assignment change, the same case; for USER_CREATE, the same username), the answer is
+     *     409 `PENDING_EXISTS` and nothing is stored.
      */
     post: operations["proposeChange"];
     delete?: never;
@@ -877,7 +910,8 @@ export interface paths {
     /**
      * Approve a pending change and apply it
      * @description The approver presents the `change_hash` they saw. A changed proposal is a new record needing new approval
-     *     (409 `CHANGE_HASH_STALE`). If the current value no longer equals `old_value`, 409 `OLD_VALUE_CHANGED`.
+     *     (409 `CHANGE_HASH_STALE`). If the current value no longer equals `old_value`, 409 `OLD_VALUE_CHANGED`; for a coverage change the current value is the user's whole coverage. Every change with a subject user records that user's role with the district (or, for a SENIOR, the coverage) in `old_value`, so a change goes stale when the user moves, is promoted or changes role while it waits.
+     *     Approving a USER_CREATE or a SETUP_REISSUE also returns `setup`: the user's one-time setup code, shown once to the approver (never to the proposing ADMIN, never in a GET or the audit log), with `Cache-Control: no-store`. A SETUP_REISSUE voids the old code. The user sets a first password with `POST /auth/setup`.
      *     Disabling or moving the last SENIOR able to approve a jurisdiction is refused (409 `LAST_APPROVER`). Not the
      *     proposer and not the subject (403). Applying a change that alters a user's role, jurisdiction, assignment or
      *     active flag bumps that user's `authz_version`: old tokens 401, refresh tokens revoked, grants closed.
@@ -999,6 +1033,12 @@ export interface components {
     Role: "JUNIOR" | "INVESTIGATOR" | "SUPERVISOR" | "SENIOR" | "ADMIN";
     /** @enum {string} */
     EntityType: "PERSON" | "ORG" | "PHONE" | "ACCOUNT" | "VEHICLE";
+    /**
+     * @description The heading an item is listed under. Matching treats a UPI ID that is a phone number as a PHONE entity (`type`),
+     *     but it is shown under UPI, not under phone numbers. Every other entity has the group of its type.
+     * @enum {string}
+     */
+    EntityGroup: "PERSON" | "ORG" | "PHONE" | "UPI" | "ACCOUNT" | "VEHICLE";
     /** @enum {string} */
     LinkState: "AUTO" | "SUGGESTED" | "CONFIRMED" | "REJECTED" | "UNDONE";
     /** @enum {string} */
@@ -1015,12 +1055,21 @@ export interface components {
       | "NOT_PENDING"
       | "CHANGE_HASH_STALE"
       | "OLD_VALUE_CHANGED"
+      | "BUSY"
+      | "PENDING_EXISTS"
       | "LAST_APPROVER"
       | "RUN_IN_PROGRESS"
       | "VALIDATION_FAILED"
       | "TOO_MANY_REQUESTS"
       | "NOT_READY"
       | "INTERNAL";
+    /** @description Body of the safety-pause 503. Both values are fixed. */
+    SafetyPauseError: {
+      /** @enum {string} */
+      code: "NOT_READY";
+      /** @enum {string} */
+      message_key: "error.not_ready";
+    };
     Error: {
       code: components["schemas"]["ErrorCode"];
       /** @description i18n key; the client owns the wording. Fixed per code. */
@@ -1040,6 +1089,23 @@ export interface components {
       /** Format: password */
       password: string;
     };
+    SetupRequest: {
+      username: string;
+      /** @description The code the approving senior was shown. Case, spaces and dashes do not matter. */
+      setup_code: string;
+      /**
+       * Format: password
+       * @description At least 12 characters, not the username, not a common password.
+       */
+      new_password: string;
+    };
+    /** @description Shown once, in the approve response of a USER_CREATE only. It is in no other response and no log. */
+    SetupCode: {
+      /** @description Groups of four characters, for example K7QM-2XPD-9TVA-HC4R-ZJ8N-6B. */
+      code: string;
+      /** Format: date-time */
+      expires_at: string;
+    };
     RefreshRequest: {
       refresh_token: string;
     };
@@ -1057,7 +1123,7 @@ export interface components {
       refresh_expires_in: number;
       user: components["schemas"]["User"];
     };
-    /** @description SENIOR coverage set. Seeded; one SENIOR covers all states. */
+    /** @description SENIOR coverage set. Seeded; one SENIOR covers all states. `all_states` must be a JSON boolean; `state_ids` and `district_ids` are lists of ids without duplicates; anything else is refused with 422. */
     Coverage: {
       /** @description True for the central desk. */
       all_states?: boolean;
@@ -1105,8 +1171,8 @@ export interface components {
     PageBase: {
       /** @description Null on the last page and on every empty page. */
       next_cursor: components["schemas"]["Cursor"] | null;
-      /** @description Counts items the caller may see (ALLOW) only. */
-      total?: number;
+      /** @description Counts only the items the caller may see (ALLOW), with the page's filters applied; never stubs, grant-only links or hidden items. */
+      total: number;
     };
     CaseRefBase: {
       case_id: components["schemas"]["Id"];
@@ -1130,13 +1196,14 @@ export interface components {
       entity_id: components["schemas"]["Id"];
       case_id: components["schemas"]["Id"];
       type: components["schemas"]["EntityType"];
-      /** @description Name, number or registration as stored, or its masked form when `masked` is true. */
+      group: components["schemas"]["EntityGroup"];
+      /** @description Name, number or registration as stored, or its masked form when `masked` is true. A phone is masked to the same text however it was written (`98xxxx1234`); a UPI ID keeps its handle (`98xxxx1234@upi`). */
       display_value: string;
       /** @description True when any value in this object (`display_value`, a fact) was masked; the full value then appears nowhere in the response. */
       masked: boolean;
       /** @description ALLOW links only. */
       link_count: number;
-      /** @description True when at least one stub exists for this entity. */
+      /** @description True when at least one hidden link exists for this entity. It is a yes or no; the number of hidden links or cases is never given. */
       has_hidden_connection: boolean;
       /** @description An ALLOW SUGGESTED link waits on this entity. */
       needs_review: boolean;
@@ -1149,8 +1216,12 @@ export interface components {
     };
     CaseEntitiesPage: components["schemas"]["PageBase"] & {
       case: components["schemas"]["CaseSummary"];
-      /** @description Entity count per type for the group headings. */
+      /** @description Entity count per `type` (a UPI ID counts as a PHONE here). For headings use `counts_by_group`. */
       counts_by_type?: {
+        [key: string]: number;
+      };
+      /** @description Entity count per `group` for the headings; a UPI ID is counted under UPI and not under PHONE. */
+      counts_by_group?: {
         [key: string]: number;
       };
       items: components["schemas"]["EntitySummary"][];
@@ -1232,6 +1303,8 @@ export interface components {
       /** @enum {string} */
       actor_kind: "ENGINE" | "USER";
       actor_user_id?: components["schemas"]["Uuid"] | null;
+      /** @description The deciding person, only when the caller may already know them (access spec 4.2 - the caller is the actor, a SUPERVISOR in the chain of command, or a SENIOR who could read them through `GET /users/{user_id}`). Null otherwise, with no role, district or partial name; always null for an engine entry. */
+      actor: components["schemas"]["UserRef"] | null;
       reason_code: string | null;
       /** @description Free text from the deciding officer. Shown only to callers with ALLOW on both ends by their own scope; never under a grant. */
       reason_text?: string | null;
@@ -1258,6 +1331,17 @@ export interface components {
       /** Format: date-time */
       waiting_since: string;
       allowed_actions: components["schemas"]["AllowedAction"][];
+      /** @description The last human decision on a REJECTED or UNDONE item. Null for a SUGGESTED item. */
+      last_decision: components["schemas"]["LastDecision"] | null;
+    };
+    /** @description The last human decision on a queue item. `reason_text` follows the link history rule (access spec 4.2); queue items are ALLOW by own scope only, so every caller who gets the item gets the reason. */
+    LastDecision: {
+      to: components["schemas"]["LinkState"];
+      /** Format: date-time */
+      at: string;
+      /** @description Same rule as `HistoryEntry.actor`. */
+      actor: components["schemas"]["UserRef"] | null;
+      reason_text: string | null;
     };
     ReviewQueuePage: components["schemas"]["PageBase"] & {
       items: components["schemas"]["ReviewQueueItem"][];
@@ -1276,7 +1360,7 @@ export interface components {
     /** @enum {string} */
     StubRequestState: "NONE" | "PENDING" | "DENIED" | "EXPIRED";
     /**
-     * @description One hidden link, same shape whatever its state. It never carries a far case id, number, title, district or
+     * @description The restricted marker of an entity: all of its hidden links collapse into this one stub, and it stands for one hidden link, chosen stably for each viewer: the link with the viewer's waiting request, then the link of the viewer's oldest stub, then the lowest link id. A new hidden link never changes the stub a viewer holds. Any other stub of the entity answers the normal 404, like an unknown id. Same shape whatever that link's state. It never carries a far case id, number, title, district or
      *     officer; a far entity id, type, name or value; or a link id, state, score, band, tier, signals, evidence count,
      *     creation time or run id.
      */
@@ -1451,12 +1535,14 @@ export interface components {
       | "USER_JURISDICTION"
       | "ASSIGNMENT_ADD"
       | "ASSIGNMENT_REMOVE"
-      | "THRESHOLDS";
+      | "THRESHOLDS"
+      | "SETUP_REISSUE";
     /** @enum {string} */
     ChangeState: "PENDING" | "APPROVED" | "DENIED";
     ProposeUserCreate: {
       /** @constant */
       kind: "USER_CREATE";
+      /** @description `district_id` for district roles, `coverage` for SENIOR; never both (422). */
       new_value: {
         username: string;
         display_name: string;
@@ -1470,22 +1556,32 @@ export interface components {
       kind: "USER_ENABLE" | "USER_DISABLE";
       subject_user_id: components["schemas"]["Uuid"];
     };
+    /** @description Void the account's setup code and issue a new one. Only for an active account whose first setup is not done yet (else 422 on `kind`). Carries no `new_value`. The new code is shown once, in the approve response, to the approving SENIOR only. */
+    ProposeSetupReissue: {
+      /** @constant */
+      kind: "SETUP_REISSUE";
+      subject_user_id: components["schemas"]["Uuid"];
+    };
     ProposeUserRole: {
       /** @constant */
       kind: "USER_ROLE";
       subject_user_id: components["schemas"]["Uuid"];
+      /** @description A change to SENIOR must carry `coverage`. A change from SENIOR or ADMIN to a district role must carry `district_id`. No other role change carries either; a missing or extra one is refused with 422. The approver sees the coverage or district that will be applied. */
       new_value: {
         role: components["schemas"]["Role"];
+        district_id?: components["schemas"]["Uuid"];
+        coverage?: components["schemas"]["Coverage"];
       };
     };
     ProposeUserJurisdiction: {
       /** @constant */
       kind: "USER_JURISDICTION";
       subject_user_id: components["schemas"]["Uuid"];
+      /** @description One of `district_id` (district roles) or `coverage` (SENIOR), never both. A value that carries both is refused with 422. */
       new_value: {
         district_id?: components["schemas"]["Uuid"];
         coverage?: components["schemas"]["Coverage"];
-      };
+      } & (unknown | unknown);
     };
     ProposeAssignment: {
       /** @enum {string} */
@@ -1503,13 +1599,15 @@ export interface components {
         medium_min: number;
       };
     };
+    /** @description Closed per change type. A key that the type does not list, at the top level or in `new_value` or in `coverage`, is refused with 422 `unknown_field`; the stored, shown and applied value is built from the listed keys only. */
     ProposeChangeRequest:
       | components["schemas"]["ProposeUserCreate"]
       | components["schemas"]["ProposeUserActive"]
       | components["schemas"]["ProposeUserRole"]
       | components["schemas"]["ProposeUserJurisdiction"]
       | components["schemas"]["ProposeAssignment"]
-      | components["schemas"]["ProposeThresholds"];
+      | components["schemas"]["ProposeThresholds"]
+      | components["schemas"]["ProposeSetupReissue"];
     PendingChange: {
       change_id: components["schemas"]["Uuid"];
       kind: components["schemas"]["ChangeKind"];
@@ -1526,6 +1624,7 @@ export interface components {
       proposed_at: string;
       /** Format: date-time */
       decided_at?: string | null;
+      setup?: components["schemas"]["SetupCode"];
     };
     PendingChangePage: components["schemas"]["PageBase"] & {
       items: components["schemas"]["PendingChange"][];
@@ -1586,7 +1685,19 @@ export interface components {
       | "ACCESS_REQUEST_VIEWED"
       | "GRANT_VIEWED"
       | "CHANGE_VIEWED"
-      | "ENGINE_DIVERGENCE_REVERTED";
+      | "ENGINE_DIVERGENCE_REVERTED"
+      | "AUTH_PASSWORD_SET"
+      | "SETUP_CODE_ISSUED";
+    /** @enum {string} */
+    AuditEventGroup:
+      | "VIEWED"
+      | "CONFIRMED"
+      | "REJECTED"
+      | "REQUESTED"
+      | "APPROVED"
+      | "UPLOADED"
+      | "SIGNED_IN"
+      | "CHANGES";
     AuditActor: {
       /** @enum {string} */
       kind: "USER" | "SYSTEM" | "ANONYMOUS";
@@ -1594,9 +1705,12 @@ export interface components {
       role?: components["schemas"]["Role"];
       district_id?: components["schemas"]["Uuid"];
     };
+    /** @description A case the reader may see. A case the reader cannot see is dropped whole, number included. */
     AuditCaseRef: {
       case_id: components["schemas"]["Id"];
       district_id: components["schemas"]["Uuid"];
+      /** @description The number of the case `case_id` names, read when the row is served; never stored in the log. */
+      case_number: string;
     };
     /**
      * @description Never contains a sequence number, event id, hash, nonce, session id, request id or client address. Keys the
@@ -1740,6 +1854,8 @@ export interface components {
       reason: string;
       requester: components["schemas"]["UserRef"];
       far_case_id: components["schemas"]["Id"];
+      /** @description Case number of the far case, which lies in the decider's own district (SUPERVISOR) or coverage (SENIOR). No other far-case field is carried. AccessRequestMine never carries it. */
+      far_case_number: string;
       stub: components["schemas"]["Stub"];
       grant?: components["schemas"]["GrantAuthority"] | null;
     };
@@ -1756,6 +1872,11 @@ export interface components {
       schema_version?: number;
       claimed_username?: string;
       throttled?: boolean;
+      /**
+       * @description Present on a failed setup attempt (`POST /auth/setup`); absent on a failed sign-in.
+       * @constant
+       */
+      route?: "setup";
       /** @description Present on every view event (audit spec section 3); true when access came from a grant. */
       via_grant?: boolean;
       failure?: string;
@@ -1830,8 +1951,11 @@ export interface components {
     gate_g3: {
       /** @constant */
       gate: "G3";
-      /** @constant */
-      template_key: "match.gate.single_tier";
+      /**
+       * @description match.gate.id_single_signal on PHONE, ACCOUNT and VEHICLE links (ruleset 1.2), match.gate.single_tier on PERSON links.
+       * @enum {unknown}
+       */
+      template_key: "match.gate.single_tier" | "match.gate.id_single_signal";
     };
     gate_g4: {
       /** @constant */
@@ -1844,6 +1968,8 @@ export interface components {
       gate: "G5";
       /** @constant */
       template_key: "match.gate.low_extraction";
+      /** @description Indices into `records` of the records written as unclear or unverified (ruleset 1.2). Absent on payloads stored under 1.1. */
+      records?: (0 | 1)[];
     };
     gate_g6: {
       /** @constant */
@@ -1924,6 +2050,24 @@ export interface components {
      * @enum {unknown}
      */
     attribution_code: "OWNS" | "REGISTERED_TO" | "MENTIONED_WITH";
+    p_id_same_owner: {
+      id_label: components["schemas"]["id_label_code"];
+      name_a: string;
+      how_a: components["schemas"]["attribution_code"];
+      case_a: string;
+      name_b: string;
+      how_b: components["schemas"]["attribution_code"];
+      case_b: string;
+    };
+    /** @description Ruleset 1.2: the second signal for one identical identifier value. Each case ties the identifier (owns or registered to) to a party whose names agree. Tier 2 of an identifier pair. */
+    i_id_same_owner: {
+      /** @constant */
+      kind?: "ID_SAME_OWNER";
+      /** @constant */
+      template_key?: "match.evidence.id_same_owner";
+      params?: components["schemas"]["p_id_same_owner"];
+      contribution?: unknown;
+    } & components["schemas"]["item_base"];
     p_shared_identifier: {
       value: string;
       how_a: components["schemas"]["attribution_code"];
@@ -2063,6 +2207,7 @@ export interface components {
     support_item:
       | components["schemas"]["i_id_exact"]
       | components["schemas"]["i_phone_transposed"]
+      | components["schemas"]["i_id_same_owner"]
       | components["schemas"]["i_shared_phone"]
       | components["schemas"]["i_shared_account"]
       | components["schemas"]["i_shared_vehicle"]
@@ -2150,6 +2295,17 @@ export interface components {
     } & components["schemas"]["item_base"];
     /** @enum {unknown} */
     link_state: "AUTO" | "SUGGESTED" | "CONFIRMED" | "REJECTED" | "UNDONE";
+    check_side: {
+      /**
+       * @description Index into `records`.
+       * @enum {unknown}
+       */
+      record: 0 | 1;
+      /** @description Values this record states for the check (owner names). Empty for NO_DATA and LEGIBLE sides. */
+      values: string[];
+      /** @description Lines of this record's own case; may be empty. */
+      sources: components["schemas"]["source"][];
+    };
     uuid: string;
     score: number;
     failed_gate:
@@ -2201,9 +2357,30 @@ export interface components {
       /** @description DEMOTED, PROMOTED, WITHDRAWN for engine transitions; null for a first creation or a human decision. */
       reason_code: string | null;
     };
+    check: {
+      /** @enum {unknown} */
+      check:
+        | "OWNER_NAMES"
+        | "BANK"
+        | "DOB"
+        | "AGE"
+        | "GENDER"
+        | "RELATIVE_NAME"
+        | "TRAP_IDENTIFIER"
+        | "LEGIBLE"
+        | "CLUSTER";
+      /**
+       * @description FOUND: something was found (an item or failed gate says what). NONE: looked, nothing found. AGREE / DIFFER: owner names (DIFFER never lowers the score). CONFLICT: owner names agree but other facts about those people (DOB, gender, age) clearly disagree. NO_DATA: one or both records do not state the fact.
+       * @enum {unknown}
+       */
+      outcome: "FOUND" | "NONE" | "AGREE" | "DIFFER" | "CONFLICT" | "NO_DATA";
+      /** @description match.check.<check>.<outcome>, lower case. */
+      template_key: string;
+      sides: components["schemas"]["check_side"][];
+    };
     /**
      * TraceX link explanation payload
-     * @description Why two entities were linked (docs/specs/engine-matching.md section 7). Carries codes, numbers, ids and values only: no wording. Clients render every line from template_key plus params; wording lives in the shared i18n files (en, hi). Produced by the engine, stored on the link, served by GET /links/{link_id}/explanation after the access check. Invariant, tested by exact decimal equality: sum(support[].subtotal) + sum(against[].contribution) + clamp_adjustment.value = score, where subtotal = raw + cap_adjustment.value. A non-numeric `weight` never occurs; a veto item carries weight 0 and contribution 0. Identifier values in params may be masked by the API (masking rules are the API's, see docs/architecture.md); the schema treats them as opaque strings. Tiers with no items may be omitted (an identifier pair has tiers 1 and 2 at most; AC-02 has only tier 1), so clients must not expect three tier blocks. When the caller may not read the source lines of a case, the API masks PHONE and ACCOUNT values in every param, `raw_text` and `normalized`, and sets `masked` true; the full value then appears nowhere in the payload (access spec section 4.1).
+     * @description Why two entities were linked (docs/specs/engine-matching.md section 7). Carries codes, numbers, ids and values only: no wording. Clients render every line from template_key plus params; wording lives in the shared i18n files (en, hi). Produced by the engine, stored on the link, served by GET /links/{link_id}/explanation after the access check. Invariant, tested by exact decimal equality: sum(support[].subtotal) + sum(against[].contribution) + clamp_adjustment.value = score, where subtotal = raw + cap_adjustment.value. A non-numeric `weight` never occurs; a veto item carries weight 0 and contribution 0. Identifier values in params may be masked by the API (masking rules are the API's, see docs/architecture.md); the schema treats them as opaque strings. Tiers with no items may be omitted (an identifier pair has tiers 1 and 2 at most; AC-02 has only tier 1), so clients must not expect three tier blocks. When the caller may not read the source lines of a case, the API masks PHONE and ACCOUNT values in every param, `raw_text` and `normalized`, and sets `masked` true; the full value then appears nowhere in the payload (access spec section 4.1). Ruleset engine-matching/1.2 adds `checks` (what was looked at, found or not, and what could not be checked) and the record indices of a failed G5; payloads stored under 1.1 carry neither, so both are optional.
      */
     "explanation.schema": {
       /** @description Opaque random id of the link; never derived from entity, case or run ids. */
@@ -2240,6 +2417,8 @@ export interface components {
       history: components["schemas"]["history_entry"][];
       /** @description Added by the API, never by the engine: true when any value in this payload was masked. */
       masked?: boolean;
+      /** @description Every check of this entity type that ran, in a fixed order (engine-matching spec section 7). A check never changes the score. Facts about one record are in `sides`; the API drops the side of a record whose case the viewer may not see, and drops a check whose outcome depends on that record unless the outcome is FOUND or AGREE (which an item or failed gate already shows). Side sources are lines of that record's own case and are not part of the cited-line set. */
+      checks?: components["schemas"]["check"][];
       $defs: {
         uuid: string;
         score: number;
@@ -2298,8 +2477,11 @@ export interface components {
         gate_g3: {
           /** @constant */
           gate: "G3";
-          /** @constant */
-          template_key: "match.gate.single_tier";
+          /**
+           * @description match.gate.id_single_signal on PHONE, ACCOUNT and VEHICLE links (ruleset 1.2), match.gate.single_tier on PERSON links.
+           * @enum {unknown}
+           */
+          template_key: "match.gate.single_tier" | "match.gate.id_single_signal";
         };
         gate_g4: {
           /** @constant */
@@ -2312,6 +2494,8 @@ export interface components {
           gate: "G5";
           /** @constant */
           template_key: "match.gate.low_extraction";
+          /** @description Indices into `records` of the records written as unclear or unverified (ruleset 1.2). Absent on payloads stored under 1.1. */
+          records?: (0 | 1)[];
         };
         gate_g6: {
           /** @constant */
@@ -2377,6 +2561,7 @@ export interface components {
         support_item:
           | components["schemas"]["i_id_exact"]
           | components["schemas"]["i_phone_transposed"]
+          | components["schemas"]["i_id_same_owner"]
           | components["schemas"]["i_shared_phone"]
           | components["schemas"]["i_shared_account"]
           | components["schemas"]["i_shared_vehicle"]
@@ -2636,6 +2821,56 @@ export interface components {
           /** @description DEMOTED, PROMOTED, WITHDRAWN for engine transitions; null for a first creation or a human decision. */
           reason_code: string | null;
         };
+        p_id_same_owner: {
+          id_label: components["schemas"]["id_label_code"];
+          name_a: string;
+          how_a: components["schemas"]["attribution_code"];
+          case_a: string;
+          name_b: string;
+          how_b: components["schemas"]["attribution_code"];
+          case_b: string;
+        };
+        /** @description Ruleset 1.2: the second signal for one identical identifier value. Each case ties the identifier (owns or registered to) to a party whose names agree. Tier 2 of an identifier pair. */
+        i_id_same_owner: {
+          /** @constant */
+          kind?: "ID_SAME_OWNER";
+          /** @constant */
+          template_key?: "match.evidence.id_same_owner";
+          params?: components["schemas"]["p_id_same_owner"];
+          contribution?: unknown;
+        } & components["schemas"]["item_base"];
+        check: {
+          /** @enum {unknown} */
+          check:
+            | "OWNER_NAMES"
+            | "BANK"
+            | "DOB"
+            | "AGE"
+            | "GENDER"
+            | "RELATIVE_NAME"
+            | "TRAP_IDENTIFIER"
+            | "LEGIBLE"
+            | "CLUSTER";
+          /**
+           * @description FOUND: something was found (an item or failed gate says what). NONE: looked, nothing found. AGREE / DIFFER: owner names (DIFFER never lowers the score). CONFLICT: owner names agree but other facts about those people (DOB, gender, age) clearly disagree. NO_DATA: one or both records do not state the fact.
+           * @enum {unknown}
+           */
+          outcome: "FOUND" | "NONE" | "AGREE" | "DIFFER" | "CONFLICT" | "NO_DATA";
+          /** @description match.check.<check>.<outcome>, lower case. */
+          template_key: string;
+          sides: components["schemas"]["check_side"][];
+        };
+        check_side: {
+          /**
+           * @description Index into `records`.
+           * @enum {unknown}
+           */
+          record: 0 | 1;
+          /** @description Values this record states for the check (owner names). Empty for NO_DATA and LEGIBLE sides. */
+          values: string[];
+          /** @description Lines of this record's own case; may be empty. */
+          sources: components["schemas"]["source"][];
+        };
       };
     } & (unknown & unknown & unknown);
   };
@@ -2685,7 +2920,7 @@ export interface components {
         "application/json": components["schemas"]["Error"];
       };
     };
-    /** @description The state does not allow it (invalid transition, stale hash, cooldown, last approver, run in progress). */
+    /** @description The state does not allow it (invalid transition, stale hash, cooldown, last approver, run in progress), or the request waited too long for a lock (`BUSY`, with `Retry-After`; nothing was applied and the same request can be sent again). A request that was saved is never answered `BUSY`, and a refused request whose audit row could not be written answers 500, not `BUSY`. */
     Conflict: {
       headers: {
         [name: string]: unknown;
@@ -2721,6 +2956,21 @@ export interface components {
         "application/json": components["schemas"]["Error"];
       };
     };
+    /** @description The audit chain does not verify, or has not been verified yet, so the API is paused for safety. Every route except `GET /health`, `GET /ready` and `POST /audit/verify` answers this until a verify passes. The body is fixed, carries no data, and the client shows the safety-pause message. */
+    SafetyPause: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        /**
+         * @example {
+         *       "code": "NOT_READY",
+         *       "message_key": "error.not_ready"
+         *     }
+         */
+        "application/json": components["schemas"]["SafetyPauseError"];
+      };
+    };
     /** @description Login throttled (5 failures per username string and IP in 15 minutes), applied whether or not the username exists. */
     TooManyRequests: {
       headers: {
@@ -2733,6 +2983,28 @@ export interface components {
          * @example {
          *       "code": "TOO_MANY_REQUESTS",
          *       "message_key": "error.too_many_requests"
+         *     }
+         */
+        "application/json": components["schemas"]["Error"];
+      };
+    };
+    /**
+     * @description The request waited more than 5 seconds for a lock another request holds, or was chosen as a deadlock victim.
+     *     Nothing was applied and no data is returned: the same request can be sent again after `Retry-After` seconds.
+     *     This is not a sign-out (it is not a 401) and not the safety pause (that is a 503). A statement that runs over
+     *     30 seconds is cut off and answers 500 `INTERNAL`.
+     */
+    Busy: {
+      headers: {
+        /** @description Seconds to wait before sending the same request again. */
+        "Retry-After"?: number;
+        [name: string]: unknown;
+      };
+      content: {
+        /**
+         * @example {
+         *       "code": "BUSY",
+         *       "message_key": "error.busy"
          *     }
          */
         "application/json": components["schemas"]["Error"];
@@ -2813,13 +3085,13 @@ export interface operations {
           "application/json": components["schemas"]["HealthStatus"];
         };
       };
-      /** @description Not ready. Body is the fixed `NOT_READY` error. */
+      /** @description Not ready. Body is the fixed `NOT_READY` error (the same body as the safety pause). */
       503: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["Error"];
+          "application/json": components["schemas"]["SafetyPauseError"];
         };
       };
     };
@@ -2847,9 +3119,39 @@ export interface operations {
         };
       };
       401: components["responses"]["Unauthorized"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       429: components["responses"]["TooManyRequests"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
+    };
+  };
+  setupPassword: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SetupRequest"];
+      };
+    };
+    responses: {
+      /** @description The password is set. Nothing is returned. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["Unauthorized"];
+      409: components["responses"]["Busy"];
+      422: components["responses"]["Unprocessable"];
+      429: components["responses"]["TooManyRequests"];
+      500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   refreshToken: {
@@ -2875,8 +3177,10 @@ export interface operations {
         };
       };
       401: components["responses"]["Unauthorized"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   logout: {
@@ -2896,7 +3200,9 @@ export interface operations {
         content?: never;
       };
       401: components["responses"]["Unauthorized"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   getMe: {
@@ -2918,7 +3224,9 @@ export interface operations {
         };
       };
       401: components["responses"]["Unauthorized"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   listCases: {
@@ -2948,8 +3256,10 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   listCaseEntities: {
@@ -2979,8 +3289,10 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   getEntity: {
@@ -3005,7 +3317,9 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   searchEntities: {
@@ -3034,8 +3348,10 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   getSourceLines: {
@@ -3064,8 +3380,10 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   listLinks: {
@@ -3096,8 +3414,10 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   getLink: {
@@ -3122,7 +3442,9 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   getLinkExplanation: {
@@ -3147,7 +3469,9 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   confirmLink: {
@@ -3180,6 +3504,7 @@ export interface operations {
       409: components["responses"]["Conflict"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   rejectLink: {
@@ -3212,6 +3537,7 @@ export interface operations {
       409: components["responses"]["Conflict"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   undoLink: {
@@ -3244,6 +3570,7 @@ export interface operations {
       409: components["responses"]["Conflict"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   reopenLink: {
@@ -3276,6 +3603,7 @@ export interface operations {
       409: components["responses"]["Conflict"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   listReviewQueue: {
@@ -3310,8 +3638,10 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   getEntityGraph: {
@@ -3339,8 +3669,10 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   getEntityCluster: {
@@ -3365,7 +3697,9 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   getEntityPaths: {
@@ -3393,8 +3727,10 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   getStub: {
@@ -3419,7 +3755,9 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   listAccessRequests: {
@@ -3449,8 +3787,10 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   createAccessRequest: {
@@ -3481,6 +3821,7 @@ export interface operations {
       409: components["responses"]["Conflict"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   getAccessRequest: {
@@ -3505,7 +3846,9 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   withdrawAccessRequest: {
@@ -3532,6 +3875,7 @@ export interface operations {
       404: components["responses"]["NotFound"];
       409: components["responses"]["Conflict"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   approveAccessRequest: {
@@ -3564,6 +3908,7 @@ export interface operations {
       409: components["responses"]["Conflict"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   denyAccessRequest: {
@@ -3596,6 +3941,7 @@ export interface operations {
       409: components["responses"]["Conflict"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   listGrants: {
@@ -3625,8 +3971,10 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   getGrant: {
@@ -3651,7 +3999,9 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   revokeGrant: {
@@ -3679,6 +4029,7 @@ export interface operations {
       404: components["responses"]["NotFound"];
       409: components["responses"]["Conflict"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   listUploads: {
@@ -3705,8 +4056,10 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   uploadFiles: {
@@ -3733,8 +4086,10 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   getUpload: {
@@ -3760,7 +4115,9 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   listMatchingRuns: {
@@ -3787,8 +4144,10 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   startMatchingRun: {
@@ -3818,6 +4177,7 @@ export interface operations {
       409: components["responses"]["Conflict"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   getMatchingRun: {
@@ -3843,7 +4203,9 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   listJurisdictions: {
@@ -3865,7 +4227,9 @@ export interface operations {
         };
       };
       401: components["responses"]["Unauthorized"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   listRoles: {
@@ -3887,7 +4251,9 @@ export interface operations {
         };
       };
       401: components["responses"]["Unauthorized"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   listUsers: {
@@ -3916,8 +4282,10 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   getUser: {
@@ -3943,7 +4311,9 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   getThresholds: {
@@ -3966,7 +4336,9 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   listPendingChanges: {
@@ -3995,8 +4367,10 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   proposeChange: {
@@ -4026,6 +4400,7 @@ export interface operations {
       409: components["responses"]["Conflict"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   getPendingChange: {
@@ -4051,7 +4426,9 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   approveChange: {
@@ -4084,6 +4461,7 @@ export interface operations {
       409: components["responses"]["Conflict"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   denyChange: {
@@ -4111,12 +4489,20 @@ export interface operations {
       404: components["responses"]["NotFound"];
       409: components["responses"]["Conflict"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   listAudit: {
     parameters: {
       query?: {
         event_type?: components["schemas"]["AuditEventType"];
+        /**
+         * @description One of the six action words of the Activity log. VIEWED: CASE_LISTED, LINKS_LISTED, SEARCH_RUN and every
+         *     event named `*_VIEWED`. CONFIRMED: LINK_CONFIRMED. REJECTED: LINK_REJECTED. REQUESTED: ACCESS_REQUEST_CREATED.
+         *     APPROVED: ACCESS_REQUEST_APPROVED. UPLOADED: DATA_UPLOADED. SIGNED_IN: AUTH_LOGIN_SUCCESS, AUTH_LOGIN_FAILED, AUTH_LOGOUT. CHANGES: CHANGE_PROPOSED, CHANGE_APPROVED, CHANGE_DENIED. A filter like the others: it runs over the rows the
+         *     reader can see; with `event_type` too, both must match. An unknown value is 422.
+         */
+        event_group?: components["schemas"]["AuditEventGroup"];
         outcome?: "SUCCESS" | "DENIED" | "FAILED";
         actor_user_id?: components["schemas"]["Uuid"];
         case_id?: string;
@@ -4147,8 +4533,10 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
+      409: components["responses"]["Busy"];
       422: components["responses"]["Unprocessable"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
   verifyAuditChain: {
@@ -4171,6 +4559,7 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
     };
   };
@@ -4195,7 +4584,9 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       /** @description Any non-ADMIN caller. */
       404: components["responses"]["NotFound"];
+      409: components["responses"]["Busy"];
       500: components["responses"]["ServerError"];
+      503: components["responses"]["SafetyPause"];
     };
   };
 }

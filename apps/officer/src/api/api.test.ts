@@ -70,6 +70,12 @@ describe("error mapping", () => {
       { kind: "tryAgainShortly" },
     ],
     [
+      "409 BUSY, the lock wait ran out (Retry-After 2)",
+      409,
+      { code: "BUSY", message_key: "error.busy" },
+      { kind: "busy" },
+    ],
+    [
       "409 other conflict",
       409,
       { code: "INVALID_TRANSITION", message_key: "error.invalid_transition" },
@@ -218,6 +224,24 @@ describe("refresh rotation", () => {
     expect(fetchImpl.mock.calls.filter(([u]) => String(u).endsWith("/auth/refresh"))).toHaveLength(
       1,
     );
+  });
+
+  test.each([
+    [503, { kind: "safetyPause" }],
+    [429, { kind: "tooManyAttempts" }],
+    [403, { kind: "notAllowed" }],
+    [404, { kind: "notFound" }],
+    [409, { kind: "conflict", code: undefined }],
+    [422, { kind: "invalid", fieldErrors: [] }],
+    [500, { kind: "serverError" }],
+    [502, { kind: "serverError" }],
+  ])("a refresh answered %i keeps the session and reports %j", async (status, expected) => {
+    const { client, session } = await signedIn((url) =>
+      url.endsWith("/auth/refresh") ? json(status) : json(401),
+    );
+    expect(await client.listCases()).toEqual(expected);
+    expect(session.state()).toBeDefined();
+    expect(session.accessToken()).toBe("access-1");
   });
 
   test("a network error during refresh keeps the session", async () => {

@@ -30,7 +30,9 @@ The row commits in the same transaction as the action unless noted. Detail keys 
 |---|---|---|---|
 | AUDIT_CHAIN_STARTED | Once, by migration | none | `schema_version` |
 | AUTH_LOGIN_SUCCESS / _LOGOUT / _REFRESHED | Login, logout, refresh rotated | USER | none |
-| AUTH_LOGIN_FAILED | Login rejected or throttled | none | `claimed_username` (raw only if it equals an existing username, section 6), `throttled` |
+| AUTH_LOGIN_FAILED | Login or first-password setup (`POST /auth/setup`) rejected or throttled | none | `claimed_username` (the account's username when the typed text, trimmed and lower-cased, equals one; otherwise a keyed hash, section 6), `throttled`, `route` (`setup` on a failed first-password setup; absent on a failed sign-in) |
+| SETUP_CODE_ISSUED | A setup code was made when a USER_CREATE or a SETUP_REISSUE was approved | USER | none (never the code) |
+| AUTH_PASSWORD_SET | A new user set a first password with a setup code | USER | none |
 | AUTH_TOKEN_REJECTED | Token missing, malformed, expired, bad signature, stale `ver`, dead `sid` | none | `failure`, `claimed_sub` |
 | AUTH_REFRESH_REUSED | A rotated refresh token is presented again; `sid` revoked | USER | none |
 | CASE_LISTED | Case list returned | none | `case_ids` (max 500) |
@@ -64,6 +66,8 @@ The row commits in the same transaction as the action unless noted. Detail keys 
 | USER_CREATED / _ENABLED / _DISABLED | An approved account change takes effect | USER | `role`, `district_id` |
 | AUDIT_VIEWED | An audit page is about to be returned | AUDIT | `filter_keys`, `seq_from^`, `seq_to^`, `result_count`, `redacted` (bool) |
 | AUDIT_VERIFY_RUN | Verification run | AUDIT | `range_from^`, `range_to^`, `result`, `first_bad_seq^`, `head_seq^`, `anchor_seq^` |
+
+**Actor names and reasons (TIR-85).** REVIEW_QUEUE_VIEWED covers `last_decision`, including `actor` and `reason_text`, on queue items. LINK_VIEWED covers `actor` on history entries of `GET /links/{id}`. No new event and no new detail key: the log keeps ids only, never names or reason text.
 
 Write rules:
 | # | Rule |
@@ -109,7 +113,7 @@ Anchor: the API appends `{seq, row_hash, at}` as one line to an append-only file
 | Search terms | `entity_ids` returned, type filter |
 | Free text: link decision reasons, access-request reasons | Their own access-controlled tables; the log holds ids |
 | Request or response bodies, file contents, stack traces, database errors | `file_sha256`, `http_status`, codes |
-| Raw attacker or reader strings | `claimed_username` holds the raw string only if it equals an existing username; `claimed_sub` and an UNRESOLVED `target_id` only if they are a well-formed uuid; otherwise `hmac:<16 hex>` of a keyed hash (key from environment). `filter_keys` lists filter names only, never values |
+| Raw attacker or reader strings | `claimed_username` holds the account's username when the typed string, trimmed and lower-cased, equals an existing username (so "ASHA" and " asha" are recorded as `asha`, which adds nothing to the account name itself); `claimed_sub` and an UNRESOLVED `target_id` only if they are a well-formed uuid; otherwise `hmac:<16 hex>` of a keyed hash (key from environment). `filter_keys` lists filter names only, never values |
 
 ## 7. Who can read the log, and how reading is logged
 JUNIOR and INVESTIGATOR: 403, ACCESS_DENIED. SUPERVISOR, SENIOR and ADMIN read under one **row-level rule**. A row exists for the reader only if:
@@ -125,6 +129,10 @@ Any other row does not exist for that reader: no placeholder, no gap, no count, 
 Example: charu (SUPERVISOR, Rivergate). L-3 joins C-101 (Rivergate) to C-301 (Lakeside). The rows LINK_AUTO_CREATED (engine), LINK_VIEWED (gita), LINK_CONFIRMED (meena) and ACCESS_REQUEST_CREATED (gita) do not exist for her: she lacks ALLOW on C-301 and none of the actors is hers. She learns nothing of the far officers, the far district, or the link's state or timing. She does see bharat's own STUB_VIEWED row for E-4 with `refs` [C-101] and no `stub_ids`, because bharat is in her chain of command.
 
 **Filters, sorting and paging** run only over the rows and fields the reader can see, after the rule above. A filter on a value the reader cannot see (a hidden case id, a guessed link id, an officer outside their scope) returns exactly what a filter on a non-existent value returns: same empty page, same `result_count`, same cursor. Sort keys are visible fields only.
+
+**Event groups (TIR-92, T-013).** `GET /audit` also takes `event_group`, one of eight words that match the Activity log filter (design-flows A6): `VIEWED` (CASE_LISTED, LINKS_LISTED, SEARCH_RUN and every event named `*_VIEWED`), `CONFIRMED` (LINK_CONFIRMED), `REJECTED` (LINK_REJECTED), `REQUESTED` (ACCESS_REQUEST_CREATED), `APPROVED` (ACCESS_REQUEST_APPROVED), `UPLOADED` (DATA_UPLOADED), `SIGNED_IN` (AUTH_LOGIN_SUCCESS, AUTH_LOGIN_FAILED, AUTH_LOGOUT), `CHANGES` (CHANGE_PROPOSED, CHANGE_APPROVED, CHANGE_DENIED). An unknown value is 422 `invalid_enum`. The group is a filter on the visible `event_type` and works like every other filter: it runs after the row-level rule, so it cannot show a row the reader may not see and a group with no visible rows gives the same empty page as any empty filter. With `event_type` too, both must match. `filter_keys` in AUDIT_VIEWED lists `event_group` (the name, never the value).
+
+**Case number (TIR-92).** Each entry of `refs` in a response carries `case_number` next to `case_id` and `district_id`. It is added only to entries the reader may see (rule (c) ALLOW, or the visible part of an (a) or (b) row). A hidden entry is dropped whole, as before, so a case number never appears for a case whose id is hidden. The stored `refs` column is unchanged (no number is written to the log); the number is read from `cases` when the row is served. Case numbers are not unique across districts, so the number always comes from the case the entry's `case_id` names.
 
 Pagination uses an opaque cursor; no export. The cursor is **encrypted** (authenticated encryption, server key), bound to the reader and the filters, and expires after 15 minutes; it carries the visible sort key and the `row_ref` as position, never `seq` or an id. A cursor of another reader, other filters, an expired or altered one is a 422 like a malformed one. Every page returned writes AUDIT_VIEWED first (W1) with filter names, `result_count` and whether any field was dropped, and is not part of the page it logs.
 
@@ -163,6 +171,7 @@ Users and seed as in `api-access-control.md` section 7. "Tamper" tests use a sup
 | U28 | Request, approve, read under grant, revoke | One event per step; reads have `via_grant` true and `reason_code` GRANT_ACTIVE |
 | U29 | Entity search; graph view; review queue | SEARCH_RUN with `entity_ids`; GRAPH_VIEWED; REVIEW_QUEUE_VIEWED with ids shown |
 | U30 | hari proposes a change; deepak approves | CHANGE_PROPOSED then CHANGE_APPROVED with equal `change_hash`; then ASSIGNMENT_CHANGED or USER_* when applied |
+| U30b | hari proposes a change that fails at propose time (422 username, 409 `PENDING_EXISTS`) | No CHANGE_PROPOSED row (refusals are not business events); nothing stored |
 | U31 | Force `audit.append` to fail during a view | 500; no case data |
 | U32 | `detail` key not in section 3; `refs` missing a case named in `detail` | Insert rejected (W7) |
 | U33 | After the seeded scenario, scan all columns | No seeded phone number, name or line text |
@@ -186,6 +195,14 @@ Users and seed as in `api-access-control.md` section 7. "Tamper" tests use a sup
 | U51 | Read grants, pending changes and access requests | GRANT_VIEWED, CHANGE_VIEWED, ACCESS_REQUEST_VIEWED with the ids shown |
 | U53 | A run is requested while an outbox row is unacknowledged; a decision while a run is RUNNING | 409 `RUN_IN_PROGRESS` each; no state change |
 | U54 | A transition record whose `from` differs from the Postgres state; a forged `decision_id` written straight to Neo4j | Record rejected and alerted; the forged change reverted, ENGINE_DIVERGENCE_REVERTED written, no LINK_* decision row |
+| U55 | charu reads with `event_group` VIEWED, CONFIRMED, REJECTED, REQUESTED, APPROVED, UPLOADED, and an unknown value | Only rows of the events in that group (section 7); 422 for the unknown value; pages and cursors work per group |
+| U56 | charu reads with `event_group` VIEWED and `event_type` LINK_CONFIRMED; deepak with a group whose only rows are in C-301 | Empty page for the mismatch; for deepak the same empty page as a non-existent value |
+| U57 | charu reads the rows of U35 and U38 | Every `refs` entry has `case_number`; no entry, number or key exists for C-301 or any case she cannot see; farid's dropped entry leaves no number anywhere in the row |
+| U58 | A wrong password for `ASHA` and for ` asha `; a wrong password for a name that is no account | `claimed_username` `asha` for the first two; `hmac:...` for the third |
+| U59 | deepak reads with `event_group` SIGNED_IN and CHANGES | Only AUTH_LOGIN_SUCCESS, AUTH_LOGIN_FAILED, AUTH_LOGOUT rows (resp. CHANGE_PROPOSED, CHANGE_APPROVED, CHANGE_DENIED rows), each only under the row-level rule |
+| U60 | meena approves a USER_CREATE; the new user sets a password | SETUP_CODE_ISSUED then AUTH_PASSWORD_SET; no row, detail or log line holds the code |
+| U61 | A wrong setup code for a new user; a wrong password for the same user | Two AUTH_LOGIN_FAILED rows: the first has `route` `setup`, the second has no `route` |
+| U62 | meena approves a SETUP_REISSUE | A second SETUP_CODE_ISSUED row (actor meena, target the user); no row, detail or log line holds the code |
 | U52 | hari uploads to C-101 | DATA_UPLOADED has `refs` [C-101]; charu sees it under (c) |
 
 ## 8.1 Keys

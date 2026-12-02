@@ -140,7 +140,7 @@ def test_every_shape_validates_and_keeps_the_invariant() -> None:
 
 @pytest.mark.parametrize("example", EXAMPLES, ids=[e.name for e in EXAMPLES])
 def test_contract_examples_validate_against_the_schema(example: Path) -> None:
-    assert len(EXAMPLES) == 4
+    assert len(EXAMPLES) == 5  # ruleset 1.2 adds the AC-28 single-number example
     assert list(VALIDATOR.iter_errors(json.loads(example.read_text("utf-8")))) == []
 
 

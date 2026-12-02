@@ -17,6 +17,7 @@ export const hi: Record<keyof typeof en, string> = {
   "nav.breadcrumbLabel": "आप यहाँ हैं",
   "nav.mainLabel": "मुख्य भाग",
   "nav.openRow": "खोलें",
+  "nav.openRowFor": "{name} खोलें",
 
   "strength.strong": "पक्का मिलान",
   "strength.possible": "संभावित मिलान। कृपया जाँचें।",
@@ -138,10 +139,51 @@ export const hi: Record<keyof typeof en, string> = {
   "match.modifier.trap_identifier":
     "यह {id_label} एक से ज़्यादा लोग इस्तेमाल करते हैं, इसलिए इसका वज़न कम है।",
 
+  "match.evidence.id_same_owner":
+    "दोनों केस में यह {id_label} एक ही नाम से जुड़ा है: {name_a} ({case_a} में {how_a}) और {name_b} ({case_b} में {how_b})।",
+  "match.gate.id_single_signal":
+    "अधिकारी को जाँचना होगा: नंबर मिलता है, पर दोनों केस में और कुछ अभी इतनी मज़बूती से मेल नहीं खाता।",
+  "match.gate.low_extraction.record":
+    "अधिकारी को जाँचना होगा: केस {case} में {record} अस्पष्ट या बिना पुष्टि के लिखा है।",
+  "match.check.owner_names.agree": "हर केस में इस नंबर से जुड़े नाम जाँचे: वे मेल खाते हैं।",
+  "match.check.owner_names.differ":
+    "हर केस में इस नंबर से जुड़े नाम जाँचे: वे अलग हैं। एक नंबर अलग-अलग लोग इस्तेमाल कर सकते हैं।",
+  "match.check.owner_names.conflict":
+    "हर केस में इस नंबर से जुड़े नाम जाँचे: नाम मेल खाते हैं, पर इन लोगों की दूसरी जानकारी मेल नहीं खाती।",
+  "match.check.owner_names.no_data":
+    "नाम नहीं मिलाए जा सके: एक या दोनों केस में इस नंबर से कोई नाम नहीं जुड़ा है।",
+  "match.check.bank.found": "बैंक जाँचा: बैंक अलग हैं।",
+  "match.check.bank.none": "बैंक जाँचा: दोनों केस में एक ही बैंक है।",
+  "match.check.bank.no_data": "बैंक नहीं जाँचा जा सका: एक या दोनों केस में यह लिखा नहीं है।",
+  "match.check.dob.found": "जन्म तिथि जाँची: वे मेल नहीं खातीं।",
+  "match.check.dob.none": "जन्म तिथि जाँची: वे मेल खाती हैं।",
+  "match.check.dob.no_data": "जन्म तिथि नहीं जाँची जा सकी: एक या दोनों केस में लिखी नहीं है।",
+  "match.check.age.found": "उम्र जाँची: वे मेल नहीं खातीं।",
+  "match.check.age.none": "उम्र जाँची: वे मेल खाती हैं।",
+  "match.check.age.no_data": "उम्र नहीं जाँची जा सकी: एक या दोनों केस में लिखी नहीं है।",
+  "match.check.gender.found": "लिंग जाँचा: अलग दर्ज है।",
+  "match.check.gender.none": "लिंग जाँचा: एक जैसा दर्ज है।",
+  "match.check.gender.no_data": "लिंग नहीं जाँचा जा सका: एक या दोनों केस में लिखा नहीं है।",
+  "match.check.relative_name.found": "पिता (या रिश्तेदार) के नाम जाँचे: वे अलग हैं।",
+  "match.check.relative_name.none": "पिता (या रिश्तेदार) के नाम जाँचे: कुछ भी उल्टा नहीं मिला।",
+  "match.check.relative_name.no_data":
+    "पिता (या रिश्तेदार) के नाम नहीं जाँचे जा सके: एक या दोनों केस में लिखे नहीं हैं।",
+  "match.check.trap_identifier.found":
+    "जाँचा कि क्या नंबर या खाता कई लोग इस्तेमाल करते हैं: हाँ, इसलिए इसका वज़न कम है।",
+  "match.check.trap_identifier.none":
+    "जाँचा कि क्या नंबर या खाता कई लोग इस्तेमाल करते हैं: ऐसा कोई संकेत नहीं।",
+  "match.check.legible.found":
+    "जाँचा कि रिकॉर्ड साफ़ हैं: एक या दोनों अस्पष्ट या बिना पुष्टि के लिखे हैं।",
+  "match.check.legible.none": "जाँचा कि रिकॉर्ड साफ़ हैं: वे साफ़ हैं।",
+  "match.check.cluster.found": "इन रिकॉर्ड के दूसरे लिंक जाँचे: कुछ आपस में मेल नहीं खाते।",
+  "match.check.cluster.none": "इन रिकॉर्ड के दूसरे लिंक जाँचे: कोई टकराव नहीं।",
+
   "graph.canvasLabel":
-    'नेटवर्क का चित्र: {nodes} चीज़ें और {links} कड़ियाँ। चीज़ों के बीच जाने के लिए Tab दबाएँ। लिखित रूप के लिए "सूची के रूप में दिखाएँ" चुनें।',
+    'नेटवर्क का चित्र: {nodes} चीज़ें और {links} लिंक। चीज़ों के बीच जाने के लिए Tab दबाएँ। लिखित रूप के लिए "सूची के रूप में दिखाएँ" चुनें।',
   "graph.empty": "अभी दिखाने के लिए कुछ नहीं है। किसी व्यक्ति, फ़ोन नंबर, खाते या वाहन को खोजें।",
   "graph.truncated": "सबसे नज़दीकी 150 दिख रहे हैं। बाकी देखने के लिए खोज को छोटा करें।",
+  "graph.labelsHidden":
+    "चित्र पढ़ने लायक रहे, इसलिए कुछ नाम छिपे हैं ({count} छिपे)। नाम देखने के लिए किसी नोड को चुनें, या सूची दिखाएँ।",
   "graph.showList": "सूची के रूप में दिखाएँ",
   "graph.showPicture": "चित्र के रूप में दिखाएँ",
   "graph.zoomIn": "बड़ा करें",
@@ -151,7 +193,7 @@ export const hi: Record<keyof typeof en, string> = {
   "graph.edge.strongShort": "पक्का",
   "graph.edge.possibleShort": "संभावित",
   "graph.edge.connectedLabel": "जुड़े हुए: {a} और {b}",
-  "graph.edge.restrictedLabel": "{a} से दूसरे थाना क्षेत्र की ओर एक कड़ी",
+  "graph.edge.restrictedLabel": "{a} से दूसरे थाना क्षेत्र की ओर एक लिंक",
   "graph.edge.sameAsLabel": "{strength}, {state}: {a} और {b}",
   "graph.state.auto": "अपने आप जोड़ा गया",
   "graph.state.suggested": "किसी के जाँचने की प्रतीक्षा में",
@@ -161,10 +203,10 @@ export const hi: Record<keyof typeof en, string> = {
   "graph.col.name": "नाम या नंबर",
   "graph.col.from": "से",
   "graph.col.to": "तक",
-  "graph.col.link": "कड़ी",
+  "graph.col.link": "लिंक",
   "graph.col.state": "स्थिति",
   "graph.nodesCaption": "नेटवर्क की चीज़ें",
-  "graph.linksCaption": "नेटवर्क की कड़ियाँ",
+  "graph.linksCaption": "नेटवर्क के लिंक",
   "graph.legend.title": "चित्र कैसे पढ़ें",
   "graph.legend.nodes": "आकार",
   "graph.legend.edges": "रेखाएँ",
@@ -177,5 +219,5 @@ export const hi: Record<keyof typeof en, string> = {
   "graph.legend.edge.strong": "ठोस मोटी रेखा: पक्का मेल, यह वही है",
   "graph.legend.edge.possible": "टूटी रेखा: संभावित मेल, किसी को जाँचना है",
   "graph.legend.edge.connected": "बिंदुओं वाली पतली रेखा: जुड़े हुए, जैसे व्यक्ति और उसका फ़ोन",
-  "graph.legend.edge.restricted": "ताले तक टूटी रेखा: दूसरे थाना क्षेत्र की कड़ी",
+  "graph.legend.edge.restricted": "ताले तक टूटी रेखा: दूसरे थाना क्षेत्र का लिंक",
 };

@@ -58,6 +58,7 @@ Rules:
 **Officer app** (simplest):
 - Single column, maximum width 720px, centred on desktop, full width on phone. No sidebar, no tabs, no dropdown menus, no modals except the confirm step for confirm/reject. Reason: every extra region is a choice the officer was not trained for.
 - Fixed header 64px: back button on the left (icon + "Back"), screen title, language switch on the right (icon + "हिंदी" or "English"). Never hidden. Reason: "Back" is the one escape; the language switch must work from the first screen.
+- The top-level case list (My cases) has no Back button: it is where the app starts, so there is nothing to go back to. Every other screen has one. Reason: a button that does nothing teaches officers to ignore buttons.
 - Depth is at most four screens: My cases, Case, Item, Also appears in / Explanation. Breadcrumb line "My cases > Case 24/118" in plain text above the title. Reason: officers must always know how to get home.
 - Lists are one item per row, full-width rows, 56px minimum, each row ends with a chevron icon and is one target. No tables, no pagination controls under 50 rows (use "Show more").
 - Primary action sits at the bottom of the content, full width, not in a floating or sticky bar except on phone.
@@ -66,7 +67,7 @@ Rules:
 - Left navigation (240px) with icon + label for each section: Upload, Matching, Review queue, Approvals, Users, Audit log, Settings, Network graph. Content area uses tables with 44px rows and sortable columns labelled in words.
 - Header shows user, jurisdiction, language switch, sign out. Breadcrumbs for depth above two.
 - Tables: header row sticky, number columns right aligned in mono, row actions in a single "Open" button, not icon clusters. Reason: reduces misclicks across many rows.
-- Wide screens use width; text blocks still obey the 60-character measure.
+- Wide screens use width, up to the content maximum `--page-width-wide` (72rem, 1152px), centred inside the area right of the navigation; text blocks still obey the 60-character measure. Reason: a table or graph needs room, but rows wider than about 1150px make the eye lose its line.
 
 ## 5. One primary action
 - Each screen has exactly one primary button: solid `action` fill, white text 24px/600 (officer), always bottom of content, verb + object ("Show where it appears").
@@ -101,6 +102,7 @@ Banned in the officer app (also avoid in admin labels where a plain word works):
 | jurisdiction (alone) | "another police area" | "दूसरा थाना क्षेत्र" |
 | error 403, forbidden, null, undefined, invalid, exception | "You do not have access", "Something is missing" | "आपको पहुँच नहीं है", "कुछ कमी है" |
 | query, ingest, parse, sync | "search", "upload", "read", "update" | "खोजें", "अपलोड", "पढ़ें", "अपडेट" |
+| line (row in a source document) | "line" | "पंक्ति" |
 | fuzzy, phonetic, Jaro-Winkler | "Names sound alike" | "नाम मिलते-जुलते हैं" |
 
 Admin panel may use "link strength", "threshold", "matching run" because admins configure them; each is explained in one sentence next to its field. Never show raw enum values or IDs without a plain-language label.
@@ -137,6 +139,7 @@ Two strengths are ever shown (a low-band pair is not a link and is never stored,
 - Reasons are plain sentences, one per line, each with its evidence icon (check for support, alert for against) and its source line "Case 24/118, statement, page 2" in `ink-2` 16px.
 - If there is no evidence against, show "Nothing found against this link." Never omit the section. Reason: officers must see that the system looked.
 - "More detail" holds: numeric score, tier, matching rules fired, thresholds, raw values. Labels there may use admin terms, each explained.
+- "More detail" is closed by default in the officer app (D69). In the admin link detail it is open by default (design-flows A3, A3d), because admins read the numbers.
 - Wording patterns and examples are in design-flows.md.
 
 ## 10. Restricted (other-jurisdiction) content
@@ -154,7 +157,7 @@ Two strengths are ever shown (a low-band pair is not a link and is never stored,
 - Loading: a text line "Loading your cases..." with a spinner icon; no skeleton animation. Waiting over 10 seconds adds "This is taking long. Please wait or try again."
 - Errors say what happened, whether data is safe, and what to do: "We could not save. Nothing was changed. [Try again]". Never codes, never blame ("you entered an invalid value"), never a dead end; always a button.
 - Empty states say why and what next: "No cases yet. Ask your supervisor to add your cases."
-- Session timeout warns 2 minutes before, with a button "Stay signed in".
+- Session limit: the session lasts 8 hours and cannot be extended, so the notice 2 minutes before the end has no "Stay signed in" button. It says what will happen and that decisions are already saved: "You will be signed out in 2 minutes. Your decisions are already saved. Please sign in again after." Reason: a button that cannot do what it says would lie. If the API later allows a refresh, the button returns.
 - Destructive admin actions state the effect in the button ("Delete this user") and need a second confirm. Every Administrator change to users, roles, areas, assignments or match settings is a proposal: after Save the page says "Sent for approval. Nothing changes until a senior officer approves it." and the item shows a tag with icon and words until a Senior officer decides (D35). Reason: the Administrator cannot change access alone, and the screen must not look as if the change already happened.
 
 ## 12. Graph view (admin only)
@@ -164,6 +167,7 @@ Two strengths are ever shown (a low-band pair is not a link and is never stored,
 - Keyboard: Tab moves between nodes, Enter opens, and a "List view" toggle presents every node and edge as a table. Reason: graphs are inaccessible without a list alternative.
 - Cap 150 nodes on screen with the message "Showing the 150 closest. Narrow the search to see others." Reason: unreadable above that, and slow on admin PCs.
 - Layout is stable: moving the view never rearranges nodes. No physics bounce animation.
+- Labels and words (TIR-94): a node label is cut at 20 characters with an ellipsis (full name in the node title, the spoken name and the list) and the layout keeps the label box inside the drawing, so nothing is clipped at 375 px. A link word ("Strong", "Possible") is placed clear of every label and shape, beside the line if needed, and is left out when no clear spot exists (line style, spoken name and list still carry it). From 30 nodes, labels that would sit on another label or shape are hidden (selected node and its neighbours first, then the best-connected) and a note says how many. Reason: 150 readable names do not fit in one picture; the list view is the readable route.
 - Decision (P4.2): the network shows entities, not cases, so the hexagon is used for **organisation** (the graph's fifth entity type); a case is not a node. A "connected" relation (person and their phone, account or vehicle) is a thin dotted line with no strength, and a link to another police area is a dashed line to the restricted card. The layout is computed to the end before drawing (fixed seed, fixed steps), so nothing moves on screen and the same input always gives the same picture. Reason: the API has no case nodes, and a fixed layout lets a reviewer compare two screenshots.
 
 ## 13. Hindi and language rules
@@ -174,6 +178,13 @@ Two strengths are ever shown (a low-band pair is not a link and is never stored,
 - Numerals: **Western digits (0-9) in both languages** for case numbers, phone numbers, dates and counts. Reason: these must match the source documents and FIR numbers the officer reads elsewhere, and copy-paste into other systems. Dates written "12 Mar 2026" / "12 मार्च 2026".
 - All text comes from the i18n files in English and Hindi; a missing Hindi string fails CI and never falls back silently to English. Names of people are shown as stored, never translated; where a transliteration exists it is shown beneath, in `ink-2`.
 - Review Hindi screens with the real longest string, not lorem ipsum.
+- **Glossary, one Hindi word per meaning in every app and in `packages/ui` (add a line here before using a second word):**
+
+  | English | Hindi | Not | Reason |
+  |---|---|---|---|
+  | link (a match between two items) | लिंक | जुड़ाव, कड़ी | Officers already say "link" for phone and web links; the word written in Devanagari is the one a low-literacy reader knows first. जुड़ाव means attachment or bond and reads as feeling. कड़ी also means "strict" or "hard", so "कड़ी जाँच" would be misread. |
+
+  A test in each i18n catalogue fails if the old words come back (TIR-108).
 
 ## 14. Components (the complete list; add only with a written reason)
 Button (primary, secondary, danger), TextField, SearchField, Select (admin only), Checkbox, FileDrop (admin), Tabs (admin only), TopBar, SideNav (admin), Breadcrumb, ListRow, Table (admin), Badge/StrengthBadge, ReasonList, EvidenceSource, MoreDetail (disclosure), RestrictedCard, Message (info/success/error, in-page), ConfirmStep, EmptyState, LanguageSwitch, GraphCanvas + GraphLegend (admin), Pager ("Show more").

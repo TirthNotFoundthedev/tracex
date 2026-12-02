@@ -17,6 +17,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from tracex_api.config import ConfigError, refuse_dev_secrets_in_tools
 from tracex_api.db import Conn, connect, many, need, one
 from tracex_api.security import hash_password
 
@@ -27,7 +28,8 @@ def load_seed(seed_dir: Path) -> tuple[dict[str, Any], list[dict[str, Any]], lis
     with (seed_dir / "case_assignments.csv").open(encoding="utf-8", newline="") as handle:
         extra = [(r["username"], r["case_id"]) for r in csv.DictReader(handle)]
     named = [(u["username"], case) for u in users for case in u.get("assigned_cases", [])]
-    return jurisdictions, users, named + extra
+    # users.json and the CSV list some of the same pairs; give each pair once, in first-seen order.
+    return jurisdictions, users, list(dict.fromkeys(named + extra))
 
 
 def seed_jurisdictions(conn: Conn, jurisdictions: Mapping[str, Any]) -> None:
@@ -133,6 +135,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Seed the synthetic jurisdictions and users.")
     parser.add_argument("--seed-dir", type=Path, default=Path("data-kit/seed"))
     args = parser.parse_args(argv)
+    try:
+        refuse_dev_secrets_in_tools()
+    except ConfigError as exc:
+        raise SystemExit(f"refused: {exc}") from None
     jurisdictions, users, pairs = load_seed(args.seed_dir)
     admin_url = os.environ.get("DATABASE_ADMIN_URL")
     if not admin_url:
