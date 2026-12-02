@@ -23,7 +23,7 @@ def upload_and_match(world: World, case_number: str, line: str) -> None:
 def link_between(world: World, kind: str, case_a: str, case_b: str) -> dict[str, Any]:
     """The one link of `kind` whose two ends are in these two cases."""
     numbers = {case_a, case_b}
-    found = [
+    found: list[dict[str, Any]] = [
         link
         for link in world.api.get(READER, "/links", limit=100).json()["items"]
         if link["entity_type"] == kind
