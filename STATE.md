@@ -1,6 +1,6 @@
 # STATE
 
-Last updated: 2026-11-30, session S5 (P5 testing and fixes), third checkpoint: owner asked to end the work here. #112 and #114 merged, main green; #115 open and nearly ready.
+Last updated: 2026-12-02, session S5 (P5 testing and fixes), day 1 of the 5-day P5 plan (D97). #115, #116 and #69 merged with the owner's OK; no PR open except the day 1 ones.
 
 ## Done
 - PLAN.md approved by the owner (2026-11-11). Governance files in place.
@@ -17,20 +17,19 @@ Last updated: 2026-11-30, session S5 (P5 testing and fixes), third checkpoint: o
 - The owner lifted the stop on 2026-11-30 and asked to end the work at the next checkpoint. No agent was stopped. This is that checkpoint; nothing new is started.
 - Merged since checkpoint 2, each with the owner's OK by number: #102 (TIR-102 officer fixes), #108 (TIR-103 admin fixes), #106 (TIR-100 hidden matches as one marker), #107 (TIR-112 setup code reissue), #109 (TIR-101 ruleset 1.2), #111 (TIR-114 masks phones with spaces or dashes, ORG and VEHICLE links too), #113 (hotfix, below), #112 (TIR-104 admin layout, replaced #105), #114 (TIR-115 "Set your password" on both sign-in pages). Linear: TIR-100, 101, 102, 103, 112, 114 Done.
 - Main went red after #107 (frontend typecheck and smoke): #107 added the `SETUP_REISSUE` change kind and #108 added `auditWords.ts`, which needs every kind. Each PR was green alone. Hotfix #113 (3 lines) fixed it with the owner's OK; main is green on 4e62a2f (#112); the run on c87517c (#114) was still running at this checkpoint. Since then every merge goes through `merge_strict`: the branch must contain current main and all four checks must pass on that head (D93).
-- Open PRs (none merged without the owner's OK by number):
-  - #115 TIR-115 admin Approvals shows the setup code once, Users page asks for a new code (Pillai). Head f1873e7, merged with main (conflict with #112 resolved; one repair commit after a broken test file), CI running at this checkpoint. Dutta (security) APPROVE; UI re-check CHANGES with one must-fix (the "ask for a new setup code" hint also showed after a failed Refuse), now fixed and tested, not yet re-checked. Needs: CI green on this head, a short look at the hint fix, then the owner's OK by number and a strict merge.
-  - #110 STATE and DECISIONS checkpoint 2 (replaced by the checkpoint-3 PR; close it when that merges).
-  - #69 docs/opus-handoff (old, untouched, the owner decides).
+- Merged on 2026-12-02 with the owner's OK by number, through `merge_strict`: #115 (TIR-115 setup code shown once to the approver; Linear TIR-115 Done), #116 (checkpoint 3 docs) and #69 (old Opus handoff doc). #110 was closed earlier. No PR is open from before this date.
 - Backlog: TIR-117 (rarer phone and account forms in free text: 4+ separators, other dash characters, spaced non-ASCII digits, `reason_text` unmasked in link history and queue, spaced account numbers, a database test for ORG links), TIR-118 (ruleset 1.2: admin-run version test, old 1.1 text in spec and kit README, Hindi `relative_name.none` text), TIR-105, TIR-106, TIR-98, TIR-111, TIR-113, TIR-116. #112 left T-010 and T-015 part done: grouping links about one phone number, a summary of top links, search and an explanation of repeated rows in Approvals, phone numbers wrapping mid-number, "All states" reading like Indian states, reason text only on hover on desktop. Filed as TIR-119.
 - The round 1 stack data is dirty and runs an old build; round 2 needs a clean restart on the new main.
 
-### Next (S5)
-1. Wait for the owner to continue.
-2. #115: check CI on f1873e7, one short check of the hint fix, ask the owner for an OK by number, merge with `merge_strict`, then check main CI.
-3. Update Linear: TIR-115 Done when #115 is merged (TIR-104 is Done; its leftovers are TIR-119).
-4. Retake the admin screenshots after #115 merges (Pillai and Mehta both added files; the README says so).
-5. Round 2 (TIR-22): a fresh Joshi restarts the stack clean on the new main, records the SHA, briefs 3 brand-new testers (rule 17). Then P5.3 final security and architecture review (TIR-23, Dutta; add the TIR-118 note on modifier flags over all cases).
-6. Before the demo (P6): TIR-111, TIR-113, TIR-116, and Khan's older items (empty store on restart, audit anchor, dev-only secrets) from the S3 list below.
+### Next (S5): the 5-day P5 plan (D97)
+Rule: one action per step; at most 3 agents at once; Gemini 4 Hydrogen (high) for low-opinion work, Sonnet for login, access, audit and data work and for all reviews; every merge needs the owner's OK by number. Wed and Thu are light; Fri, Sat and Sun carry the weight.
+1. **Wed 2026-12-02 (light).** Write this plan; TIR-115 Done in Linear (done). One Gemini agent lists which of the 18 round 1 bugs (T-001 to T-018) already have an automatic test: `qa/round-2/regression-coverage.md`.
+2. **Thu (light).** Write the missing regression tests: backend (Sonnet: access, audit, matching) and frontend (Gemini: screens, wording).
+3. **Fri (heavy).** Three Gemini agents: new linter rules for the bug types of round 1, a browser walk for the officer app, a browser walk for the admin app. All run in CI after that.
+4. **Sat (heavy).** Joshi restarts the stack clean on the new main and records the SHA. Round 2 (TIR-22) with 2 fresh testers on Sonnet (officer app and hostile user; admin app and senior officer). Fable sorts the tickets. Two fixers: Gemini (wording, layout) and Sonnet (login, access, data, matching).
+5. **Sun (heavy).** Re-run the walks and regression tests. P5.3 final security and architecture review (TIR-23, Dutta, one combined pass; add the TIR-118 note on modifier flags over all cases). Fix what it finds. P5 checkpoint. Owner OK to close P5, then P6.
+If round 2 finds many bugs, the Sunday review moves to Monday; tell the owner on Saturday evening.
+Before the demo (P6): TIR-111, TIR-113, TIR-116, TIR-117, TIR-118, TIR-119, and Khan's older items (empty store on restart, audit anchor, dev-only secrets) from the S3 list below. Retake the admin screenshots (Pillai and Mehta added files; the README says so).
 
 ## Session S4 (D63-D75), checkpoint 2026-11-28 (eighth)
 - Stopped after `m4-apps` as the owner asked. Open PR: #69 (OPUS_HANDOVER.md, not from an agent; not merged, the owner decides).
