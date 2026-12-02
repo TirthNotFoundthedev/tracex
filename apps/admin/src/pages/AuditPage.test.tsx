@@ -680,3 +680,7 @@ test("a failed sign-in shows the user ID that was typed, and says if it was a lo
   expect(outcome.className).toContain("admin-block");
   expect(action.className).toContain("admin-block");
 });
+
+// REAL GAP (T-012): the log opens on every kind of row, so the ~40 "Looked at" rows of a session
+// still bury the officer's own action. A default that hides them (or a "My actions" choice) is not built.
+test.todo("T-012: the signed-in person's own actions are easy to find among the page-view rows");
