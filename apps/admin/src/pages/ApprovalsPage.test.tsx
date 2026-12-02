@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 
+import { t } from "../i18n";
 import { fakeApi, json, renderPage, type Answer, type Routes } from "../testing";
 import type { Role } from "../nav";
 import { dateTime } from "../format";
@@ -681,6 +682,309 @@ test("changes list: the date cell carries the no-wrap class", async () => {
   const date = within(row).getByText(/^12 Mar 2026/);
   expect(date.classList.contains("admin-nowrap")).toBe(true);
   expect(date.closest("td")).not.toBeNull();
+});
+
+// Setup code (TIR-115): shown once to the approver, never kept
+
+const CODE = "K7QM-2XPD-9TVA-HC4R-ZJ8N-6B";
+const DISTRICT_ID = "22222222-2222-4222-8222-222222222222";
+
+const createChange = (over: Record<string, unknown> = {}) =>
+  change({
+    kind: "USER_CREATE",
+    subject: null,
+    old_value: null,
+    new_value: {
+      username: "sunil",
+      display_name: "Sunil Rao",
+      role: "SUPERVISOR",
+      district_id: DISTRICT_ID,
+    },
+    ...over,
+  });
+
+const reissueChange = (over: Record<string, unknown> = {}) =>
+  change({
+    kind: "SETUP_REISSUE",
+    subject: { user_id: OTHER, display_name: "Ravi Kumar", role: "SUPERVISOR" },
+    old_value: { password_set: false, active: true },
+    new_value: null,
+    ...over,
+  });
+
+const withSetup = (base: Record<string, unknown>) =>
+  json(200, {
+    ...base,
+    state: "APPROVED",
+    setup: { code: CODE, expires_at: "2026-12-03T14:05:00Z" },
+  });
+
+const districtList = json(200, {
+  items: [
+    {
+      state_id: "11111111-1111-4111-8111-111111111111",
+      name: "Northvale",
+      districts: [{ district_id: DISTRICT_ID, name: "Rivergate" }],
+    },
+  ],
+});
+
+function clipboard(writeText: (text: string) => Promise<void>) {
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+}
+
+async function approveFirst(label: string) {
+  await openRow(label);
+  fireEvent.click(screen.getByRole("button", { name: "Approve this change" }));
+  fireEvent.click(screen.getByRole("button", { name: "Yes, approve" }));
+}
+
+function seniorWith(items: unknown[], approved: Response) {
+  return setup("SENIOR", {
+    "GET /pending-changes": page(items),
+    "GET /jurisdictions": districtList,
+    [`POST /pending-changes/${CHG}/approve`]: approved,
+  });
+}
+
+async function openChanges() {
+  fireEvent.click(await screen.findByRole("button", { name: /Changes/ }));
+}
+
+test("approving a new user shows the setup code once, with its end date and a note", async () => {
+  seniorWith([createChange()], withSetup(createChange()));
+  await openChanges();
+  await approveFirst("Add user Sunil Rao");
+  expect(await screen.findByText(CODE)).toBeTruthy();
+  expect(screen.getByText(/Valid until [3-4] Dec 2026/)).toBeTruthy();
+  expect(
+    screen.getByText("This code will not be shown again. Copy it and send it to Sunil Rao now."),
+  ).toBeTruthy();
+  expect(document.body.textContent).not.toMatch(/do not keep a copy/i);
+  expect(screen.getByRole("heading", { name: "Setup code for Sunil Rao" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Copy the code" })).toBeTruthy();
+  expect(screen.getByText("You approved this change. It is now in effect.")).toBeTruthy();
+});
+
+test("after approving, focus moves to the setup code heading and the panel is scrolled into view", async () => {
+  const scroll = vi.fn();
+  Element.prototype.scrollIntoView = scroll;
+  seniorWith([createChange()], withSetup(createChange()));
+  await openChanges();
+  await approveFirst("Add user Sunil Rao");
+  const heading = await screen.findByRole("heading", { name: "Setup code for Sunil Rao" });
+  await waitFor(() => expect(document.activeElement).toBe(heading));
+  expect(scroll).toHaveBeenCalled();
+});
+
+test("the code has a visible label line, no aria-label, and a reissue note on its own line", async () => {
+  seniorWith([reissueChange()], withSetup(reissueChange()));
+  await openChanges();
+  await approveFirst("New setup code for Ravi Kumar");
+  const code = await screen.findByText(CODE);
+  expect(code.getAttribute("aria-label")).toBeNull();
+  expect(screen.getByText("Setup code")).toBeTruthy();
+  expect(screen.getByText("The old code no longer works.").tagName).toBe("P");
+});
+
+test("approving a reissue shows the new setup code with the user's name", async () => {
+  seniorWith([reissueChange()], withSetup(reissueChange()));
+  await openChanges();
+  await approveFirst("New setup code for Ravi Kumar");
+  expect(await screen.findByText(CODE)).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Setup code for Ravi Kumar" })).toBeTruthy();
+  expect(screen.getByText(/old code no longer works/i)).toBeTruthy();
+});
+
+test("the copy button puts the code on the clipboard and says so", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  clipboard(writeText);
+  seniorWith([createChange()], withSetup(createChange()));
+  await openChanges();
+  await approveFirst("Add user Sunil Rao");
+  fireEvent.click(await screen.findByRole("button", { name: "Copy the code" }));
+  expect(writeText).toHaveBeenCalledWith(CODE);
+  expect(await screen.findByText("Copied. Send it to the user now.")).toBeTruthy();
+});
+
+test("when copying is refused the code stays on screen to copy by hand", async () => {
+  clipboard(vi.fn().mockRejectedValue(new Error("denied")));
+  seniorWith([createChange()], withSetup(createChange()));
+  await openChanges();
+  await approveFirst("Add user Sunil Rao");
+  fireEvent.click(await screen.findByRole("button", { name: "Copy the code" }));
+  expect(
+    await screen.findByText("The code could not be copied. Select it and copy it by hand."),
+  ).toBeTruthy();
+  expect(screen.getByText(CODE)).toBeTruthy();
+});
+
+test("going back clears the code from the page", async () => {
+  seniorWith([createChange()], withSetup(createChange()));
+  await openChanges();
+  await approveFirst("Add user Sunil Rao");
+  await screen.findByText(CODE);
+  fireEvent.click(screen.getByRole("button", { name: "Back to the list" }));
+  expect(document.body.textContent).not.toContain("K7QM");
+});
+
+test("changing tab clears the code", async () => {
+  seniorWith([createChange()], withSetup(createChange()));
+  await openChanges();
+  await approveFirst("Add user Sunil Rao");
+  await screen.findByText(CODE);
+  fireEvent.click(screen.getByRole("button", { name: /Access requests/ }));
+  expect(document.body.textContent).not.toContain("K7QM");
+  fireEvent.click(await screen.findByRole("button", { name: /Changes/ }));
+  expect(document.body.textContent).not.toContain("K7QM");
+});
+
+test("leaving the page clears the code", async () => {
+  seniorWith([createChange()], withSetup(createChange()));
+  await openChanges();
+  await approveFirst("Add user Sunil Rao");
+  await screen.findByText(CODE);
+  cleanup();
+  expect(document.body.textContent).not.toContain("K7QM");
+});
+
+test("the code is never written to browser storage, the address, the history or the console", async () => {
+  const logs = (["log", "info", "warn", "error", "debug"] as const).map((m) =>
+    vi.spyOn(console, m).mockImplementation(() => undefined),
+  );
+  const setItem = vi.spyOn(Storage.prototype, "setItem");
+  const push = vi.spyOn(window.history, "pushState");
+  const replace = vi.spyOn(window.history, "replaceState");
+  seniorWith([createChange()], withSetup(createChange()));
+  await openChanges();
+  await approveFirst("Add user Sunil Rao");
+  await screen.findByText(CODE);
+  fireEvent.click(screen.getByRole("button", { name: "Copy the code" }));
+  // Read the contents themselves, so a property write (sessionStorage.c = code) is caught too.
+  const everything = JSON.stringify([
+    setItem.mock.calls,
+    push.mock.calls,
+    replace.mock.calls,
+    logs.map((spy) => spy.mock.calls),
+    window.location.href,
+    window.history.state,
+    { ...(window.localStorage ?? {}) },
+    { ...(window.sessionStorage ?? {}) },
+  ]);
+  expect(everything).not.toContain("K7QM");
+  expect(everything).not.toContain(CODE);
+  expect(window.location.search).toBe("");
+  expect(window.location.hash).toBe("");
+  for (const spy of [...logs, setItem, push, replace]) spy.mockRestore();
+});
+
+test("a change that gives no code shows no setup panel", async () => {
+  seniorWith([change()], json(200, change({ state: "APPROVED" })));
+  await openChanges();
+  await approveFirst("Ravi Kumar: Supervisor to Senior officer");
+  expect(await screen.findByText("You approved this change. It is now in effect.")).toBeTruthy();
+  expect(screen.queryByText(/Setup code/)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Copy the code" })).toBeNull();
+});
+
+test("a failed approval shows no setup panel", async () => {
+  seniorWith([createChange()], json(409, { code: "CHANGE_HASH_STALE" }));
+  await openChanges();
+  await approveFirst("Add user Sunil Rao");
+  expect(
+    await screen.findByText("This change was edited after you opened it. Please open it again."),
+  ).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Copy the code" })).toBeNull();
+});
+
+test("the proposing administrator sees no code: a reissue read from the list has none", async () => {
+  setup("ADMIN", {
+    "GET /pending-changes": page([reissueChange({ state: "APPROVED" })]),
+    "GET /jurisdictions": districtList,
+  });
+  await openRow("New setup code for Ravi Kumar");
+  expect(await screen.findByText("Approved")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Copy the code" })).toBeNull();
+  expect(document.body.textContent).not.toMatch(/Setup code for/);
+  expect(screen.queryByRole("button", { name: "Approve this change" })).toBeNull();
+});
+
+test("the setup code panel is in Hindi on a Hindi page", async () => {
+  const fake = fakeApi({
+    "GET /access-requests": page([]),
+    "GET /pending-changes": page([createChange()]),
+    "GET /jurisdictions": districtList,
+    [`POST /pending-changes/${CHG}/approve`]: withSetup(createChange()),
+  });
+  renderPage(<ApprovalsPage api={fake.api} lang="hi" role="SENIOR" userId={ME} />, "hi");
+  const tab = t("approvals.tab.changes", "hi");
+  fireEvent.click(await screen.findByRole("button", { name: new RegExp(tab) }));
+  const rows = await screen.findAllByRole("row");
+  const row = rows.find((r) => r.textContent?.includes("Sunil Rao")) as HTMLElement;
+  fireEvent.click(within(row).getByRole("button"));
+  fireEvent.click(screen.getByRole("button", { name: t("approvals.approve", "hi") }));
+  fireEvent.click(screen.getByRole("button", { name: t("approvals.approve.yes", "hi") }));
+  expect(await screen.findByText(CODE)).toBeTruthy();
+  expect(screen.getByRole("button", { name: t("approvals.setup.copy", "hi") })).toBeTruthy();
+  expect(document.body.textContent).toContain(
+    t("approvals.setup.once", "hi", { name: "Sunil Rao" }),
+  );
+  expect(document.body.textContent).toContain("3 दिसंबर 2026");
+});
+
+test.each([
+  ["a server error", json(500, { code: "BOOM" })],
+  ["a 409 with a code the page does not know", json(409, { code: "ALREADY_DECIDED" })],
+])(
+  "a lost approve answer for a new user (%s) points to a new setup code",
+  async (_name, answer) => {
+    seniorWith([createChange()], answer);
+    await openChanges();
+    await approveFirst("Add user Sunil Rao");
+    expect(
+      await screen.findByText(
+        "The change may be approved already. Open Users and roles and ask for a new setup code.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Copy the code" })).toBeNull();
+  },
+);
+
+test("a lost approve answer for a new setup code points to a new setup code too", async () => {
+  seniorWith([reissueChange()], json(500, { code: "BOOM" }));
+  await openChanges();
+  await approveFirst("New setup code for Ravi Kumar");
+  expect(await screen.findByText(/may be approved already/)).toBeTruthy();
+});
+
+test("other changes and the known 409 answers do not get the new-code line", async () => {
+  seniorWith([change()], json(500, { code: "BOOM" }));
+  await openChanges();
+  await approveFirst("Ravi Kumar: Supervisor to Senior officer");
+  await screen.findByText(/Something went wrong/);
+  expect(screen.queryByText(/may be approved already/)).toBeNull();
+  cleanup();
+  seniorWith([createChange()], json(409, { code: "CHANGE_HASH_STALE" }));
+  await openChanges();
+  await approveFirst("Add user Sunil Rao");
+  await screen.findByText(/edited after you opened it/);
+  expect(screen.queryByText(/may be approved already/)).toBeNull();
+});
+
+test.each([
+  ["a server error", json(500, { code: "BOOM" })],
+  ["a 409 with a code the page does not know", json(409, { code: "ALREADY_DECIDED" })],
+])("refusing a new user (%s) does not point to a new setup code", async (_name, answer) => {
+  setup("SENIOR", {
+    "GET /pending-changes": page([createChange()]),
+    "GET /jurisdictions": districtList,
+    [`POST /pending-changes/${CHG}/deny`]: answer,
+  });
+  await openChanges();
+  await openRow("Add user Sunil Rao");
+  fireEvent.click(screen.getByRole("button", { name: "Refuse this change" }));
+  await waitFor(() => expect(document.querySelector('[role="alert"]')).not.toBeNull());
+  expect(screen.queryByText(/may be approved already/)).toBeNull();
 });
 
 test("Open buttons name the request and the change they open (T-018)", async () => {

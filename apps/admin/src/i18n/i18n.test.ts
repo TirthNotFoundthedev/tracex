@@ -94,3 +94,7 @@ describe("t", () => {
     expect(all).not.toContain("कड़ी");
   });
 });
+
+test("the Hindi menu label for match settings is the page title", () => {
+  expect(hi["nav.thresholds"]).toBe(hi["thresholds.title"]);
+});

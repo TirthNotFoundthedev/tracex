@@ -11,7 +11,7 @@ export const hi: Record<keyof typeof en, string> = {
   "nav.approvals": "मंज़ूरियाँ",
   "nav.users": "उपयोगकर्ता और भूमिकाएँ",
   "nav.audit": "गतिविधि का रिकॉर्ड",
-  "nav.thresholds": "सीमाएँ",
+  "nav.thresholds": "मिलान की सेटिंग",
   "nav.graph": "लिंक का नेटवर्क",
   "shell.notForRole": "यह पैनल सुपरवाइज़र, वरिष्ठ अधिकारियों और एडमिन के लिए है।",
   "shell.notForRole.next":
@@ -277,6 +277,8 @@ export const hi: Record<keyof typeof en, string> = {
   "approvals.noRight.subject":
     "यह बदलाव आपके बारे में है। कोई दूसरे वरिष्ठ अधिकारी इसका फ़ैसला करेंगे।",
   "approvals.error.notFound": "हमें यह बदलाव नहीं मिला।",
+  "approvals.error.maybeApproved":
+    "हो सकता है कि बदलाव पहले ही मंज़ूर हो गया हो। उपयोगकर्ता और भूमिकाएँ खोलें और नया सेटअप कोड माँगें।",
   "approvals.error.stale": "आपके खोलने के बाद यह बदलाव संपादित हुआ। कृपया इसे फिर से खोलें।",
   "approvals.error.oldValue": "प्रस्ताव के बाद मौजूदा मान बदल गया। कुछ भी बदला नहीं गया।",
   "approvals.error.lastApprover":
@@ -293,6 +295,14 @@ export const hi: Record<keyof typeof en, string> = {
   "approvals.filter.all": "सभी स्थितियाँ",
   "approvals.change.userCreate": "उपयोगकर्ता {name} जोड़ें",
   "approvals.change.setupReissue": "{name} के लिए नया सेटअप कोड",
+  "approvals.setup.title": "{name} के लिए सेटअप कोड",
+  "approvals.setup.label": "सेटअप कोड",
+  "approvals.setup.once": "यह कोड दोबारा नहीं दिखाया जाएगा। इसे कॉपी करें और अभी {name} को भेजें।",
+  "approvals.setup.valid": "{date} तक मान्य।",
+  "approvals.setup.reissueNote": "पुराना कोड अब काम नहीं करेगा।",
+  "approvals.setup.copy": "कोड कॉपी करें",
+  "approvals.setup.copied": "कॉपी हो गया। इसे अभी उपयोगकर्ता को भेजें।",
+  "approvals.setup.copyFailed": "कोड कॉपी नहीं हो सका। उसे चुनकर हाथ से कॉपी करें।",
   "approvals.change.userActive": "{name} को {state} करें",
   "approvals.change.userRole": "{name}: {from} से {to}",
   "approvals.change.userArea": "{name}: क्षेत्र {from} से {to}",
@@ -351,6 +361,13 @@ export const hi: Record<keyof typeof en, string> = {
   "users.coverage.all": "सभी क्षेत्र",
   "users.areaLater": "नई भूमिका मंज़ूर होने के बाद क्षेत्र बदलें।",
   "users.turnOn.confirm": "{name} को चालू करें?",
+  "users.reissue": "नया सेटअप कोड माँगें",
+  "users.reissue.confirm":
+    "{name} के लिए नया सेटअप कोड माँगें? इसे एक वरिष्ठ अधिकारी को मंज़ूर करना होगा। कोड केवल वही अधिकारी देखेगा।",
+  "users.reissue.notNeeded":
+    "यह उपयोगकर्ता नया कोड नहीं पा सकता। नया कोड केवल उसके लिए है जो चालू है और जिसने अभी पासवर्ड नहीं बनाया। कुछ नहीं भेजा गया।",
+  "users.reissue.yes": "हाँ, मंज़ूरी के लिए भेजें",
+  "users.reissue.waiting": "नए सेटअप कोड की माँग पहले से मंज़ूरी की प्रतीक्षा में है।",
   "users.readOnly": "उपयोगकर्ताओं में बदलाव का प्रस्ताव केवल एडमिन दे सकते हैं।",
   "users.error.area": "कृपया एक क्षेत्र चुनें।",
   "users.error.coverage": "कृपया कम से कम एक क्षेत्र चुनें।",
@@ -458,7 +475,7 @@ export const hi: Record<keyof typeof en, string> = {
   "audit.event.CHANGE_VIEWED": "बदलाव देखा",
   "audit.event.ENGINE_DIVERGENCE_REVERTED": "मिलान की एक गलती वापस ली गई",
   "audit.event.AUTH_PASSWORD_SET": "पहला पासवर्ड बनाया",
-  "audit.event.SETUP_CODE_ISSUED": "नए उपयोगकर्ता के लिए सेटअप कोड बनाया गया",
+  "audit.event.SETUP_CODE_ISSUED": "उपयोगकर्ता के लिए सेटअप कोड बनाया गया",
   "audit.target.CASE": "मामला",
   "audit.target.ENTITY": "वस्तु",
   "audit.target.LINK": "लिंक",
