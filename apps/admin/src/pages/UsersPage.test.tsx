@@ -949,3 +949,81 @@ test("the form says before Save that a senior officer must approve, for a new us
   await openRow("Ravi Kumar");
   expect(screen.getByText(APPROVAL_NOTE)).toBeTruthy();
 });
+
+// Setup code reissue (TIR-115)
+
+const ASK = "Ask for a new setup code";
+
+test("reissue: an administrator asks for a new setup code in two steps, and never sees the code", async () => {
+  const { calls } = setup("ADMIN", {
+    "POST /pending-changes": json(
+      201,
+      change({
+        kind: "SETUP_REISSUE",
+        old_value: { password_set: false, active: true },
+        new_value: null,
+      }),
+    ),
+  });
+  await openRow("Ravi Kumar");
+  fireEvent.click(screen.getByRole("button", { name: ASK }));
+  expect(screen.getByText(/new setup code for Ravi Kumar/i)).toBeTruthy();
+  expect(posts(calls)).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: "Yes, send for approval" }));
+  expect(await screen.findByText(SENT)).toBeTruthy();
+  expect(bodyOf(posts(calls)[0])).toEqual({ kind: "SETUP_REISSUE", subject_user_id: RAVI });
+});
+
+test("reissue: going back at the second step sends nothing", async () => {
+  const { calls } = setup("ADMIN");
+  await openRow("Ravi Kumar");
+  fireEvent.click(screen.getByRole("button", { name: ASK }));
+  fireEvent.click(screen.getByRole("button", { name: "No, go back" }));
+  expect(posts(calls)).toEqual([]);
+});
+
+test("reissue: not offered for a turned-off user or to a senior officer", async () => {
+  setup("ADMIN");
+  await openRow("Old Hand");
+  expect(screen.queryByRole("button", { name: ASK })).toBeNull();
+  cleanup();
+  setup("SENIOR");
+  await openRow("Ravi Kumar");
+  expect(screen.queryByRole("button", { name: ASK })).toBeNull();
+});
+
+test("reissue: a user who already has a password gets a plain answer", async () => {
+  setup("ADMIN", {
+    "POST /pending-changes": json(422, {
+      code: "VALIDATION_FAILED",
+      field_errors: [{ field: "kind", code: "not_applicable" }],
+    }),
+  });
+  await openRow("Ravi Kumar");
+  fireEvent.click(screen.getByRole("button", { name: ASK }));
+  fireEvent.click(screen.getByRole("button", { name: "Yes, send for approval" }));
+  expect(
+    await screen.findByText(
+      "This user cannot get a new code. A code is only for a user who is on and has no password yet. Nothing was sent.",
+    ),
+  ).toBeTruthy();
+});
+
+test("reissue: a request that is already waiting gets a plain answer", async () => {
+  setup("ADMIN", { "POST /pending-changes": json(409, { code: "PENDING_EXISTS" }) });
+  await openRow("Ravi Kumar");
+  fireEvent.click(screen.getByRole("button", { name: ASK }));
+  fireEvent.click(screen.getByRole("button", { name: "Yes, send for approval" }));
+  expect(await screen.findByText("A new setup code is already waiting for approval.")).toBeTruthy();
+});
+
+test("reissue: the words are in Hindi too", async () => {
+  const fake = setup("ADMIN");
+  cleanup();
+  renderPage(<UsersPage api={fake.api} lang="hi" role="ADMIN" />, "hi");
+  const rows = await screen.findAllByRole("row");
+  const row = rows.find((r) => r.textContent?.includes("Ravi Kumar")) as HTMLElement;
+  fireEvent.click(within(row).getByRole("button"));
+  fireEvent.click(await screen.findByRole("button", { name: t("users.reissue", "hi") }));
+  expect(screen.getByText(t("users.reissue.confirm", "hi", { name: "Ravi Kumar" }))).toBeTruthy();
+});

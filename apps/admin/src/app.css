@@ -438,3 +438,21 @@ body {
   min-inline-size: 0;
   max-inline-size: 40rem;
 }
+
+/* The setup code, shown once to the approver (TIR-115). */
+.admin-setup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--border-3) solid var(--color-ink);
+}
+
+.admin-setup__code {
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  /* Breaks only after a dash, never inside a group of four. */
+  overflow-wrap: normal;
+  user-select: all;
+}
