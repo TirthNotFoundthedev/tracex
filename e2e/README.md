@@ -18,9 +18,11 @@ The apps are expected at `http://localhost:4173` and `http://localhost:4174`. Re
 
 ## Add a walk
 
-Put officer tests in `e2e/officer/*.spec.ts` and future admin tests in `e2e/admin/*.spec.ts`. Keep tests independent of execution order and of other tests. Use `e2e/lib/auth.ts` for the real sign-in form and API setup tokens, `e2e/lib/data.ts` for seed discovery, `e2e/lib/seed.ts` for all dev-only passwords, and product i18n exports for accessible names.
+Put officer tests in `e2e/officer/*.spec.ts` and admin tests in `e2e/admin/*.spec.ts`. Keep tests independent of execution order and of other tests. Use `e2e/lib/auth.ts` for the real sign-in form and API setup tokens, `e2e/lib/data.ts` for seed discovery, `e2e/lib/seed.ts` for all dev-only passwords, and product i18n exports for accessible names.
 
-Use Playwright roles and visible text for locators. Use API setup calls only to discover or create setup data, not to bypass the browser flow under test. Do not add fixed sleeps.
+The admin walk covers the review queue's desktop and phone layout, confirm and undo, the one-time setup-code flow across both apps, and senior access to changes in another district. Screenshots are written under Playwright's `e2e/test-results/` output folder.
+
+Use Playwright roles and visible text for locators. Use API setup calls only to discover or create setup data, not to bypass the browser flow under test. Do not add fixed sleeps. The CI smoke job runs both the `officer` and `admin` projects.
 
 ## Read a trace
 
