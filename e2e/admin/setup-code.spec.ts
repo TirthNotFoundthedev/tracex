@@ -1,0 +1,110 @@
+import { expect, test } from "@playwright/test";
+
+import { getToken, signInAdmin } from "../lib/auth";
+import { getPendingChanges } from "../lib/data";
+import { en as adminEn } from "../../apps/admin/src/i18n/en";
+import { en as officerEn } from "../../apps/officer/src/i18n/en";
+
+const adminURL = "http://localhost:4174";
+const officerURL = "http://localhost:4173";
+
+test("T-014: the approving senior alone gets the setup code for a new user", async ({
+  page,
+  context,
+  request,
+  baseURL,
+}) => {
+  const suffix = Date.now().toString(36);
+  const username = `walk${suffix}`;
+  const displayName = `Walk User ${suffix}`;
+  const url = baseURL ?? adminURL;
+  const consoleOutput: string[] = [];
+  page.on("console", (message) => consoleOutput.push(message.text()));
+  const approverPage = await context.newPage();
+  approverPage.on("console", (message) => consoleOutput.push(message.text()));
+
+  await page.goto("/users");
+  await signInAdmin(page, "hari");
+  await expect(page.getByRole("heading", { name: adminEn["users.title"] })).toBeVisible();
+  await page.getByRole("button", { name: adminEn["users.add"] }).click();
+  await page.getByLabel(adminEn["users.field.name"]).fill(displayName);
+  await page.getByLabel(adminEn["users.field.userId"]).fill(username);
+  await page
+    .getByLabel(adminEn["users.field.role"])
+    .selectOption({ label: adminEn["users.role.investigator"] });
+  await page
+    .getByLabel(adminEn["users.field.area"])
+    .selectOption({ label: "Rivergate (Northvale)" });
+  await page.getByRole("button", { name: adminEn["users.save"] }).click();
+  await expect(page.getByText(adminEn["approvals.sent"])).toBeVisible();
+
+  const approverToken = await getToken(request, url, "meena");
+  const changes = await getPendingChanges(request, url, approverToken);
+  const change = changes.find(
+    (item) =>
+      item.kind === "USER_CREATE" &&
+      item.state === "PENDING" &&
+      item.new_value.username === username,
+  );
+  if (!change) throw new Error(`Pending user creation for ${username} was not found`);
+
+  await approverPage.goto("/approvals");
+  await signInAdmin(approverPage, "meena");
+  await expect(
+    approverPage.getByRole("heading", { level: 2, name: adminEn["approvals.title"] }),
+  ).toBeVisible();
+  await approverPage.getByRole("button", { name: adminEn["approvals.tab.changes"] }).click();
+  const changeRow = approverPage.getByRole("row").filter({ hasText: displayName });
+  await expect(changeRow).toBeVisible();
+  await changeRow.getByRole("button").click();
+  await approverPage.getByRole("button", { name: adminEn["approvals.approve"] }).click();
+  await approverPage.getByRole("button", { name: adminEn["approvals.approve.yes"] }).click();
+
+  const codeElement = approverPage.locator(".admin-setup__code");
+  await expect(codeElement).toBeVisible();
+  const setupCode = (await codeElement.innerText()).trim();
+  expect(setupCode).not.toBe("");
+  await expect(page.getByText(setupCode, { exact: true })).toHaveCount(0);
+  expect(page.url()).not.toContain(setupCode);
+  expect(approverPage.url()).not.toContain(setupCode);
+  expect(consoleOutput.join("\n")).not.toContain(setupCode);
+  const adminStorage = await approverPage.evaluate(() =>
+    JSON.stringify({
+      local: Object.entries(localStorage),
+      session: Object.entries(sessionStorage),
+    }),
+  );
+  expect(adminStorage).not.toContain(setupCode);
+
+  await approverPage.getByRole("button", { name: adminEn["approvals.tab.access"] }).click();
+  await expect(codeElement).toHaveCount(0);
+  await approverPage.getByRole("button", { name: adminEn["approvals.tab.changes"] }).click();
+  await expect(approverPage.getByText(setupCode, { exact: true })).toHaveCount(0);
+
+  await page.goto(officerURL);
+  await expect(page.getByRole("heading", { name: officerEn["signIn.title"] })).toBeVisible();
+  await page.getByRole("button", { name: officerEn["signIn.setPassword"] }).click();
+  await expect(page.getByRole("heading", { name: officerEn["setup.title"] })).toBeVisible();
+  await page.getByLabel(officerEn["setup.userId"]).fill(username);
+  await page.getByLabel(officerEn["setup.code"]).fill(setupCode);
+  const password = `E2ePass-${Date.now()}-Complex!`;
+  await page.getByLabel(officerEn["setup.newPassword"]).fill(password);
+  await page.getByRole("button", { name: officerEn["setup.submit"] }).click();
+  await expect(page.getByText(officerEn["setup.done"])).toBeVisible();
+
+  await page.getByLabel(officerEn["signIn.userId"]).fill(username);
+  await page.getByLabel(officerEn["signIn.password"]).fill(password);
+  await page.getByRole("button", { name: officerEn["signIn.submit"] }).click();
+  await expect(page.getByRole("heading", { name: officerEn["cases.title"] })).toBeVisible();
+
+  const browserStorage = await page.evaluate(() =>
+    JSON.stringify({
+      local: Object.entries(localStorage),
+      session: Object.entries(sessionStorage),
+    }),
+  );
+  expect(browserStorage).not.toContain(setupCode);
+  const cookies = await context.cookies([adminURL, officerURL]);
+  expect(JSON.stringify(cookies)).not.toContain(setupCode);
+  expect(consoleOutput.join("\n")).not.toContain(setupCode);
+});
