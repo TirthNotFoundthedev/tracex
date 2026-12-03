@@ -1,7 +1,9 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 
 import { createApi, type AdminApi } from "../api";
+import { tShared } from "@tracex/ui";
+
 import { t } from "../i18n";
 import { usePath } from "../router";
 import { DISTRICT, fakeApi, json, renderPage, type Routes } from "../testing";
@@ -1478,3 +1480,74 @@ test("Hindi Open names are unique and end with the Hindi word (T-018)", async ()
   expect(names.length).toBeGreaterThanOrEqual(2);
   expect(new Set(names).size).toBe(names.length);
 });
+
+// ---- T-004 and T-011 (S5 day 2) ------------------------------------------------------------
+// Tests marked `test.fails` guard a panel that does not yet show what the ticket asked for. They
+// pass while the gap is open; when the panel is fixed they fail, and the fix makes them plain `test`.
+
+const checksExplanation = () =>
+  explanation({
+    ruleset_version: "engine-matching/1.2",
+    gates: {
+      passed: false,
+      failed: [{ gate: "G5", template_key: "match.gate.low_extraction", records: [1] }],
+    },
+    checks: [
+      {
+        check: "OWNER_NAMES",
+        outcome: "DIFFER",
+        template_key: "match.check.owner_names.differ",
+        sides: [
+          { record: 0, values: ["Ravi Kumar"], sources: [] },
+          { record: 1, values: ["Sunita Devi"], sources: [] },
+        ],
+      },
+      { check: "LEGIBLE", outcome: "FOUND", template_key: "match.check.legible.found", sides: [] },
+    ],
+  });
+
+async function openChecksPanel(lang: "en" | "hi") {
+  open(
+    {
+      ...queue({ SUGGESTED: [item()] }),
+      [`GET /links/${LINK}`]: json(200, detail()),
+      [`GET /links/${LINK}/explanation`]: json(200, checksExplanation()),
+    },
+    lang,
+  );
+  await screen.findAllByText("24/118");
+  fireEvent.click(screen.getAllByRole("button", { name: /^Open|खोलें$/ })[0] as HTMLElement);
+  await screen.findByRole("button", { name: /More detail|और जानकारी/ });
+}
+
+const bodyText = () => document.body.textContent ?? "";
+
+describe.each(["en", "hi"] as const)("T-004 and T-011 in the admin link panel (%s)", (lang) => {
+  // REAL GAP (T-004): the panel never reads explanation.checks.
+  test.fails(
+    "T-004: every check that ran is written in the panel, with the names it found",
+    async () => {
+      await openChecksPanel(lang);
+      expect(bodyText()).toContain(tShared("match.check.owner_names.differ", lang));
+      expect(bodyText()).toContain(tShared("match.check.legible.found", lang));
+      expect(bodyText()).toContain("Ravi Kumar");
+      expect(bodyText()).toContain("Sunita Devi");
+    },
+  );
+
+  // REAL GAP (T-011): G5 records [1] is not read; the gate line names no record.
+  test.fails(
+    "T-011: the unclear record is named with its case, from the shared words",
+    async () => {
+      await openChecksPanel(lang);
+      const template = tShared("match.gate.low_extraction.record", lang);
+      for (const part of template.split(/\{\w+\}/).filter((p) => p.trim())) {
+        expect(bodyText()).toContain(part.trim());
+      }
+      expect(bodyText()).toContain("31/207");
+    },
+  );
+});
+
+// REAL GAP (TIR-119, T-010 and T-015): not built yet, so there is nothing to run.
+test.todo("T-010: the queue groups links by phone and shows a top-links summary (TIR-119)");
