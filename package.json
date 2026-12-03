@@ -4,13 +4,15 @@
   "type": "module",
   "workspaces": [
     "apps/*",
-    "packages/*"
+    "packages/*",
+    "e2e"
   ],
   "scripts": {
     "lint": "eslint .",
     "format:check": "prettier --check .",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
+    "e2e": "npm run test --workspace e2e",
     "build": "npm run build --workspaces --if-present",
     "check:i18n": "npm run test --workspaces --if-present -- i18n"
   },
