@@ -61,3 +61,11 @@ Ownership of each path is on the role cards in ROSTER.md.
 - Every entity, edge and piece of evidence keeps provenance: case, source document, line.
 - The audit log is append-only. No code path updates or deletes audit rows.
 - Every API endpoint that returns case data passes through the access-control check.
+
+## Lint rules that guard round 1 bugs
+- Browser storage cannot hold tokens or setup codes (T-014, D64 and D95).
+- App code cannot log with `console.log`, `console.info`, `console.debug` or `console.trace` (T-014).
+- JSX text and user-facing string attributes must come from the English and Hindi i18n files (T-003).
+- Raw hex colours outside `packages/ui/src/tokens.css` are rejected because colours come from shared tokens (T-010).
+- A `Table` imported from `@tracex/ui` needs `rowName` whenever `onOpenRow` is used so Open buttons are named (T-018).
+- Link strength follows the link band, never a comparison to state `"SUGGESTED"` (T-009).
