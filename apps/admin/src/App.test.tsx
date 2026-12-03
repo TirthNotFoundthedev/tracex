@@ -27,7 +27,10 @@ function person(role: string, district: string | null = DISTRICT) {
 
 type MeAnswer = () => Response;
 
-function setup(me: MeAnswer) {
+/** Answers a path the helper does not know, or returns undefined to fall through to the 404. */
+type Extra = (url: string) => Response | undefined;
+
+function setup(me: MeAnswer, extra?: Extra) {
   const fetchImpl = vi.fn((input: RequestInfo | URL) => {
     const url = String(input);
     if (url.endsWith("/auth/login")) {
@@ -59,6 +62,8 @@ function setup(me: MeAnswer) {
       );
     }
     if (url.endsWith("/me")) return Promise.resolve(me());
+    const more = extra?.(url);
+    if (more) return Promise.resolve(more);
     return Promise.resolve(json(404));
   }) as unknown as typeof fetch;
   return createApi({ baseUrl: "http://api.test", fetch: fetchImpl });
@@ -415,4 +420,58 @@ test("an address the role may not open still goes to its first page after sign-i
   await signIn(setup(() => json(200, person("SUPERVISOR"))));
   await screen.findByRole("navigation", { name: /Main sections/i });
   expect(window.location.pathname).toBe("/review");
+});
+
+test("the audit log opened from the menu marks the signed-in person's own rows (T-012)", async () => {
+  const SELF = "00000000-0000-4000-8000-000000000009";
+  const OTHER = "00000000-0000-4000-8000-0000000000aa";
+  const named = (id: string, name: string) => ({
+    user_id: id,
+    username: name.toLowerCase().split(" ")[0],
+    display_name: name,
+    role: "SENIOR",
+    district_id: null,
+    coverage: null,
+    active: true,
+  });
+  const row = (ref: string, id: string, role: string) => ({
+    row_ref: ref,
+    occurred_at: "2026-03-12T14:05:07Z",
+    event_type: "LINK_CONFIRMED",
+    outcome: "SUCCESS",
+    actor: { kind: "USER", user_id: id, role, district_id: null },
+    refs: [],
+    target_type: "LINK",
+    target_id: "e0000000-0000-4000-8000-0000000000aa",
+  });
+  const api = setup(
+    () => json(200, { ...person("SENIOR", null), user_id: SELF }),
+    (url) => {
+      if (url.includes("/audit")) {
+        return json(200, {
+          items: [row("r1", SELF, "SENIOR"), row("r2", OTHER, "JUNIOR")],
+          next_cursor: null,
+          result_count: 2,
+        });
+      }
+      if (url.includes("/users")) {
+        return json(200, {
+          items: [named(SELF, "Charu Singh"), { ...named(OTHER, "Asha Devi"), role: "JUNIOR" }],
+          next_cursor: null,
+          total: 2,
+        });
+      }
+      return undefined;
+    },
+  );
+  await signIn(api);
+  await screen.findByRole("navigation", { name: /Main sections/i });
+  fireEvent.click(screen.getByRole("button", { name: "Audit log" }));
+  const table = await screen.findByRole("table");
+  expect(
+    await within(table).findByText(t("audit.person.you", "en", { name: "Charu Singh" })),
+  ).toBeTruthy();
+  expect(within(table).getByText("Asha Devi")).toBeTruthy();
+  // The time is exact to the second.
+  expect(within(table).getAllByText(/:07$/).length).toBeGreaterThan(0);
 });

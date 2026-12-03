@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+import { format, tShared } from "@tracex/ui";
+
 import { App } from "./App";
 import { en } from "./i18n/en";
 import { hi } from "./i18n/hi";
@@ -1565,5 +1567,213 @@ describe("T-006 (Pillai): a refused address and sign-out then sign-in", () => {
     await submit();
     await screen.findByText(/Phone number in Case/);
     expect(window.location.pathname).toBe("/items/E-1");
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Round 1 regression tests, day 2 (S5). Tests that are marked `test.fails` guard a screen that
+// does not yet show what the ticket asked for. They pass while the gap is open. When the screen is
+// fixed they start to fail, and the fix must change them to plain `test`.
+// ---------------------------------------------------------------------------------------------
+
+const pageText = () => document.body.textContent ?? "";
+
+/** The words of a shared template with its holes cut out, so a test can look for each fixed part. */
+function fixedParts(template: string): string[] {
+  return template.split(/\{\w+\}/).filter((part) => part.trim().length > 0);
+}
+
+describe("T-001: the count on the case page and the hidden match do not disagree", () => {
+  test("a visible link and a hidden one: the row says 'Also in 1 case' and nothing about a number of hidden cases", async () => {
+    const api = mockApi({
+      ...baseTable("INVESTIGATOR", entityDetail([])),
+      "GET /cases/C-1/entities": ok({
+        items: [entity("E-1", "C-1", "98xxxx1234", { link_count: 1, has_hidden_connection: true })],
+        next_cursor: null,
+        case: summary,
+        counts_by_type: { PHONE: 1 },
+      }),
+    });
+    render(<App fetchImpl={api.fetch} />);
+    await signIn();
+    fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
+    const row = await screen.findByRole("button", { name: /98xxxx1234/ });
+    expect(row.textContent).toContain(en["case.alsoIn.one"]);
+    // The count is the visible cases only; no digit other than that 1 and the phone itself.
+    expect(row.textContent?.replace("98xxxx1234", "")).not.toMatch(/[2-9]/);
+  });
+
+  test("one visible case and one locked box: the other-cases page has one open case and one locked card", async () => {
+    const api = mockApi(
+      baseTable("INVESTIGATOR", entityDetail([linkSummary("AUTO")], [{ ...stub("NONE") }])),
+    );
+    render(<App fetchImpl={api.fetch} />);
+    await signIn();
+    fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
+    await screen.findByText("Also appears in", { selector: "h1" });
+    expect(screen.getAllByLabelText("Another police area")).toHaveLength(1);
+    expect(screen.getAllByText(/Case 31\/207/)).toHaveLength(1);
+  });
+});
+
+describe("T-004 and T-011: what the link detail says about the checks and the unclear record", () => {
+  const checks = [
+    {
+      check: "OWNER_NAMES",
+      outcome: "DIFFER",
+      template_key: "match.check.owner_names.differ",
+      sides: [
+        { record: 0, values: ["Ravi Kumar"], sources: [] },
+        { record: 1, values: ["Sunita Devi"], sources: [] },
+      ],
+    },
+    {
+      check: "LEGIBLE",
+      outcome: "FOUND",
+      template_key: "match.check.legible.found",
+      sides: [],
+    },
+  ];
+  const [firstRecord] = explanation.records;
+  const record = (id: string, caseId: string, caseNumber: string, text: string) => ({
+    ...firstRecord,
+    entity_id: id,
+    case_id: caseId,
+    raw_text: text,
+    source: { ...firstRecord?.source, case_id: caseId, case_number: caseNumber },
+  });
+  const withChecks = {
+    ...explanation,
+    ruleset_version: "engine-matching/1.2",
+    records: [
+      record("E-1", "C-1", "24/118", "98xxxx1234"),
+      record("E-2", "C-2", "31/207", "98xxxx1234"),
+    ],
+    gates: {
+      passed: false,
+      failed: [{ gate: "G5", template_key: "match.gate.low_extraction", records: [1] }],
+    },
+    checks,
+  };
+
+  async function open() {
+    await openLink({
+      ...baseTable("INVESTIGATOR", entityDetail([linkSummary("SUGGESTED")])),
+      "GET /links/L-1": ok(linkDetail("SUGGESTED", ["CONFIRM"])),
+      "GET /links/L-1/explanation": ok(withChecks),
+    });
+  }
+
+  // REAL GAP (T-004): WhyLinked never reads explanation.checks.
+  test.fails(
+    "T-004: every check the engine ran is written on the page, from the shared words",
+    async () => {
+      await open();
+      for (const key of ["match.check.owner_names.differ", "match.check.legible.found"] as const) {
+        expect(pageText()).toContain(tShared(key, "en"));
+      }
+      expect(pageText()).toContain("Ravi Kumar");
+      expect(pageText()).toContain("Sunita Devi");
+    },
+  );
+
+  // REAL GAP (T-011): the gate line stands alone; the record indices in G5 are not read.
+  test.fails(
+    "T-011: the unclear record is named, with its case, from the shared words",
+    async () => {
+      await open();
+      const line = format(tShared("match.gate.low_extraction.record", "en"), {
+        record: "@@",
+        case: "31/207",
+      });
+      for (const part of fixedParts(line.replace("@@", "{x}"))) {
+        expect(pageText()).toContain(part.trim());
+      }
+      expect(pageText()).toContain("31/207");
+    },
+  );
+
+  // REAL GAP (T-011): the API's case reference has number, title and district only, so
+  // "people, kind of offence and area" of each case cannot be shown by the app yet.
+  test.todo(
+    "T-011: the link detail describes both cases (people, offence, area): needs API fields first",
+  );
+});
+
+describe("T-016 (c) and (d): one phone looks the same on every screen, and shared items stand out", () => {
+  test("(c) the same phone is written the same way on the case, item, other-cases and why-linked screens", async () => {
+    const table = {
+      ...baseTable("INVESTIGATOR", entityDetail([linkSummary("AUTO")])),
+      "GET /links/L-1": ok(linkDetail("AUTO", [])),
+      "GET /links/L-1/explanation": ok(explanation),
+    };
+    const api = mockApi(table);
+    render(<App fetchImpl={api.fetch} />);
+    await signIn();
+    fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
+    const row = await screen.findByRole("button", { name: /98xxxx1234/ });
+    expect(row.textContent).toContain("98xxxx1234");
+    fireEvent.click(row);
+    fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
+    await screen.findByText("Also appears in", { selector: "h1" });
+    expect(pageText()).toContain("98xxxx1234");
+    fireEvent.click(await screen.findByRole("button", { name: /See why these are linked/ }));
+    await screen.findByRole("heading", { level: 2, name: "Why we think so" });
+    expect(pageText()).toContain("98xxxx1234");
+    // The same value is never shown in full on one screen: the full number is not in any payload.
+    expect(pageText()).not.toMatch(/\d{10}/);
+  });
+
+  test("(d) on the case page a shared item is told apart from an item only in this case, and no row repeats the long sentence", async () => {
+    const api = mockApi({
+      ...baseTable("INVESTIGATOR", entityDetail([])),
+      "GET /cases/C-1/entities": ok({
+        items: [
+          entity("E-1", "C-1", "98000 00001", { link_count: 2 }),
+          entity("E-2", "C-1", "98000 00002", { has_hidden_connection: true }),
+          entity("E-3", "C-1", "98000 00003"),
+          entity("E-4", "C-1", "98000 00004"),
+        ],
+        next_cursor: null,
+        case: summary,
+        counts_by_type: { PHONE: 4 },
+      }),
+    });
+    render(<App fetchImpl={api.fetch} />);
+    await signIn();
+    fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
+    const shared = await screen.findByRole("button", { name: /98000 00001/ });
+    const hidden = screen.getByRole("button", { name: /98000 00002/ });
+    const alone = screen.getByRole("button", { name: /98000 00003/ });
+    expect(shared.textContent).toContain("Also in 2 cases");
+    expect(hidden.textContent).toContain(en["case.hiddenConnection"]);
+    expect(alone.textContent).toContain(en["case.onlyHere"]);
+    expect(alone.textContent).not.toContain("Also in");
+    expect(pageText()).not.toMatch(/cannot see/);
+  });
+
+  test("(d) Hindi: the shared and hidden notes are the Hindi words, not English", async () => {
+    const api = mockApi({
+      ...baseTable("INVESTIGATOR", entityDetail([])),
+      "GET /cases/C-1/entities": ok({
+        items: [
+          entity("E-1", "C-1", "98000 00001", { link_count: 1 }),
+          entity("E-2", "C-1", "98000 00002", { has_hidden_connection: true }),
+        ],
+        next_cursor: null,
+        case: summary,
+        counts_by_type: { PHONE: 2 },
+      }),
+    });
+    render(<App fetchImpl={api.fetch} initialLang="hi" />);
+    await signInHindi();
+    fireEvent.click(await screen.findByRole("button", { name: /24\/118/ }));
+    const shared = await screen.findByRole("button", { name: /98000 00001/ });
+    expect(shared.textContent).toContain(hi["case.alsoIn.one"]);
+    expect(screen.getByRole("button", { name: /98000 00002/ }).textContent).toContain(
+      hi["case.hiddenConnection"],
+    );
   });
 });
