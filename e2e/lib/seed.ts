@@ -1,0 +1,16 @@
+export const seedPasswords = {
+  asha: "dev-only-seed-asha",
+  isha: "dev-only-seed-isha",
+  jatin: "dev-only-seed-jatin",
+  kiran: "dev-only-seed-kiran",
+  omkar: "dev-only-seed-omkar",
+  bharat: "dev-only-seed-bharat",
+  esha: "dev-only-seed-esha",
+  gita: "dev-only-seed-gita",
+  charu: "dev-only-seed-charu",
+  farid: "dev-only-seed-farid",
+  lata: "dev-only-seed-lata",
+  deepak: "dev-only-seed-deepak",
+  meena: "dev-only-seed-meena",
+  hari: "dev-only-seed-hari",
+} as const;
