@@ -99,3 +99,13 @@ Door: two-way. Blast Radius: tests (CI smoke job now runs both projects).
 Update the description in the same push that changes the work. If the diff changed, the summary and evidence changed too. A stale "After" is worse than none.
 
 When a reviewer asks for changes, add a line under Evidence for what you re-ran. Do not delete the earlier proof.
+
+## Credit line
+
+End every PR description with one line that names three things: the model that committed it, who or what wrote the code, and the tool it ran in. This replaces "Generated with Claude Code".
+
+```text
+Committed by Sonnet 5.5 High · Code written by GitHub Copilot Auto · T3 Code
+```
+
+If the committer and the writer are the same, say so in both places. Name the real source, not a guess.

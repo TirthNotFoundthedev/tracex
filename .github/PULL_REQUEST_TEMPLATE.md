@@ -64,3 +64,9 @@ Add a short video only if the change is about motion or timing.
 - [ ] Linear issue set to In Progress now, Done when this merges, PR linked.
 - [ ] Touches login, access control, audit log or data handling: Security Reviewer asked.
 - [ ] Branch contains current `main` and all four checks are green on this head (D93).
+
+---
+
+<!-- Last line of every PR. Replace the three parts. Do not use "Generated with Claude Code". -->
+
+Committed by <model and effort> · Code written by <who or what wrote it> · <harness>
