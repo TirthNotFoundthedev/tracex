@@ -7,6 +7,7 @@ import { seedPasswords } from "./seed";
 export type SeedOfficer = keyof typeof seedPasswords;
 
 export async function signInOfficer(page: Page, username: SeedOfficer): Promise<void> {
+  await page.getByRole("heading", { name: en["signIn.title"] }).waitFor({ state: "visible" });
   await page.getByRole("textbox", { name: en["signIn.userId"] }).fill(username);
   await page.getByLabel(en["signIn.password"]).fill(seedPasswords[username]);
   await page.getByRole("button", { name: en["signIn.submit"] }).click();

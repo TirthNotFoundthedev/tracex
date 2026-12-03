@@ -64,6 +64,7 @@ test("T-017: request access to a hidden case explains what happens next", async 
   }
 
   await page.goto(`/stubs/${stub.stub_id}/sent?from=${hidden.entity_id}`);
+  await signInOfficer(page, "asha");
   await expect(page.getByText(en["sent.message"])).toBeVisible();
   await expect(page.getByText(en["sent.who"])).toBeVisible();
   await expect(page.getByText(en["sent.where"])).toBeVisible();

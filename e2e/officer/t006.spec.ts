@@ -9,6 +9,7 @@ test("T-006: reload signs out and returns to the deep case address", async ({
   request,
   baseURL,
 }) => {
+  await page.goto("/");
   await signInOfficer(page, "asha");
   const token = await getToken(request, baseURL ?? "http://localhost:4173", "asha");
   const cases = await getCases(request, baseURL ?? "http://localhost:4173", token);
