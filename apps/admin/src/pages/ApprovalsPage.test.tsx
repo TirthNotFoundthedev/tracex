@@ -1112,3 +1112,12 @@ test("the Changes tab count names the state it counts (T-015)", async () => {
   fireEvent.change(screen.getByLabelText("Status"), { target: { value: "ALL" } });
   expect(await screen.findByRole("button", { name: "Changes, All states (12)" })).toBeTruthy();
 });
+
+// REAL GAP (T-015, TIR-119): the Approvals search, the Access-requests filter and the note that
+// explains repeated rows are not built yet, so there is nothing on the screen to test.
+test.todo(
+  "T-015: Approvals has a search box and the Access-requests list has the same state filter",
+);
+test.todo(
+  "T-015: two rows with the same person and case are explained, not left to look like a mistake",
+);
