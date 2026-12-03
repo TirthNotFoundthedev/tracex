@@ -24,7 +24,7 @@ Before issuing: check STATE.md and open PRs so the task is not already done or i
 4. Docs touched by the change are updated in the same PR (contract, architecture overview, runbook).
 
 ## 3. Review and merge
-- One PR per task, small. Title in conventional-commit form.
+- One PR per task, small. Title in conventional-commit form. Fill in `.github/PULL_REQUEST_TEMPLATE.md` as `docs/pull-requests.md` says: what this is, a picture of the change, proof it works (before and after), and Merge Danger.
 - Reviewer is a different agent from the author, per the review matrix in PLAN.md §4.
 - UI changes also need Design Lead approval, given from rendered screenshots.
 - Anything touching auth, access control, audit logging or data handling also needs Security Reviewer approval.
