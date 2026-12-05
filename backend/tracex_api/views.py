@@ -555,6 +555,16 @@ def _far_case(ctx: Ctx, f: LinkFacts) -> str | None:
     return str(grant["far_case_id"]) if grant else None
 
 
+def number_kind_in(text: str) -> str | None:
+    """`phone` or `account` when free text holds a number the mask would hide, else None. One
+    rule for masking and for refusing a text that must carry no personal data (TIR-125)."""
+    if DIGITS_10.search(text):
+        return "phone"
+    if DIGITS_LONG.search(text):
+        return "account"
+    return None
+
+
 def mask_text(text: str) -> str:
     text = DIGITS_10.sub(lambda m: mask_value("PHONE", m.group()), text)
     return DIGITS_LONG.sub(lambda m: mask_value("ACCOUNT", m.group()), text)

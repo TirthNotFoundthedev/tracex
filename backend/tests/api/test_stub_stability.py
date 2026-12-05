@@ -69,7 +69,7 @@ def test_the_stub_and_its_waiting_request_survive_new_hidden_cases(world: World)
         "bharat", "/access-requests", {"stub_id": first["stub_id"], "reason": "Asking twice"}
     )
     assert again.status_code == 409, again.text
-    assert again.json()["code"] == "REQUEST_LIMIT"
+    assert again.json()["code"] == "REQUEST_ALREADY_OPEN"
 
 
 def test_the_stub_does_not_change_when_new_hidden_cases_arrive(world: World) -> None:
