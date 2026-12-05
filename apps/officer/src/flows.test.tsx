@@ -226,6 +226,7 @@ function baseTable(role: Role, detail: unknown): Record<string, Handler> {
       counts_by_type: { PHONE: 1 },
     }),
     "GET /entities/E-1": ok(detail),
+    "GET /stubs/S-1": ok(stub()),
   };
 }
 
@@ -483,6 +484,88 @@ describe("other police area", () => {
     });
     click("Send request");
     await screen.findByText("You can ask again 24 hours after the answer.");
+  });
+});
+
+describe("TIR-125: the ask-for-access form", () => {
+  /** Opens the form by its address, as a reload or a made-up link does, and signs in. */
+  async function openForm(table: Record<string, Handler>, path = "/stubs/S-1/ask?from=E-1") {
+    window.history.replaceState(null, "", path);
+    const api = mockApi({ ...baseTable("INVESTIGATOR", entityDetail([], [stub()])), ...table });
+    render(<App fetchImpl={api.fetch} />);
+    fireEvent.change(screen.getByLabelText("Your user ID"), { target: { value: "demo" } });
+    fireEvent.change(screen.getByLabelText("Your password"), { target: { value: "secret-pass" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    return api;
+  }
+
+  const send = async (reason: string) => {
+    fireEvent.change(await screen.findByLabelText(/Your reason/), { target: { value: reason } });
+    click("Send request");
+  };
+
+  test("a made-up item id shows the not-found state before any typing, and no form", async () => {
+    const api = await openForm(
+      { "GET /stubs/ZZ": { status: 404, body: { code: "NOT_FOUND", message_key: "x" } } },
+      "/stubs/ZZ/ask",
+    );
+    await screen.findByText(/We could not find this/);
+    expect(screen.queryByLabelText(/Your reason/)).toBeNull();
+    expect(
+      api.calls.some((call) => call.method === "POST" && call.path === "/access-requests"),
+    ).toBe(false);
+  });
+
+  test("an item that already has an open request shows that, and no form", async () => {
+    await openForm({ "GET /stubs/S-1": ok(stub("PENDING")) });
+    await screen.findByText(en["access.alreadyOpen"]);
+    expect(screen.queryByLabelText(/Your reason/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Back to this case" })).toBeTruthy();
+  });
+
+  test("a reason with a phone number is refused by the API and the screen says why", async () => {
+    const api = await openForm({
+      "POST /access-requests": {
+        status: 422,
+        body: {
+          code: "VALIDATION_FAILED",
+          message_key: "x",
+          field_errors: [{ field: "reason", code: "contains_phone_number" }],
+        },
+      },
+    });
+    await send("Please call 9876543210 about this");
+    await screen.findByText(en["access.errorPhone"]);
+    expect(screen.queryByText(/Request sent/)).toBeNull();
+    expect(api.calls.filter((call) => call.method === "POST")).toHaveLength(2); // sign-in + one send
+  });
+
+  test("a reason with an account number is refused and the screen says why", async () => {
+    await openForm({
+      "POST /access-requests": {
+        status: 422,
+        body: {
+          code: "VALIDATION_FAILED",
+          message_key: "x",
+          field_errors: [{ field: "reason", code: "contains_account_number" }],
+        },
+      },
+    });
+    await send("Account 123456789012 is the same");
+    await screen.findByText(en["access.errorAccount"]);
+  });
+
+  test("a second request for the same item says one is already open", async () => {
+    await openForm({
+      "POST /access-requests": {
+        status: 409,
+        body: { code: "REQUEST_ALREADY_OPEN", message_key: "x" },
+      },
+    });
+    await send("I need to see the other case.");
+    await screen.findByText(en["access.alreadyOpen"]);
+    expect(screen.queryByText(/10 requests waiting/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Back to this case" })).toBeTruthy();
   });
 });
 
@@ -1186,7 +1269,7 @@ describe("T-017: what happens after a request for access", () => {
   test("the form says who decides and that one request is enough", async () => {
     await toForm();
     expect(
-      screen.getByText("A supervisor or senior officer of that police area decides."),
+      await screen.findByText("A supervisor or senior officer of that police area decides."),
     ).toBeTruthy();
     expect(screen.getByText("Send it once. You do not need to send it again.")).toBeTruthy();
   });

@@ -19,6 +19,7 @@ from tracex_api.views import (
     link_cases,
     link_facts,
     link_row,
+    number_kind_in,
     page_slice,
     stub_out,
     stub_request_state,
@@ -287,19 +288,22 @@ def create_access_request(ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]:
     ):
         raise ctx.not_found(supplied, resolved=supplied if stub else None)
     body = ctx.body(CreateBody)
+    kind = number_kind_in(body.reason)
+    if kind:
+        raise invalid("reason", f"contains_{kind}_number")
     near_case, far_case = _near_far(ctx, f)
+    if one(
+        ctx.conn,
+        "SELECT 1 AS x FROM access_requests WHERE stub_id = %s AND state = 'PENDING'",
+        (stub["stub_id"],),
+    ):
+        raise ApiError("REQUEST_ALREADY_OPEN")
     pending = one(
         ctx.conn,
         "SELECT count(*) AS n FROM access_requests WHERE requester_id = %s AND state = 'PENDING'",
         (uuid.UUID(ctx.me.user_id),),
     )
     if pending and int(pending["n"]) >= MAX_PENDING:
-        raise ApiError("REQUEST_LIMIT")
-    if one(
-        ctx.conn,
-        "SELECT 1 AS x FROM access_requests WHERE stub_id = %s AND state = 'PENDING'",
-        (stub["stub_id"],),
-    ):
         raise ApiError("REQUEST_LIMIT")
     denied = one(
         ctx.conn,
@@ -315,6 +319,7 @@ def create_access_request(ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]:
         "INSERT INTO access_requests (requester_id, stub_id, link_id, near_case_id, far_case_id, "
         "reason, state, requested_at, expires_at) "
         "VALUES (%s, %s, %s, %s, %s, %s, 'PENDING', %s, %s) "
+        "ON CONFLICT (stub_id) WHERE state = 'PENDING' DO NOTHING "
         "RETURNING *",
         (
             uuid.UUID(ctx.me.user_id),
@@ -327,7 +332,8 @@ def create_access_request(ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]:
             now + timedelta(days=REQUEST_DAYS),
         ),
     )
-    created = need(created)
+    if created is None:  # a second request for the same stub won the race
+        raise ApiError("REQUEST_ALREADY_OPEN")
     ctx.audit(
         "ACCESS_REQUEST_CREATED",
         refs=[near_case, far_case],

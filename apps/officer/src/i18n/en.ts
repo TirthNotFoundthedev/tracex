@@ -175,6 +175,10 @@ export const en = {
   "access.errorEmpty": "Please write your reason.",
   "access.errorShort": "Please write a little more: at least 10 characters.",
   "access.errorLong": "Please shorten your reason: at most 500 characters.",
+  "access.errorPhone": "Please remove the phone number. Write the reason in words only.",
+  "access.errorAccount": "Please remove the account number. Write the reason in words only.",
+  "access.alreadyOpen":
+    "A request for this item is already open. Please wait for the answer. You do not need to send it again.",
 
   // O11 Request sent
   "sent.message": "Request sent. We will tell you when it is decided.",
