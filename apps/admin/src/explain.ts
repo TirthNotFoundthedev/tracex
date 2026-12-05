@@ -39,7 +39,8 @@ export function groupPhone(value: string): string {
   const group = (digits: string) => `${digits.slice(0, 5)} ${digits.slice(5)}`;
   const prefixed = /^(\+91)(\d{10})$/.exec(compact);
   if (prefixed) return `${prefixed[1]} ${group(prefixed[2] ?? "")}`;
-  return /^\d{10}$/.test(compact) ? group(compact) : value;
+  const domestic = /^0?(\d{10})$/.exec(compact);
+  return domestic ? group(domestic[1] ?? "") : value;
 }
 
 function wordsFor(name: string, value: unknown, lang: Language, isPhone: boolean): string {
