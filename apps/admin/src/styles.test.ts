@@ -80,8 +80,17 @@ test("the phone header is compact: smaller gaps and button padding in the top ba
 
 const QUEUE = '.admin-main[data-page="reviewQueue"]';
 
-test("review queue rows are short: tight cells and a reason of at most two lines (T-010)", () => {
+test("review queue rows are short and the main reason wraps without clipping (T-010)", () => {
   expect(rule(`${QUEUE} .tx-table td`)).toMatch(/padding-block:\s*var\(--space-1\)/);
+  const reason = rule(`${QUEUE} .tx-table .admin-cell-wrap`);
+  expect(reason).toMatch(/max-inline-size:\s*14rem/);
+  expect(reason).toMatch(/white-space:\s*normal/);
+  expect(reason).toMatch(/overflow-wrap:\s*anywhere/);
+  expect(reason).not.toMatch(/overflow:\s*hidden/);
+  expect(reason).not.toMatch(/line-clamp/);
+});
+
+test("decision reasons stay clipped to two lines on desktop (T-010)", () => {
   const clip = rule(`${QUEUE} .tx-table .admin-cell-clip`);
   expect(clip).toMatch(/max-inline-size:\s*14rem/);
   expect(clip).toMatch(/-webkit-line-clamp:\s*2/);

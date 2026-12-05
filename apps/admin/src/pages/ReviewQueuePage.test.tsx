@@ -157,12 +157,15 @@ const rejectedHistory = [
 ];
 
 /** Queue answers by `state`; each total is the number of items listed for it. */
-function queue(by: { SUGGESTED?: unknown[]; REJECTED?: unknown[]; UNDONE?: unknown[] }): Routes {
+function queue(
+  by: { SUGGESTED?: unknown[]; REJECTED?: unknown[]; UNDONE?: unknown[] },
+  totals: Partial<Record<"SUGGESTED" | "REJECTED" | "UNDONE", number>> = {},
+): Routes {
   return {
     "GET /review-queue": ({ url }) => {
       const state = (new URL(url).searchParams.get("state") ?? "SUGGESTED") as keyof typeof by;
       const items = by[state] ?? [];
-      return json(200, { items, next_cursor: null, total: items.length });
+      return json(200, { items, next_cursor: null, total: totals[state] ?? items.length });
     },
     "GET /jurisdictions": places,
   };
@@ -209,9 +212,10 @@ test("lists the waiting links with the three counts and the columns of the spec"
   expect(button("Waiting (1)")).toBeTruthy();
   expect(button("Rejected (1)")).toBeTruthy();
   expect(button("Undone (0)")).toBeTruthy();
-  for (const header of ["Strength", "Item", "Case A", "Case B", "Main reason", "Waiting since"]) {
+  for (const header of ["Strength", "Item", "Case A", "Case B", "Main reason"]) {
     expect(screen.getByRole("columnheader", { name: new RegExp(header) })).toBeTruthy();
   }
+  expect(screen.queryByRole("columnheader", { name: "Waiting since" })).toBeNull();
   expect(screen.getByText("31/207")).toBeTruthy();
   expect(screen.getByText("The same phone number 90000 14471 appears in both cases.")).toBeTruthy();
   expect(screen.getByText("Score: 62.5")).toBeTruthy();
@@ -222,6 +226,16 @@ test("lists the waiting links with the three counts and the columns of the spec"
   expect(screen.getByRole("button", { name: "Waiting (1)" }).getAttribute("aria-pressed")).toBe(
     "true",
   );
+});
+
+test("the queue summary counts strong matches in the loaded rows", async () => {
+  open(queue({ SUGGESTED: [item({ band: "HIGH" }), item({ link_id: LINK2 })] }));
+  expect(await screen.findByText("Strong matches loaded: 1. Check them first.")).toBeTruthy();
+});
+
+test("the queue summary is translated in Hindi", async () => {
+  open(queue({ SUGGESTED: [item({ band: "HIGH" })] }), "hi");
+  expect(await screen.findByText("लोड किए गए मज़बूत मिलान: 1। पहले इन्हें जाँचें।")).toBeTruthy();
 });
 
 test("the status choice is kept in the page address so Back returns to it", async () => {
@@ -306,7 +320,7 @@ test("when the actor is null the By cell reads in Hindi", async () => {
   expect(await screen.findByText("कोई व्यक्ति")).toBeTruthy();
 });
 
-test("a long reason stays on one line with an ellipsis; the full text is in the cell title", async () => {
+test("a long decision reason stays readable with the full text in the cell title", async () => {
   const long = "Different people. ".repeat(40).trim();
   open(
     queue({ REJECTED: [rejectedRow({ last_decision: decision({ reason_text: long }) })] }),
@@ -451,6 +465,10 @@ test("opening a possible match shows the explanation panel in the fixed order, d
   expect(await screen.findByText("Please check this link")).toBeTruthy();
   expect(window.location.pathname).toBe(`/review/${LINK}`);
   expect(screen.getByText("Link 1 of 2")).toBeTruthy();
+  const panel = document.querySelector(".admin-page") as HTMLElement;
+  const actions = panel.querySelector(".admin-actions") as HTMLElement;
+  const reasons = screen.getByRole("heading", { name: "Why we think so" });
+  expect([...panel.children].indexOf(actions)).toBeLessThan([...panel.children].indexOf(reasons));
   const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
   expect(headings.indexOf("Why we think so")).toBeGreaterThan(-1);
   expect(headings.indexOf("Why it may be wrong")).toBeGreaterThan(
@@ -467,6 +485,29 @@ test("opening a possible match shows the explanation panel in the fixed order, d
   expect(screen.getByText("Match score: 62.5 (out of 100)")).toBeTruthy();
   expect(screen.getByText("Strong match starts at 80. Possible match starts at 50.")).toBeTruthy();
   expect(screen.getByText("Case 31/207, as stored: 9000014471")).toBeTruthy();
+});
+
+test("the link position uses the waiting total, not only the loaded page", async () => {
+  open({
+    ...queue({ SUGGESTED: [item()] }, { SUGGESTED: 71 }),
+    [`GET /links/${LINK}`]: json(200, detail()),
+    [`GET /links/${LINK}/explanation`]: json(200, explanation()),
+  });
+  await screen.findAllByText("24/118");
+  fireEvent.click(screen.getAllByRole("button", { name: /^Open/ })[0] as HTMLElement);
+  expect(await screen.findByText("Link 1 of 71")).toBeTruthy();
+});
+
+test("the link position says how many items are loaded when the API gives no total", async () => {
+  open({
+    "GET /review-queue": json(200, { items: [item()], next_cursor: null }),
+    "GET /jurisdictions": places,
+    [`GET /links/${LINK}`]: json(200, detail()),
+    [`GET /links/${LINK}/explanation`]: json(200, explanation()),
+  });
+  await screen.findAllByText("24/118");
+  fireEvent.click(screen.getAllByRole("button", { name: /^Open/ })[0] as HTMLElement);
+  expect(await screen.findByText("Link 1 of 1 loaded")).toBeTruthy();
 });
 
 test("only Confirm is primary; Reject, Next one and Back are secondary", async () => {
@@ -1323,6 +1364,8 @@ test("Confirm first asks, and nothing is sent until the officer says yes; No, go
   fireEvent.click(button("Confirm they are the same"));
   expect(screen.getByText("Confirm that they are the same?")).toBeTruthy();
   expect(screen.getByText(/You can undo this afterwards/)).toBeTruthy();
+  expect(screen.getByText(/24\/118/)).toBeTruthy();
+  expect(screen.getByText(/31\/207/)).toBeTruthy();
   expect(calls.some((c) => c.method === "POST")).toBe(false);
   fireEvent.click(button("No, go back"));
   expect(await screen.findByText("Please check this link")).toBeTruthy();
@@ -1444,12 +1487,32 @@ test("decided lists do not show the strength line (T-010)", async () => {
   expect(screen.queryByText(/^Sorted by/)).toBeNull();
 });
 
-test("the main reason is one clipped line with the full words on hover (T-010)", async () => {
+test("the full main reason can be read without hover (T-010)", async () => {
   open(watched([item()]).routes);
   await screen.findAllByText("24/118");
-  const clipped = document.querySelector("td .admin-cell-clip");
-  expect(clipped).not.toBeNull();
-  expect(clipped?.getAttribute("title")).toBe(clipped?.textContent);
+  const reason = document.querySelector("td .admin-cell-wrap");
+  expect(reason).not.toBeNull();
+  expect(reason?.getAttribute("title")).toBeNull();
+});
+
+test("phone values use the same display format in the item and its reason", async () => {
+  const first = end(1, "24/118");
+  const phone = item({
+    ends: [
+      { ...first, entity: { ...first.entity, display_value: "09100564778" } },
+      end(2, "31/207"),
+    ],
+    main_reason: {
+      template_key: "match.evidence.id_exact",
+      params: { id_label: "phone", value: "9100564778" },
+    },
+  });
+  open(watched([phone]).routes);
+  const row = await screen.findByRole("row", {
+    name: /Phone number 91005 64778, 24\/118 and 31\/207/,
+  });
+  expect(row.textContent).toContain("The same phone number 91005 64778 appears in both cases.");
+  expect(row.textContent).not.toContain("09100564778");
 });
 
 test("every Open button on the queue has its own name, also for two links about one phone (T-018)", async () => {
