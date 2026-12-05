@@ -20,7 +20,7 @@ export default defineConfig({
       testMatch: "officer/**/*.spec.ts",
       use: {
         ...devices["Desktop Chrome"],
-        baseURL: "http://localhost:4173",
+        baseURL: process.env.E2E_OFFICER_URL ?? "http://localhost:4173",
       },
     },
     {
@@ -28,7 +28,7 @@ export default defineConfig({
       testMatch: "admin/**/*.spec.ts",
       use: {
         ...devices["Desktop Chrome"],
-        baseURL: "http://localhost:4174",
+        baseURL: process.env.E2E_ADMIN_URL ?? "http://localhost:4174",
       },
     },
   ],
