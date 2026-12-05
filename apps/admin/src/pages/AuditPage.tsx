@@ -84,6 +84,7 @@ interface AuditPageProps {
   role: Role;
   /** The signed-in person, so their own rows can say so. */
   selfId?: string;
+  selfName?: string;
 }
 
 /**
@@ -92,7 +93,7 @@ interface AuditPageProps {
  * is shown; the one exception is the first bad entry of a BROKEN check, which only a Senior officer can
  * run (D45). Role codes are never shown and an Administrator sees no case content (design flows A5).
  */
-export function AuditPage({ api, lang, role, selfId }: AuditPageProps) {
+export function AuditPage({ api, lang, role, selfId, selfName }: AuditPageProps) {
   const [draft, setDraft] = useState<Filters>(NO_FILTERS);
   const [applied, setApplied] = useState<Filters>(NO_FILTERS);
   const [dateProblem, setDateProblem] = useState(false);
@@ -157,7 +158,8 @@ export function AuditPage({ api, lang, role, selfId }: AuditPageProps) {
   const person = (row: Row): string => {
     if (row.actor.kind === "SYSTEM") return t("audit.person.system", lang);
     if (row.actor.kind === "ANONYMOUS") return t("audit.person.anonymous", lang);
-    const named = row.actor.user_id ? nameOf.get(row.actor.user_id) : undefined;
+    const listedName = row.actor.user_id ? nameOf.get(row.actor.user_id) : undefined;
+    const named = row.actor.user_id === selfId ? (selfName ?? listedName) : listedName;
     // No name to give: the role in words, never the code.
     const who =
       named ??
