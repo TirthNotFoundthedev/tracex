@@ -24,7 +24,7 @@ import { LinkPanel } from "./LinkPanel";
 type Item = components["schemas"]["ReviewQueueItem"];
 type EntityType = components["schemas"]["EntityType"];
 type State = "SUGGESTED" | "REJECTED" | "UNDONE";
-type SortId = "strength" | "item" | "waiting";
+type SortId = "strength" | "item";
 
 const BASE = "/review";
 const SHOW: Record<string, State> = { rejected: "REJECTED", undone: "UNDONE" };
@@ -40,10 +40,9 @@ const TYPES: [EntityType, AnyMessageKey][] = [
   ["VEHICLE", "item.vehicle"],
   ["ORG", "item.org"],
 ];
-const SORT_API: Record<SortId, "score" | "entity_type" | "waiting_since"> = {
+const SORT_API: Record<SortId, "score" | "entity_type"> = {
   strength: "score",
   item: "entity_type",
-  waiting: "waiting_since",
 };
 
 interface ReviewQueuePageProps {
@@ -106,7 +105,7 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
       ...(entityType ? { entity_type: entityType } : {}),
       ...(area ? { district_id: area } : {}),
       ...(old ? { waiting_days_min: 7 } : {}),
-      sort: SORT_API[state === "SUGGESTED" ? sort.id : "waiting"],
+      sort: state === "SUGGESTED" ? SORT_API[sort.id] : ("waiting_since" as const),
       order: direction === "up" ? ("asc" as const) : ("desc" as const),
       ...(cursor ? { cursor } : {}),
     }),
@@ -174,7 +173,8 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
   const openLink = (id: string) => navigate(`${BASE}/${encodeURIComponent(id)}${here}`);
 
   if (linkId) {
-    const ids = load.state === "ready" ? load.items.map((item) => item.link_id) : [];
+    const ready = load.state === "ready" ? load : undefined;
+    const ids = ready?.items.map((item) => item.link_id) ?? [];
     const index = ids.indexOf(linkId);
     return (
       <LinkPanel
@@ -183,7 +183,14 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
         lang={lang}
         linkId={linkId}
         {...(index >= 0
-          ? { position: { n: index + 1, total: ids.length, nextId: ids[index + 1] } }
+          ? {
+              position: {
+                n: index + 1,
+                total: ready?.total ?? ids.length,
+                totalKnown: ready?.total !== undefined,
+                nextId: ids[index + 1],
+              },
+            }
           : {})}
         onBack={back}
         onOpen={openLink}
@@ -240,6 +247,11 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
   };
 
   const decided = state !== "SUGGESTED";
+  const strongCount =
+    load.state === "ready"
+      ? load.items.filter((row) => strengthOf(row.state, row.band) === "strong").length
+      : 0;
+  const loadedCount = load.state === "ready" ? load.items.length : 0;
   const columnsFor = () => {
     const caseColumns = [
       {
@@ -275,22 +287,10 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
           id: "reason",
           header: t("queue.col.mainReason", lang),
           cell: (r: Item) => {
-            // One line keeps the row short; the full words are in the title and in the link panel.
             const text =
               renderTemplate(r.main_reason.template_key, r.main_reason.params, lang) ?? "";
-            return (
-              <span className="admin-cell-clip" title={text}>
-                {text}
-              </span>
-            );
+            return <span className="admin-cell-wrap">{text}</span>;
           },
-        },
-        {
-          id: "waiting",
-          header: t("queue.col.waitingSince", lang),
-          numeric: true,
-          sortable: true,
-          cell: (r: Item) => dateOnly(r.waiting_since, lang),
         },
       ];
     }
@@ -328,6 +328,19 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
   return (
     <div className="admin-page">
       <h2 className="admin-panel-title">{t("queue.title", lang)}</h2>
+      {load.state === "ready" && state === "SUGGESTED" && load.items.length > 0 ? (
+        <p className="admin-hint">
+          {strongCount > 0
+            ? t(
+                strongCount === 1 ? "queue.summary.strong.one" : "queue.summary.strong.many",
+                lang,
+                { n: strongCount, total: loadedCount },
+              )
+            : t(loadedCount === 1 ? "queue.summary.none.one" : "queue.summary.none.many", lang, {
+                total: loadedCount,
+              })}
+        </p>
+      ) : null}
       <div className="admin-switch" role="group" aria-label={t("queue.show", lang)}>
         <span className="admin-switch__label">{t("queue.show", lang)}</span>
         {choice("SUGGESTED", "queue.filter.waiting", "queue.filter.waiting.plain")}

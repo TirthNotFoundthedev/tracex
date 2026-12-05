@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { format, tShared } from "@tracex/ui";
@@ -1641,6 +1641,20 @@ describe("T-006 (Pillai): a refused address and sign-out then sign-in", () => {
     await screen.findByText("Choose a case to open.");
     expect(screen.queryByText("Phone numbers and UPI IDs (1)")).toBeNull();
     expect(window.location.pathname).toBe("/");
+  });
+
+  test("browser Back after sign out returns to the sign-in screen", async () => {
+    const api = mockApi(table());
+    render(<App fetchImpl={api.fetch} />);
+    await submit();
+    await screen.findByText("Choose a case to open.");
+    const before = (window.history.state as { idx: number }).idx;
+    click("Sign out");
+    await screen.findByRole("heading", { name: "Sign in" });
+    expect((window.history.state as { idx: number }).idx).toBe(before + 1);
+    await act(async () => window.history.back());
+    expect(screen.getByRole("heading", { name: "Sign in" })).toBeTruthy();
+    expect(window.location.href).not.toBe("about:blank");
   });
 
   test("a stale session on a deep page: the notice shows and sign-in returns to that page", async () => {

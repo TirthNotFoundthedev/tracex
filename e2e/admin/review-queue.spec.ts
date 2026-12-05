@@ -4,8 +4,9 @@ import { getToken, signInAdmin } from "../lib/auth";
 import { getReviewQueue } from "../lib/data";
 import { en } from "../../apps/admin/src/i18n/en";
 import { en as uiEn } from "../../packages/ui/src/i18n/en";
+import { hi } from "../../apps/admin/src/i18n/hi";
 
-const adminURL = "http://localhost:4174";
+const adminURL = process.env.E2E_ADMIN_URL ?? "http://localhost:4174";
 
 async function openReviewQueue(
   page: Page,
@@ -51,7 +52,7 @@ test("T-010: the desktop review queue is compact and prioritized", async ({
     });
     const reasons = [
       ...document.querySelectorAll<HTMLElement>(
-        '.admin-main[data-page="reviewQueue"] tbody .admin-cell-clip',
+        '.admin-main[data-page="reviewQueue"] tbody .admin-cell-wrap',
       ),
     ];
     return {
@@ -73,22 +74,21 @@ test("T-010: the desktop review queue is compact and prioritized", async ({
   expect(desktop.visibleRows).toBeGreaterThanOrEqual(6);
   expect(desktop.reasons.length).toBeGreaterThan(0);
   for (const reason of desktop.reasons) {
-    expect(reason.title).not.toBe("");
     expect(reason.lineClamp).toBe("2");
     expect(reason.height).toBeLessThanOrEqual(reason.lineHeight * 2 + 1);
   }
   await page.screenshot({ path: testInfo.outputPath("t010-review-queue-desktop.png") });
 });
 
-test("T-010: the phone review queue has no overflow and shows full reasons", async ({
+test("T-010: the phone review queue has no overflow and keeps reasons short", async ({
   page,
 }, testInfo) => {
-  await openReviewQueue(page, { width: 390, height: 844 });
+  await openReviewQueue(page, { width: 375, height: 812 });
   await expect(page.locator("tbody tr").first()).toBeVisible();
   const phone = await page.evaluate(() => {
     const reasons = [
       ...document.querySelectorAll<HTMLElement>(
-        '.admin-main[data-page="reviewQueue"] tbody .admin-cell-clip',
+        '.admin-main[data-page="reviewQueue"] tbody .admin-cell-wrap',
       ),
     ];
     return {
@@ -109,15 +109,69 @@ test("T-010: the phone review queue has no overflow and shows full reasons", asy
     };
   });
   await page.screenshot({ path: testInfo.outputPath("t010-review-queue-phone.png") });
-  expect(phone.innerWidth).toBe(390);
+  expect(phone.innerWidth).toBe(375);
   expect(phone.scrollWidth).toBeLessThanOrEqual(phone.innerWidth);
   expect(phone.reasons.length).toBeGreaterThan(0);
   for (const reason of phone.reasons) {
-    expect(reason.title).not.toBe("");
-    expect(reason.text).toBe(reason.title);
-    expect(reason.overflow).toBe("visible");
-    expect(reason.lineClamp).not.toBe("2");
-    expect(reason.scrollHeight).toBeLessThanOrEqual(reason.clientHeight);
+    expect(reason.overflow).toBe("hidden");
+    expect(reason.lineClamp).toBe("2");
+    expect(reason.height).toBeLessThanOrEqual(reason.scrollHeight);
+  }
+});
+
+test("TIR-126/127: queue, link decisions and confirm screenshots in English and Hindi", async ({
+  page,
+}, testInfo) => {
+  for (const viewport of [
+    { width: 1280, height: 800, name: "1280" },
+    { width: 375, height: 812, name: "375" },
+  ]) {
+    for (const language of [
+      {
+        name: "en",
+        switchName: "",
+        confirm: en["queue.confirm"],
+        confirmTitle: en["queue.confirm.title"],
+      },
+      {
+        name: "hi",
+        switchName: "हिन्दी",
+        confirm: hi["queue.confirm"],
+        confirmTitle: hi["queue.confirm.title"],
+      },
+    ]) {
+      await openReviewQueue(page, viewport);
+      if (language.switchName) {
+        await page.getByRole("button", { name: language.switchName }).click();
+      }
+      await page.screenshot({
+        path: testInfo.outputPath(`queue-${viewport.name}-${language.name}.png`),
+        fullPage: true,
+      });
+
+      await page.locator("tbody tr").first().getByRole("button").click();
+      await expect(page.getByRole("button", { name: language.confirm })).toBeVisible();
+
+      const confirmButton = await page
+        .getByRole("button", { name: language.confirm })
+        .boundingBox();
+      expect(confirmButton).not.toBeNull();
+      if (confirmButton) {
+        expect(confirmButton.y).toBeGreaterThanOrEqual(0);
+        expect(confirmButton.y + confirmButton.height).toBeLessThanOrEqual(viewport.height);
+      }
+      await page.screenshot({
+        path: testInfo.outputPath(`link-${viewport.name}-${language.name}.png`),
+        fullPage: true,
+      });
+
+      await page.getByRole("button", { name: language.confirm }).click();
+      await expect(page.getByRole("heading", { name: language.confirmTitle })).toBeVisible();
+      await page.screenshot({
+        path: testInfo.outputPath(`confirm-${viewport.name}-${language.name}.png`),
+        fullPage: true,
+      });
+    }
   }
 });
 
@@ -126,7 +180,7 @@ test("T-010: many complete queue rows fit on the phone", async ({ page }) => {
     true,
     "T-010 phone density fails in the current app: zero complete queue rows fit at 390x844, found by the walk.",
   );
-  await openReviewQueue(page, { width: 390, height: 844 });
+  await openReviewQueue(page, { width: 375, height: 812 });
   await expect(page.locator("tbody tr").first()).toBeVisible();
   const visibleRows = await page.evaluate(
     () =>

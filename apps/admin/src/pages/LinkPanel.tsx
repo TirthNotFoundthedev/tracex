@@ -45,7 +45,7 @@ export interface LinkPanelProps {
   lang: Language;
   linkId: string;
   /** Where this link stands in the list being worked through, when it is in it. */
-  position?: { n: number; total: number; nextId: string | undefined };
+  position?: { n: number; total: number; totalKnown: boolean; nextId: string | undefined };
   onBack: () => void;
   onOpen: (linkId: string) => void;
 }
@@ -99,6 +99,11 @@ export function LinkPanel({ api, lang, linkId, position, onBack, onOpen }: LinkP
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [linkId]);
 
   const history = load.state === "ready" ? load.detail.history : [];
   const reopening = reopeningOf(history);
@@ -171,7 +176,10 @@ export function LinkPanel({ api, lang, linkId, position, onBack, onOpen }: LinkP
         ) : (
           <ConfirmStep
             title={t("queue.confirm.title", lang)}
-            body={t("queue.confirm.body", lang)}
+            body={t("queue.confirm.body", lang, {
+              a: detail.ends[0]?.case.case_number ?? "",
+              b: detail.ends[1]?.case.case_number ?? "",
+            })}
             confirmLabel={t("queue.confirm.yes", lang)}
             onConfirm={() =>
               void decide("confirmed", () =>
@@ -283,7 +291,10 @@ export function LinkPanel({ api, lang, linkId, position, onBack, onOpen }: LinkP
       {problem}
       {position ? (
         <p className="admin-hint">
-          {t("queue.position", lang, { n: position.n, total: position.total })}
+          {t(position.totalKnown ? "queue.position" : "queue.position.loaded", lang, {
+            n: position.n,
+            total: position.total,
+          })}
         </p>
       ) : null}
       <h2 className="admin-panel-title">
@@ -351,39 +362,6 @@ export function LinkPanel({ api, lang, linkId, position, onBack, onOpen }: LinkP
           </li>
         ))}
       </ul>
-      {suggested
-        ? content.gates.map((line) => (
-            <p key={line} className="admin-body">
-              {line}
-            </p>
-          ))
-        : null}
-      <ReasonList support={content.support} against={content.against} />
-      {content.sources.length > 0 ? <EvidenceSource sources={content.sources} /> : null}
-      <MoreDetail defaultOpen>
-        <p className="admin-body">{t("queue.more.score", lang, { score: explanation.score })}</p>
-        <p className="admin-body">
-          {t("queue.more.levels", lang, {
-            high: explanation.thresholds.high_min,
-            medium: explanation.thresholds.medium_min,
-          })}
-        </p>
-        <ul className="admin-plain">
-          {detail.ends.map((end) => {
-            const raw = record(end.case.case_id);
-            return raw ? (
-              <li key={end.case.case_id}>
-                {t("queue.more.raw", lang, { case: end.case.case_number, text: raw.raw_text })}
-              </li>
-            ) : null;
-          })}
-        </ul>
-      </MoreDetail>
-      {detail.state === "AUTO" && canUndo ? (
-        <p className="admin-body">{t("queue.autoNote", lang)}</p>
-      ) : null}
-      {blocked ? <Message kind="info">{t(blocked, lang)}</Message> : null}
-      {busy ? <Loading label={t("queue.saving", lang)} /> : null}
       <div className="admin-actions">
         {canConfirm ? (
           <Button
@@ -432,6 +410,39 @@ export function LinkPanel({ api, lang, linkId, position, onBack, onOpen }: LinkP
           {t("queue.backToList", lang)}
         </Button>
       </div>
+      {suggested
+        ? content.gates.map((line) => (
+            <p key={line} className="admin-body">
+              {line}
+            </p>
+          ))
+        : null}
+      <ReasonList support={content.support} against={content.against} />
+      {content.sources.length > 0 ? <EvidenceSource sources={content.sources} /> : null}
+      <MoreDetail defaultOpen>
+        <p className="admin-body">{t("queue.more.score", lang, { score: explanation.score })}</p>
+        <p className="admin-body">
+          {t("queue.more.levels", lang, {
+            high: explanation.thresholds.high_min,
+            medium: explanation.thresholds.medium_min,
+          })}
+        </p>
+        <ul className="admin-plain">
+          {detail.ends.map((end) => {
+            const raw = record(end.case.case_id);
+            return raw ? (
+              <li key={end.case.case_id}>
+                {t("queue.more.raw", lang, { case: end.case.case_number, text: raw.raw_text })}
+              </li>
+            ) : null;
+          })}
+        </ul>
+      </MoreDetail>
+      {detail.state === "AUTO" && canUndo ? (
+        <p className="admin-body">{t("queue.autoNote", lang)}</p>
+      ) : null}
+      {blocked ? <Message kind="info">{t(blocked, lang)}</Message> : null}
+      {busy ? <Loading label={t("queue.saving", lang)} /> : null}
     </div>
   );
 }

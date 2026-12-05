@@ -124,7 +124,7 @@ function Signed({
         signOut: () => {
           onLeave();
           void session.signOut();
-          nav.replace("/");
+          nav.go("/");
         },
       }}
     >
