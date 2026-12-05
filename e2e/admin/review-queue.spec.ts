@@ -4,6 +4,7 @@ import { getToken, signInAdmin } from "../lib/auth";
 import { getReviewQueue } from "../lib/data";
 import { en } from "../../apps/admin/src/i18n/en";
 import { en as uiEn } from "../../packages/ui/src/i18n/en";
+import { hi } from "../../apps/admin/src/i18n/hi";
 
 const adminURL = process.env.E2E_ADMIN_URL ?? "http://localhost:4174";
 
@@ -82,7 +83,7 @@ test("T-010: the desktop review queue is compact and prioritized", async ({
 test("T-010: the phone review queue has no overflow and keeps reasons short", async ({
   page,
 }, testInfo) => {
-  await openReviewQueue(page, { width: 390, height: 844 });
+  await openReviewQueue(page, { width: 375, height: 812 });
   await expect(page.locator("tbody tr").first()).toBeVisible();
   const phone = await page.evaluate(() => {
     const reasons = [
@@ -108,7 +109,7 @@ test("T-010: the phone review queue has no overflow and keeps reasons short", as
     };
   });
   await page.screenshot({ path: testInfo.outputPath("t010-review-queue-phone.png") });
-  expect(phone.innerWidth).toBe(390);
+  expect(phone.innerWidth).toBe(375);
   expect(phone.scrollWidth).toBeLessThanOrEqual(phone.innerWidth);
   expect(phone.reasons.length).toBeGreaterThan(0);
   for (const reason of phone.reasons) {
@@ -118,12 +119,68 @@ test("T-010: the phone review queue has no overflow and keeps reasons short", as
   }
 });
 
+test("TIR-126/127: queue, link decisions and confirm screenshots in English and Hindi", async ({
+  page,
+}, testInfo) => {
+  for (const viewport of [
+    { width: 1280, height: 800, name: "1280" },
+    { width: 375, height: 812, name: "375" },
+  ]) {
+    for (const language of [
+      {
+        name: "en",
+        switchName: "",
+        confirm: en["queue.confirm"],
+        confirmTitle: en["queue.confirm.title"],
+      },
+      {
+        name: "hi",
+        switchName: "हिन्दी",
+        confirm: hi["queue.confirm"],
+        confirmTitle: hi["queue.confirm.title"],
+      },
+    ]) {
+      await openReviewQueue(page, viewport);
+      if (language.switchName) {
+        await page.getByRole("button", { name: language.switchName }).click();
+      }
+      await page.screenshot({
+        path: testInfo.outputPath(`queue-${viewport.name}-${language.name}.png`),
+        fullPage: true,
+      });
+
+      await page.locator("tbody tr").first().getByRole("button").click();
+      await expect(page.getByRole("button", { name: language.confirm })).toBeVisible();
+
+      const confirmButton = await page
+        .getByRole("button", { name: language.confirm })
+        .boundingBox();
+      expect(confirmButton).not.toBeNull();
+      if (confirmButton) {
+        expect(confirmButton.y).toBeGreaterThanOrEqual(0);
+        expect(confirmButton.y + confirmButton.height).toBeLessThanOrEqual(viewport.height);
+      }
+      await page.screenshot({
+        path: testInfo.outputPath(`link-${viewport.name}-${language.name}.png`),
+        fullPage: true,
+      });
+
+      await page.getByRole("button", { name: language.confirm }).click();
+      await expect(page.getByRole("heading", { name: language.confirmTitle })).toBeVisible();
+      await page.screenshot({
+        path: testInfo.outputPath(`confirm-${viewport.name}-${language.name}.png`),
+        fullPage: true,
+      });
+    }
+  }
+});
+
 test("T-010: many complete queue rows fit on the phone", async ({ page }) => {
   test.fail(
     true,
     "T-010 phone density fails in the current app: zero complete queue rows fit at 390x844, found by the walk.",
   );
-  await openReviewQueue(page, { width: 390, height: 844 });
+  await openReviewQueue(page, { width: 375, height: 812 });
   await expect(page.locator("tbody tr").first()).toBeVisible();
   const visibleRows = await page.evaluate(
     () =>

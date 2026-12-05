@@ -100,6 +100,11 @@ export function LinkPanel({ api, lang, linkId, position, onBack, onOpen }: LinkP
     void refresh();
   }, [refresh]);
 
+  useEffect(() => {
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [linkId]);
+
   const history = load.state === "ready" ? load.detail.history : [];
   const reopening = reopeningOf(history);
   const decision = lastDecision(history);
