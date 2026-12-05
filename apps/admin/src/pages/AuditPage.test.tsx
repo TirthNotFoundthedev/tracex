@@ -45,7 +45,11 @@ function row(over: Record<string, unknown> = {}) {
 const auditPage = (items: unknown[], next: string | null = null) =>
   json(200, { items, next_cursor: next, result_count: items.length });
 
-function setup(role: Role, over: Routes = {}) {
+function setup(
+  role: Role,
+  over: Routes = {},
+  self?: { id: string; name: string },
+) {
   const fake = fakeApi({
     "GET /audit": auditPage([
       row(),
@@ -72,7 +76,14 @@ function setup(role: Role, over: Routes = {}) {
     "POST /audit/verify": json(200, { result: "OK" }),
     ...over,
   });
-  renderPage(<AuditPage api={fake.api} lang="en" role={role} />);
+  renderPage(
+    <AuditPage
+      api={fake.api}
+      lang="en"
+      role={role}
+      {...(self ? { selfId: self.id, selfName: self.name } : {})}
+    />,
+  );
   return fake;
 }
 
@@ -137,6 +148,25 @@ test("a person the list cannot name shows the role in words, never the code", as
   });
   expect(await inTable("Investigating officer")).toBeTruthy();
   expect(document.body.textContent).not.toMatch(/\bINVESTIGATOR\b/);
+});
+
+test("the signed-in person's name comes from the session when the user list omits them", async () => {
+  setup(
+    "SENIOR",
+    {
+      "GET /audit": auditPage([
+        row({ actor: { kind: "USER", user_id: MEENA, role: "SENIOR", district_id: D1 } }),
+      ]),
+      "GET /users": json(200, {
+        items: [user(ASHA, "Asha Devi", "JUNIOR")],
+        next_cursor: null,
+        total: 1,
+      }),
+    },
+    { id: MEENA, name: "Meena Rao" },
+  );
+  expect(await inTable("Meena Rao (you)")).toBeTruthy();
+  expect(screen.queryByText("Senior officer (you)")).toBeNull();
 });
 
 test("an administrator sees no case content: no Case column, and a case id in a row is not drawn", async () => {
