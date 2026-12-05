@@ -180,8 +180,12 @@ export const en = {
   "queue.rowName": "link: {item}, {a} and {b}",
   "queue.levels":
     "Strong match: the system joined these items itself. Possible match: a person must check the link. The score runs from 0 to 100.",
-  "queue.summary.strong": "Strong matches loaded: {n}. Check them first.",
-  "queue.summary.none": "No strong matches are loaded. Review the possible matches.",
+  "queue.summary.strong.one": "{n} strong match among {total} loaded links. Check it first.",
+  "queue.summary.strong.many": "{n} strong matches among {total} loaded links. Check them first.",
+  "queue.summary.none.one":
+    "No strong matches among {total} loaded link. Review the possible match.",
+  "queue.summary.none.many":
+    "No strong matches among {total} loaded links. Review the possible matches.",
   "queue.sorted.strength.down": "Sorted by strength: strongest first.",
   "queue.sorted.strength.up": "Sorted by strength: weakest first.",
   "queue.sorted.item.up": "Sorted by type of item.",
