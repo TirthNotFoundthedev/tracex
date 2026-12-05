@@ -5,8 +5,8 @@ import { getPendingChanges } from "../lib/data";
 import { en as adminEn } from "../../apps/admin/src/i18n/en";
 import { en as officerEn } from "../../apps/officer/src/i18n/en";
 
-const adminURL = "http://localhost:4174";
-const officerURL = "http://localhost:4173";
+const adminURL = process.env.E2E_ADMIN_URL ?? "http://localhost:4174";
+const officerURL = process.env.E2E_OFFICER_URL ?? "http://localhost:4173";
 
 test("T-014: the approving senior alone gets the setup code for a new user", async ({
   page,

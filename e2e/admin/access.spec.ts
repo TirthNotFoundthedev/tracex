@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { getToken, signInAdmin } from "../lib/auth";
 import { en } from "../../apps/admin/src/i18n/en";
 
-const adminURL = "http://localhost:4174";
+const adminURL = process.env.E2E_ADMIN_URL ?? "http://localhost:4174";
 
 test("a senior outside the district cannot see or approve its pending change by URL", async ({
   page,
