@@ -1,6 +1,6 @@
 # STATE
 
-Last updated: 2026-12-02, session S5 (P5 testing and fixes), day 1 of the 5-day P5 plan (D97). #115, #116 and #69 merged with the owner's OK; no PR open except the day 1 ones.
+Last updated: 2026-12-05 (Saturday), session S5 (P5 testing and fixes), day 4 of the 5-day P5 plan (D97). Round 2 testing done and fixed (#125, #126, #127 merged with the owner's OK, main df193ff). Open: TIR-128 flaky e2e test fix in progress. Sunday: rebuild stack on current main, re-run walks, final review (TIR-23).
 
 ## Done
 - PLAN.md approved by the owner (2026-11-11). Governance files in place.
@@ -21,6 +21,13 @@ Last updated: 2026-12-02, session S5 (P5 testing and fixes), day 1 of the 5-day 
 - Merged on 2026-12-02 with the owner's OK by number, through `merge_strict`: #115 (TIR-115 setup code shown once to the approver; Linear TIR-115 Done), #116 (checkpoint 3 docs) and #69 (old Opus handoff doc). #110 was closed earlier. No PR is open from before this date.
 - Backlog: TIR-117 (rarer phone and account forms in free text: 4+ separators, other dash characters, spaced non-ASCII digits, `reason_text` unmasked in link history and queue, spaced account numbers, a database test for ORG links), TIR-118 (ruleset 1.2: admin-run version test, old 1.1 text in spec and kit README, Hindi `relative_name.none` text), TIR-105, TIR-106, TIR-98, TIR-111, TIR-113, TIR-116. #112 left T-010 and T-015 part done: grouping links about one phone number, a summary of top links, search and an explanation of repeated rows in Approvals, phone numbers wrapping mid-number, "All states" reading like Indian states, reason text only on hover on desktop. Filed as TIR-119.
 - The round 1 stack data is dirty and runs an old build; round 2 needs a clean restart on the new main.
+
+### P5 progress since 2026-12-02 (D97 to D101)
+- Merged 12-02 to 12-04: #117 (plan), #118 (regression coverage list), #119 and #120 (round 1 regression tests, backend and apps), #121 (linter rules for the round 1 bug types), #122 and #123 (Playwright walks, officer and admin), #124 (PR template and guide).
+- Saturday 12-05, round 2 (TIR-22): stack restarted clean on main 01993cf (compose project `tracex-r2`, API port 18000, small tier, 122 cases, run acad9cb5: auto 42, waiting 124). Two Sonnet testers; reports gave TIR-123 to TIR-127. Fixed and merged with the owner's OK: #126 (TIR-123 and TIR-124: real case numbers in reasons, no leak found, D99), #127 (TIR-125: access request reason checks, D100), #125 (TIR-126 and TIR-127: admin screens). Dutta's gate PASS on #126 and #127. Details in D101. Linear TIR-123 to TIR-127 Done.
+- CI: main df193ff green. The #126 merge run (aa33ca3) failed smoke on a flaky e2e test (T-014 setup code); TIR-128, fix in progress.
+- Backlog added: TIR-128 (flaky test), TIR-129 (test gaps from the reviews; refusal page link back to the officer app; P6).
+- The `tracex-r2` stack runs the OLD build (01993cf). Rebuild on current main before the Sunday re-run.
 
 ### Next (S5): the 5-day P5 plan (D97)
 Rule: one action per step; at most 3 agents at once; Gemini 4 Hydrogen (high) for low-opinion work, Sonnet for login, access, audit and data work and for all reviews; every merge needs the owner's OK by number. Wed and Thu are light; Fri, Sat and Sun carry the weight.
