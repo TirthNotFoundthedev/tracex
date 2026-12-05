@@ -251,6 +251,7 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
     load.state === "ready"
       ? load.items.filter((row) => strengthOf(row.state, row.band) === "strong").length
       : 0;
+  const loadedCount = load.state === "ready" ? load.items.length : 0;
   const columnsFor = () => {
     const caseColumns = [
       {
@@ -329,9 +330,15 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
       <h2 className="admin-panel-title">{t("queue.title", lang)}</h2>
       {load.state === "ready" && state === "SUGGESTED" && load.items.length > 0 ? (
         <p className="admin-hint">
-          {t(strongCount > 0 ? "queue.summary.strong" : "queue.summary.none", lang, {
-            n: strongCount,
-          })}
+          {strongCount > 0
+            ? t(
+                strongCount === 1 ? "queue.summary.strong.one" : "queue.summary.strong.many",
+                lang,
+                { n: strongCount, total: loadedCount },
+              )
+            : t(loadedCount === 1 ? "queue.summary.none.one" : "queue.summary.none.many", lang, {
+                total: loadedCount,
+              })}
         </p>
       ) : null}
       <div className="admin-switch" role="group" aria-label={t("queue.show", lang)}>

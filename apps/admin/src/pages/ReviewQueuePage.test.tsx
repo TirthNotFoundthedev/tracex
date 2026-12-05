@@ -231,18 +231,22 @@ test("lists the waiting links with the three counts and the columns of the spec"
 
 test("the queue summary counts strong matches in the loaded rows", async () => {
   open(queue({ SUGGESTED: [item({ band: "HIGH" }), item({ link_id: LINK2 })] }));
-  expect(await screen.findByText("Strong matches loaded: 1. Check them first.")).toBeTruthy();
+  expect(
+    await screen.findByText("1 strong match among 2 loaded links. Check it first."),
+  ).toBeTruthy();
 });
 
 test("the queue summary is translated in Hindi", async () => {
-  open(queue({ SUGGESTED: [item({ band: "HIGH" })] }), "hi");
-  expect(await screen.findByText("लोड किए गए मज़बूत मिलान: 1। पहले इन्हें जाँचें।")).toBeTruthy();
+  open(queue({ SUGGESTED: [item({ band: "HIGH" }), item({ link_id: LINK2 })] }), "hi");
+  expect(
+    await screen.findByText("2 लोड किए गए लिंक में 1 मज़बूत मिलान। पहले इसकी जाँच करें।"),
+  ).toBeTruthy();
 });
 
 test("the queue summary explains when the loaded links are all possible matches", async () => {
   open(queue({ SUGGESTED: [item()] }));
   expect(
-    await screen.findByText("No strong matches are loaded. Review the possible matches."),
+    await screen.findByText("No strong matches among 1 loaded link. Review the possible match."),
   ).toBeTruthy();
 });
 
@@ -936,6 +940,18 @@ test("Next one opens the following link in the list", async () => {
   fireEvent.click(button("Next one"));
   expect(await screen.findByText("Link 2 of 2")).toBeTruthy();
   expect(window.location.pathname).toBe(`/review/${LINK2}`);
+});
+
+test("Next one is absent at the end of the loaded list", async () => {
+  open({
+    ...queue({ SUGGESTED: [item()] }),
+    [`GET /links/${LINK}`]: json(200, detail()),
+    [`GET /links/${LINK}/explanation`]: json(200, explanation()),
+  });
+  await screen.findAllByText("24/118");
+  fireEvent.click(screen.getAllByRole("button", { name: /^Open/ })[0] as HTMLElement);
+  await screen.findByText("Link 1 of 1");
+  expect(screen.queryByRole("button", { name: "Next one" })).toBeNull();
 });
 
 test("the page and the panel read in Hindi", async () => {

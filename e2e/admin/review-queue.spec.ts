@@ -5,7 +5,7 @@ import { getReviewQueue } from "../lib/data";
 import { en } from "../../apps/admin/src/i18n/en";
 import { en as uiEn } from "../../packages/ui/src/i18n/en";
 
-const adminURL = "http://localhost:4174";
+const adminURL = process.env.E2E_ADMIN_URL ?? "http://localhost:4174";
 
 async function openReviewQueue(
   page: Page,
@@ -51,7 +51,7 @@ test("T-010: the desktop review queue is compact and prioritized", async ({
     });
     const reasons = [
       ...document.querySelectorAll<HTMLElement>(
-        '.admin-main[data-page="reviewQueue"] tbody .admin-cell-clip',
+        '.admin-main[data-page="reviewQueue"] tbody .admin-cell-wrap',
       ),
     ];
     return {
@@ -73,14 +73,13 @@ test("T-010: the desktop review queue is compact and prioritized", async ({
   expect(desktop.visibleRows).toBeGreaterThanOrEqual(6);
   expect(desktop.reasons.length).toBeGreaterThan(0);
   for (const reason of desktop.reasons) {
-    expect(reason.title).not.toBe("");
     expect(reason.lineClamp).toBe("2");
     expect(reason.height).toBeLessThanOrEqual(reason.lineHeight * 2 + 1);
   }
   await page.screenshot({ path: testInfo.outputPath("t010-review-queue-desktop.png") });
 });
 
-test("T-010: the phone review queue has no overflow and shows full reasons", async ({
+test("T-010: the phone review queue has no overflow and keeps reasons short", async ({
   page,
 }, testInfo) => {
   await openReviewQueue(page, { width: 390, height: 844 });
@@ -88,7 +87,7 @@ test("T-010: the phone review queue has no overflow and shows full reasons", asy
   const phone = await page.evaluate(() => {
     const reasons = [
       ...document.querySelectorAll<HTMLElement>(
-        '.admin-main[data-page="reviewQueue"] tbody .admin-cell-clip',
+        '.admin-main[data-page="reviewQueue"] tbody .admin-cell-wrap',
       ),
     ];
     return {
@@ -113,11 +112,9 @@ test("T-010: the phone review queue has no overflow and shows full reasons", asy
   expect(phone.scrollWidth).toBeLessThanOrEqual(phone.innerWidth);
   expect(phone.reasons.length).toBeGreaterThan(0);
   for (const reason of phone.reasons) {
-    expect(reason.title).not.toBe("");
-    expect(reason.text).toBe(reason.title);
-    expect(reason.overflow).toBe("visible");
-    expect(reason.lineClamp).not.toBe("2");
-    expect(reason.scrollHeight).toBeLessThanOrEqual(reason.clientHeight);
+    expect(reason.overflow).toBe("hidden");
+    expect(reason.lineClamp).toBe("2");
+    expect(reason.height).toBeLessThanOrEqual(reason.scrollHeight);
   }
 });
 

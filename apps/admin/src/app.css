@@ -338,14 +338,17 @@ body {
  */
 .admin-main[data-page="reviewQueue"] .tx-table th,
 .admin-main[data-page="reviewQueue"] .tx-table td {
-  padding-block: var(--space-1);
+  padding-block: 2px;
 }
 
 .admin-main[data-page="reviewQueue"] .tx-table .admin-cell-wrap {
-  display: block;
-  max-inline-size: 14rem;
+  display: -webkit-box;
+  max-inline-size: 18rem;
+  overflow: hidden;
   white-space: normal;
   overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .admin-main[data-page="reviewQueue"] .tx-table .admin-cell-clip {
