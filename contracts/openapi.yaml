@@ -1014,8 +1014,11 @@ paths:
       operationId: createAccessRequest
       summary: Ask for access through one stub
       description: |
-        One request per stub: one link, one far case; no fan-out. Reason 10 to 500 characters, no personal data. At most
-        10 PENDING per user. After a denial the same stub can be requested again only after 24 hours (409
+        One request per stub: one link, one far case; no fan-out. Reason 10 to 500 characters, no personal data: a reason
+        that holds a phone number or an account number (the same forms the free-text mask hides) answers 422
+        `VALIDATION_FAILED` with field `reason` and code `contains_phone_number` or `contains_account_number`. A stub that
+        already has a PENDING request answers 409 `REQUEST_ALREADY_OPEN` and creates no second request. At most 10 PENDING
+        per user (409 `REQUEST_LIMIT`). After a denial the same stub can be requested again only after 24 hours (409
         `REQUEST_COOLDOWN`). A request with a link, case or entity id instead of a stub id, or another user's stub,
         answers 404. A request on an own case is not possible: no stub exists for it.
       x-required-role: JUNIOR (all roles except ADMIN)
@@ -2305,6 +2308,7 @@ components:
         - STATE_MISMATCH
         - REQUEST_COOLDOWN
         - REQUEST_LIMIT
+        - REQUEST_ALREADY_OPEN
         - NOT_PENDING
         - CHANGE_HASH_STALE
         - OLD_VALUE_CHANGED

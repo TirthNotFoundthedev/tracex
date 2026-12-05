@@ -138,7 +138,7 @@ In every other case `actor` is `null`. This covers a JUNIOR or INVESTIGATOR view
 ## 5. Access-request lifecycle
 | Item | Rule |
 |---|---|
-| Request | From one stub: one link, one far case. No fan-out, no aggregate. Reason 10 to 500 chars (no personal data). Requesters: JUNIOR, INVESTIGATOR, SUPERVISOR, SENIOR. Max 10 PENDING per user. |
+| Request | From one stub: one link, one far case. No fan-out, no aggregate. Reason 10 to 500 chars; a reason with a phone or account number is refused (422, `contains_phone_number` or `contains_account_number`, same detection as the free-text mask). One PENDING request per stub: a second answers 409 `REQUEST_ALREADY_OPEN`. Requesters: JUNIOR, INVESTIGATOR, SUPERVISOR, SENIOR. Max 10 PENDING per user. |
 | Approver | SUPERVISOR of the far case's district, or SENIOR whose coverage includes it. Never the requester, never ADMIN. |
 | States | Request: PENDING -> APPROVED / DENIED / WITHDRAWN / EXPIRED (7 days). Grant: ACTIVE -> EXPIRED / REVOKED. Denied: re-request after 24 hours. |
 | Duration | 7, 30 or 90 days (default 30); hard `expires_at`, checked every request; no renewal. |
