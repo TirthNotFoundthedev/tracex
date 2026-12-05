@@ -412,6 +412,25 @@ def overlay_history(ctx: Ctx, link_id: Any) -> list[Row]:
 
 
 ENGINE_REASON_CODES = frozenset({"DEMOTED", "PROMOTED", "WITHDRAWN"})
+# Evidence params that name a case. The engine writes its own case id there (`C-<district
+# code><serial>`), which looks like a case number but is not one (TIR-123, TIR-124).
+CASE_PARAMS = ("case_a", "case_b")
+
+
+def name_cases(params: dict[str, Any], numbers: dict[str, str]) -> dict[str, Any]:
+    """`params` with each engine case id replaced by the case number the reader sees. `numbers`
+    holds the two end cases of one link, which the reader may already see in `ends` and in the
+    cited sources; an id outside them is not a case of this link and is not passed on."""
+    return {
+        key: numbers.get(str(value), "") if key in CASE_PARAMS else value
+        for key, value in params.items()
+    }
+
+
+def end_case_numbers(ctx: Ctx, f: LinkFacts) -> dict[str, str]:
+    """Case number by engine case id for the two end cases of a link."""
+    rows = (case_row_for(ctx, end.case_id) for end in (f.a, f.b))
+    return {r["engine_case_id"]: r["case_number"] for r in rows}
 
 
 def explanation_payload(ctx: Ctx, f: LinkFacts) -> dict[str, Any]:
@@ -470,11 +489,14 @@ def explanation_payload(ctx: Ctx, f: LinkFacts) -> dict[str, Any]:
         record["case_id"] = (
             str(cases[record["case_id"]]["id"]) if record["case_id"] in cases else record["case_id"]
         )
+    numbers = {engine: c["case_number"] for engine, c in cases.items()}
     for tier in payload.get("support", []):
         for item in tier.get("items", []):
+            item["params"] = name_cases(item.get("params", {}), numbers)
             for source in item.get("sources", []):
                 fix_source(source)
     for item in payload.get("against", []):
+        item["params"] = name_cases(item.get("params", {}), numbers)
         for source in item.get("sources", []):
             fix_source(source)
     if "checks" in payload:
@@ -603,10 +625,10 @@ def main_reason(ctx: Ctx, f: LinkFacts, payload: dict[str, Any] | None = None) -
                 best = item
     if best is None:
         return {"template_key": "match.evidence.id_exact", "params": {}}
-    reason: dict[str, Any] = {
-        "template_key": best["template_key"],
-        "params": copy.deepcopy(best.get("params", {})),
-    }
+    params = copy.deepcopy(best.get("params", {}))
+    if any(key in params for key in CASE_PARAMS):
+        params = name_cases(params, end_case_numbers(ctx, f))
+    reason: dict[str, Any] = {"template_key": best["template_key"], "params": params}
     if needs_masking(ctx, f):
         reason["params"] = _mask_params(reason["params"])
         reason["masked"] = True
