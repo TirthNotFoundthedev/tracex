@@ -5,8 +5,9 @@ import { isValidReason, REASON_MAX, REASON_MIN, type OfficerClient } from "../ap
 import type { FailureResult } from "../api/resultKeys";
 import { useApp } from "../app-context";
 import { FailureView } from "../components/FailureView";
-import { Screen } from "../components/Screen";
+import { Await, Screen, titleFor } from "../components/Screen";
 import type { MessageKey } from "../i18n";
+import { useLoad } from "../lib/useLoad";
 import { paths, useNav, type Nav } from "../router";
 
 function reasonProblem(trimmed: string): MessageKey | undefined {
@@ -32,10 +33,18 @@ async function backToCase(
   nav.home();
 }
 
+/** The reason codes the API gives when it refuses a reason (TIR-125), and the words for each. */
+const REASON_REFUSALS: Record<string, MessageKey> = {
+  contains_phone_number: "access.errorPhone",
+  contains_account_number: "access.errorAccount",
+};
+
 /** O10: the reason is 10 to 500 characters. The API checks it again; this only saves a round trip. */
 export function AskForAccess({ stubId, from }: { stubId: string; from: string | undefined }) {
   const { client, tt } = useApp();
   const nav = useNav();
+  // Look the item up first: a made-up id or an item that already has an open request needs no form.
+  const [stub, reloadStub] = useLoad(() => client.getStub(stubId), stubId);
   const [reason, setReason] = useState("");
   const [fieldError, setFieldError] = useState<MessageKey>();
   const [busy, setBusy] = useState(false);
@@ -50,7 +59,15 @@ export function AskForAccess({ stubId, from }: { stubId: string; from: string | 
     setBusy(true);
     const result = await client.createAccessRequest({ stub_id: stubId, reason: trimmed });
     setBusy(false);
-    if (result.kind === "ok") nav.replace(paths.sent(stubId, from));
+    if (result.kind === "ok") {
+      nav.replace(paths.sent(stubId, from));
+      return;
+    }
+    const refused =
+      result.kind === "invalid"
+        ? result.fieldErrors.find((e) => e.field === "reason" && e.code in REASON_REFUSALS)
+        : undefined;
+    if (refused) setFieldError(REASON_REFUSALS[refused.code]);
     else setFailure(result);
   }
 
@@ -59,56 +76,62 @@ export function AskForAccess({ stubId, from }: { stubId: string; from: string | 
       ? "restricted.cooldown"
       : failure?.kind === "conflict" && failure.code === "REQUEST_LIMIT"
         ? "restricted.tooManyWaiting"
-        : undefined;
-
-  // The stub is gone or was never theirs (404): there is nothing to ask for, so no form.
-  if (failure?.kind === "notFound") {
-    return (
-      <Screen title={tt("access.title")}>
-        <FailureView result={failure} />
-      </Screen>
-    );
-  }
+        : failure?.kind === "conflict" && failure.code === "REQUEST_ALREADY_OPEN"
+          ? "access.alreadyOpen"
+          : undefined;
+  const back = (
+    <Button variant="primary" onClick={() => void backToCase(client, from, nav)}>
+      {tt("sent.back")}
+    </Button>
+  );
 
   return (
-    <Screen title={tt("access.title")}>
-      <p className="tx-body">{tt("access.intro")}</p>
-      <p className="tx-body">{tt("access.who")}</p>
-      <p className="tx-body">{tt("access.once")}</p>
-      {cooldown ? (
-        <Message
-          kind="error"
-          action={
-            <Button variant="primary" onClick={() => void backToCase(client, from, nav)}>
-              {tt("sent.back")}
-            </Button>
-          }
-        >
-          {tt(cooldown)}
-        </Message>
-      ) : failure ? (
-        <FailureView result={failure} />
-      ) : null}
-      <TextField
-        label={tt("access.reasonLabel")}
-        hint={tt("access.reasonHint")}
-        multiline
-        value={reason}
-        {...(fieldError ? { error: tt(fieldError) } : {})}
-        onChange={(value) => {
-          setReason(value);
-          setFieldError(undefined);
-        }}
-      />
-      {busy ? <Loading label={tt("access.sending")} /> : null}
-      <div className="tx-actions">
-        <Button variant="primary" disabled={busy} onClick={() => void send()}>
-          {tt("access.send")}
-        </Button>
-        <Button variant="secondary" disabled={busy} onClick={nav.back}>
-          {tt("access.cancel")}
-        </Button>
-      </div>
+    <Screen title={titleFor(stub, tt, () => tt("access.title"))}>
+      <Await loaded={stub} onRetry={reloadStub}>
+        {(item) =>
+          failure?.kind === "notFound" ? (
+            // The item went away since the form opened (404): there is nothing to ask for, so no form.
+            <FailureView result={failure} />
+          ) : item.access_request.status === "PENDING" ? (
+            <Message kind="info" action={back}>
+              {tt("access.alreadyOpen")}
+            </Message>
+          ) : (
+            <>
+              <p className="tx-body">{tt("access.intro")}</p>
+              <p className="tx-body">{tt("access.who")}</p>
+              <p className="tx-body">{tt("access.once")}</p>
+              {cooldown ? (
+                <Message kind={cooldown === "access.alreadyOpen" ? "info" : "error"} action={back}>
+                  {tt(cooldown)}
+                </Message>
+              ) : failure ? (
+                <FailureView result={failure} />
+              ) : null}
+              <TextField
+                label={tt("access.reasonLabel")}
+                hint={tt("access.reasonHint")}
+                multiline
+                value={reason}
+                {...(fieldError ? { error: tt(fieldError) } : {})}
+                onChange={(value) => {
+                  setReason(value);
+                  setFieldError(undefined);
+                }}
+              />
+              {busy ? <Loading label={tt("access.sending")} /> : null}
+              <div className="tx-actions">
+                <Button variant="primary" disabled={busy} onClick={() => void send()}>
+                  {tt("access.send")}
+                </Button>
+                <Button variant="secondary" disabled={busy} onClick={nav.back}>
+                  {tt("access.cancel")}
+                </Button>
+              </div>
+            </>
+          )
+        }
+      </Await>
     </Screen>
   );
 }
