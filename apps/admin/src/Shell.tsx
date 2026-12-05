@@ -210,7 +210,13 @@ export function Shell({ api, lang, onLanguageChange, onSignOutChosen }: ShellPro
           ) : null}
           {current.id === "users" ? <UsersPage api={api} lang={lang} role={me.user.role} /> : null}
           {current.id === "audit" ? (
-            <AuditPage api={api} lang={lang} role={me.user.role} selfId={me.user.user_id} />
+            <AuditPage
+              api={api}
+              lang={lang}
+              role={me.user.role}
+              selfId={me.user.user_id}
+              selfName={me.user.display_name}
+            />
           ) : null}
           {current.id === "graph" ? <GraphPage api={api} lang={lang} role={me.user.role} /> : null}
         </main>

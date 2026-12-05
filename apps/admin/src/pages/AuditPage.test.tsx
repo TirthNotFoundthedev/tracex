@@ -45,11 +45,7 @@ function row(over: Record<string, unknown> = {}) {
 const auditPage = (items: unknown[], next: string | null = null) =>
   json(200, { items, next_cursor: next, result_count: items.length });
 
-function setup(
-  role: Role,
-  over: Routes = {},
-  self?: { id: string; name: string },
-) {
+function setup(role: Role, over: Routes = {}, self?: { id: string; name: string }) {
   const fake = fakeApi({
     "GET /audit": auditPage([
       row(),
