@@ -69,8 +69,8 @@ NEW_VALUE_KEYS_BY_KIND: dict[str, frozenset[str]] = {
     # district role), and only there: see the boundary branch in propose_change.
     "USER_ROLE": frozenset({"role", "district_id", "coverage"}),
     "USER_JURISDICTION": frozenset({"district_id", "coverage"}),
-    "ASSIGNMENT_ADD": frozenset({"case_number"}),
-    "ASSIGNMENT_REMOVE": frozenset({"case_number"}),
+    "ASSIGNMENT_ADD": frozenset({"case_number", "district_id"}),
+    "ASSIGNMENT_REMOVE": frozenset({"case_number", "district_id"}),
     "THRESHOLDS": frozenset({"high_min", "medium_min"}),
     "SETUP_REISSUE": frozenset(),
 }
@@ -275,6 +275,32 @@ def change_out(ctx: Ctx, c: Row) -> dict[str, Any]:
         "proposed_at": iso(c["proposed_at"]),
         "decided_at": iso(c["decided_at"]),
     }
+
+
+def _assignment_case(ctx: Ctx, number: str, district: Any, subject: Row) -> Row:
+    """The one case an assignment names. A number is unique only within a district, so it must
+    resolve to exactly one case: by the named district, else the subject's own district, else
+    the only case with that number. More than one candidate is refused, never picked."""
+    if not number:
+        raise invalid("case_number", "invalid")
+    if district is not None:
+        named = as_uuid(str(district))
+        if named is None:
+            raise invalid("district_id", "invalid_uuid")
+        found = many(
+            ctx.conn,
+            "SELECT * FROM cases WHERE case_number = %s AND district_id = %s",
+            (number, named),
+        )
+    else:
+        found = many(ctx.conn, "SELECT * FROM cases WHERE case_number = %s", (number,))
+        own = [c for c in found if c["district_id"] == subject["district_id"]]
+        found = own or found
+    if not found:
+        raise invalid("case_number", "invalid")
+    if len(found) > 1:
+        raise invalid("case_number", "ambiguous")
+    return found[0]
 
 
 def _case_of(c: Row) -> str | None:
@@ -485,13 +511,7 @@ def propose_change(ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]:
         number = new.get("case_number")
         if not isinstance(number, str):
             raise invalid("case_number", "invalid")
-        case = one(
-            ctx.conn,
-            "SELECT * FROM cases WHERE case_number = %s ORDER BY (district_id = %s) DESC LIMIT 1",
-            (number, subject["district_id"]),
-        )
-        if not number or case is None:
-            raise invalid("case_number", "invalid")
+        case = _assignment_case(ctx, number, new.get("district_id"), subject)
         held = one(
             ctx.conn,
             "SELECT active FROM case_assignments WHERE case_id = %s AND user_id = %s",
@@ -499,7 +519,11 @@ def propose_change(ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]:
         )
         if (kind == "ASSIGNMENT_ADD") == bool(held and held["active"]):
             raise invalid("kind", "no_change")  # already assigned (ADD) or not assigned (REMOVE)
-        new = {"case_number": number, "case_id": str(case["id"])}
+        new = {
+            "case_number": number,
+            "case_id": str(case["id"]),
+            "case_district_id": str(case["district_id"]),
+        }
         districts = sorted({str(d) for d in (subject["district_id"], case["district_id"]) if d})
         needs_all = subject["role"] in ("ADMIN",) or _user_all_states(ctx, subject)
     else:
