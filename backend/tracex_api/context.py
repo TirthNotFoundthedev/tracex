@@ -93,6 +93,8 @@ class AppState:
     stale_runs_handled: bool = False  # interrupt_stale_runs ran once in this process
     chain_ok: bool | None = None  # latest audit verify; None until the first one ran
     chain_checked_at: float = 0.0
+    # First bad row of a failure not yet cleared: only a passing verify that covers it clears it.
+    chain_break_seq: int | None = None
     chain_lock: threading.Lock = field(default_factory=threading.Lock)
 
     def now(self) -> datetime:
