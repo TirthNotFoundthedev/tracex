@@ -469,4 +469,4 @@ def test_the_gate_body_matches_the_contract_on_every_gated_route(api: Api) -> No
             validate("SafetyPauseError", response.json())
             assert response.json() == {"code": "NOT_READY", "message_key": "error.not_ready"}
             checked += 1
-    assert checked == 49
+    assert checked == 47  # 49 before refresh and logout joined the exempt routes (X3)
