@@ -1,6 +1,7 @@
 """Links, explanations and human decisions (confirm, reject, undo, reopen)."""
 
 import json
+import logging
 import uuid
 from typing import Any
 
@@ -30,6 +31,7 @@ from tracex_api.views import (
     stubs_for,
 )
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 LINK_STATES = ("AUTO", "SUGGESTED", "CONFIRMED", "REJECTED", "UNDONE")
 DECISION_EVENTS = {
@@ -211,11 +213,16 @@ def _decide(ctx: Ctx, link_id: str, action: str) -> dict[str, Any]:
         target_id=f.link_id,
         detail={"previous_state": state_now, "new_state": target},
     )
+    fresh = need(one_link_facts(ctx, link_id))
+    result = link_detail(ctx, fresh)  # built before the commit: nothing after it can roll back
     ctx.commit()
-    send_decision(ctx.state, ctx.conn, str(decision_id))
-    fresh = one_link_facts(ctx, link_id)
-    fresh = need(fresh)
-    return link_detail(ctx, fresh)
+    try:
+        send_decision(ctx.state, ctx.conn, str(decision_id))
+    except Exception:  # noqa: BLE001 - the decision is committed; the retry worker delivers it
+        logger.exception("delivery of decision %s failed after commit", decision_id)
+        if not ctx.conn.closed:
+            ctx.conn.rollback()
+    return result
 
 
 @endpoint(router, "POST", "/links/{link_id}/confirm", policy=OFFICER, audit_event="LINK_CONFIRMED")
