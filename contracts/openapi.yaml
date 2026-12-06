@@ -122,7 +122,7 @@ paths:
         Access token 15 minutes, refresh token 8 hours absolute. Claims: `sub`, `sid`, `iat`, `exp`, `jti`, `ver`;
         role and jurisdiction are never claims. Five failed logins per (username string, IP) in 15 minutes give 429 for
         15 minutes, whether or not the username exists. While the API is paused for safety, only an account that may run
-        `POST /audit/verify` can sign in; any other account gets 503 `NOT_READY` after its password is checked. A new user's first password is set with `POST /auth/setup`; no route changes a password that is already set.
+        `POST /audit/verify` can sign in; any other account gets the same 401 `UNAUTHENTICATED` answer, failed-attempt audit row and throttle count as a wrong password. A new user's first password is set with `POST /auth/setup`; no route changes a password that is already set.
       security: []
       x-required-role: none (unauthenticated)
       x-jurisdiction: not applicable
@@ -2206,7 +2206,7 @@ components:
               - field: reason
                 code: too_short
     SafetyPause:
-      description: The audit chain does not verify, or has not been verified yet, so the API is paused for safety. Every route except `GET /health`, `GET /ready`, `POST /audit/verify`, `POST /auth/refresh`, `POST /auth/logout` and `POST /auth/login` answers this until a verify passes (refresh, logout and login stay open so a senior can keep or start the session needed to run the verify; login answers this for any account that may not run the verify). The body is fixed, carries no data, and the client shows the safety-pause message.
+      description: The audit chain does not verify, or has not been verified yet, so the API is paused for safety. Every route except `GET /health`, `GET /ready`, `POST /audit/verify`, `POST /auth/refresh`, `POST /auth/logout` and `POST /auth/login` answers this until a verify passes (refresh, logout and login stay open so a senior can keep or start the session needed to run the verify; login answers 401 like a wrong password for any account that may not run the verify). The body is fixed, carries no data, and the client shows the safety-pause message.
       content:
         application/json:
           schema:
