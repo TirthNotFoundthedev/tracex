@@ -328,3 +328,45 @@ def test_a_conflicting_upload_after_a_stuck_batch_does_not_fail_the_stuck_batch(
     assert shown["notes-04.txt"]["status"] == "DONE"  # no ENTITY_ID_CONFLICT wedge
     assert shown["notes-02.txt"]["status"] == "DONE"
     assert mirror(api) == engine_names(api)
+
+
+def test_an_ordinal_committed_to_the_mirror_is_never_handed_out_again(
+    api: Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failure past the mirror commit leaves an orphan id; no later upload may reuse it."""
+    upload_case(api, "C-777", "Rivergate", case_notes("C-777", *PEOPLE))
+    original = type(api.engine.graphs).write_case
+
+    def refuse(self: Any, graph: Any) -> None:
+        raise RuntimeError("neo4j down")
+
+    monkeypatch.setattr(type(api.engine.graphs), "write_case", refuse)
+    upload_case(
+        api,
+        "C-777",
+        "Rivergate",
+        notes_named("C-777", "notes-02.txt", "Number 9000055555 is used by Amit Verma."),
+    )
+    monkeypatch.setattr(type(api.engine.graphs), "write_case", original)
+    orphans = mirror(api).keys() - engine_names(api).keys()
+    assert orphans  # the stuck window left mirror rows the graph does not have
+
+    upload_case(  # an alias joins the stuck person to a published one
+        api,
+        "C-777",
+        "Rivergate",
+        notes_named("C-777", "notes-03.txt", "Number 9000055555 is used by Amit Verma urf Kalu."),
+    )
+    upload_case(
+        api,
+        "C-777",
+        "Rivergate",
+        notes_named("C-777", "notes-04.txt", "Number 9000066666 is used by Dev Anand."),
+    )
+
+    shown = batches(api)
+    assert {b["status"] for b in shown.values()} == {"DONE"}
+    names, held = engine_names(api), mirror(api)
+    assert all(held[key] == value for key, value in names.items())  # no id names two entities
+    dev = next(key for key, (_, value) in names.items() if value == "9000066666")
+    assert dev not in orphans  # the new entity did not take an orphan's ordinal

@@ -1,7 +1,7 @@
 """CaseRecords -> CaseGraph. Pure: no database, no I/O, same input gives the same graph."""
 
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 from tracex_engine.extract import (
     CONFIDENCE_CLEAR,
@@ -33,18 +33,23 @@ from tracex_engine.normalize import Value
 type _MentionKey = tuple[EntityType, SourceRef, str, str | None]
 
 
-def build_case_graph(records: CaseRecords, prior: CaseGraph | None = None) -> CaseGraph:
+def build_case_graph(
+    records: CaseRecords,
+    prior: CaseGraph | None = None,
+    committed: Mapping[int, tuple[str, str]] | None = None,
+) -> CaseGraph:
     """Group the case's mentions into entities and draw its edges, each citing its line.
 
     With `prior`, the case's already published graph, every published entity keeps its id and
-    its name, and new groups get fresh ids. A change that cannot keep them (an alias joining two
-    published people) raises `EntityIdConflict`.
+    its name, and new groups get fresh ids, none taken from `committed` (ordinal -> (type,
+    normalized) the mirror holds, published or not) for another entity. A change that cannot
+    keep them (an alias joining two published people) raises `EntityIdConflict`.
     """
     case_id = records.case_id
     ordered = _in_load_order(records)
     groups = group_mentions(ordered)
     mention_ids = _mention_ids(case_id, ordered)
-    ordinals = _ordinals(groups, mention_ids, prior)
+    ordinals = _ordinals(groups, ordered, mention_ids, prior, committed or {})
     published = _published_mentions(prior)
     drafts: list[Draft] = []
     mention_entity: dict[Extracted, str] = {}
@@ -111,28 +116,54 @@ def _published_mentions(prior: CaseGraph | None) -> set[str]:
     return {m.mention_id for m in prior.mentions} if prior is not None else set()
 
 
-def _ordinals(groups: list[int], mention_ids: list[str], prior: CaseGraph | None) -> list[int]:
-    """The ordinal of each group: a published group keeps its entity's, a new one the next free.
+def _ordinals(
+    groups: list[int],
+    ordered: list[Extracted],
+    mention_ids: list[str],
+    prior: CaseGraph | None,
+    committed: Mapping[int, tuple[str, str]],
+) -> list[int]:
+    """The ordinal of each group: a published group keeps its entity's, a new one a free one.
 
     Without `prior` groups are numbered from 1 in order of first appearance. A group that
     holds mentions of two published entities, or a published entity split in two, is not
     resolved here: the caller's `check_append` refuses the result.
+
+    `committed` maps each ordinal a store already holds (published or not) to the (type,
+    normalized) of its entity. A new group takes the committed ordinal of the same entity, else
+    one above every committed and published ordinal: an ordinal is never given to another entity.
     """
     count = max(groups, default=-1) + 1
     kept: dict[int, int] = {}
+    ordinal_of: dict[str, int] = {}
+    owner: dict[str, int] = {}
     if prior is not None:
         ordinal_of = {e.entity_id: e.ordinal for e in prior.entities}
         owner = {m.mention_id: ordinal_of[m.entity_id] for m in prior.mentions}
-        taken: set[int] = set()
-        for group, mention_id in zip(groups, mention_ids, strict=True):
-            ordinal = owner.get(mention_id)
-            if ordinal is not None and group not in kept and ordinal not in taken:
+    taken: set[int] = set()
+    for group, mention_id in zip(groups, mention_ids, strict=True):
+        ordinal = owner.get(mention_id)
+        if ordinal is not None and group not in kept and ordinal not in taken:
+            kept[group] = ordinal
+            taken.add(ordinal)
+    identity: dict[int, tuple[str, str]] = {}
+    for group, extracted, mention_id in zip(groups, ordered, mention_ids, strict=True):
+        if group not in identity or (mention_id in owner and group not in kept):
+            identity[group] = (entity_type(extracted).value, extracted.normalized)
+    home = {value: ordinal for ordinal, value in committed.items()}
+    top = max([*ordinal_of.values(), *committed, *taken, 0])
+    fresh = iter(range(top + 1, 10**9))
+    result = []
+    for group in range(count):
+        if group not in kept:
+            ordinal = home.get(identity[group])
+            if ordinal is not None and ordinal not in taken:
                 kept[group] = ordinal
                 taken.add(ordinal)
-        fresh = iter(range(max(ordinal_of.values(), default=0) + 1, 10**9))
-    else:
-        fresh = iter(range(1, 10**9))
-    return [kept[g] if g in kept else next(fresh) for g in range(count)]
+            else:
+                kept[group] = next(fresh)
+        result.append(kept[group])
+    return result
 
 
 def _case_district(records: CaseRecords) -> CaseDistrict | None:
