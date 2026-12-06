@@ -314,13 +314,16 @@ def _dec(value: Any) -> Decimal:
     return Decimal(str(value))
 
 
-def persist_result(ctx: "Ctx", result: RunResult, run_id: str) -> None:
-    """Write what a run returned, in the caller's transaction (architecture section 6).
+def persist_result(ctx: "Ctx", result: RunResult, run_id: str) -> int:
+    """Write what a run returned, in the caller's transaction (architecture section 6). Returns
+    how many links were skipped because a citation did not resolve (D104).
 
     The links to refresh are every transition's link plus `updated_link_ids`; an edge is read
     back from the engine for each, so Postgres never lags it. A transition whose `from` state is
     not the Postgres state is rejected: nothing is written, the edge is reverted, the system
-    event ENGINE_DIVERGENCE_REVERTED is audited and an alert is raised."""
+    event ENGINE_DIVERGENCE_REVERTED is audited and an alert is raised. A link whose citations do
+    not resolve is skipped (nothing is written for it) and the rest go on: one bad file must not
+    stop all matching."""
     engine = ctx.state.engine
     matcher = engine.matcher()
     ids = list(
@@ -333,6 +336,7 @@ def persist_result(ctx: "Ctx", result: RunResult, run_id: str) -> None:
     transitions: dict[str, list[TransitionRecord]] = defaultdict(list)
     for t in result.transitions:
         transitions[t.link_id].append(t)
+    unresolved = 0
     for link_id in ids:
         edge = edges[link_id]
         row = one(ctx.conn, "SELECT * FROM links WHERE link_id = %s", (uuid.UUID(link_id),))
@@ -342,7 +346,14 @@ def persist_result(ctx: "Ctx", result: RunResult, run_id: str) -> None:
                 _reject_record(ctx, row, record)
                 break
         else:
-            _apply_link(ctx, matcher, edge, row, records, maps, run_id)
+            try:
+                _apply_link(ctx, matcher, edge, row, records, maps, run_id)
+            except UnresolvedCitation as exc:
+                # `_apply_link` resolves every citation before its first write, so nothing of
+                # this link was written.
+                unresolved += 1
+                ctx.state.alert(f"link {link_id} not saved: its citations do not resolve ({exc})")
+    return unresolved
 
 
 def _from_matches(row: Row | None, record: TransitionRecord) -> bool:
@@ -731,7 +742,14 @@ def reconcile(ctx: "Ctx") -> dict[str, int]:
     """Startup sweep (architecture section 2, Reconciliation). Returns counts for the log."""
     engine = ctx.state.engine
     conn = ctx.conn
-    counts = {"reverted": 0, "withdrawn": 0, "replayed": 0, "imported": 0, "interrupted": 0}
+    counts = {
+        "reverted": 0,
+        "withdrawn": 0,
+        "replayed": 0,
+        "imported": 0,
+        "interrupted": 0,
+        "unresolved_citations": 0,
+    }
     if not ctx.state.stale_runs_handled:
         # Only the first sweep after process start: a RUNNING run seen later is a live one.
         counts["interrupted"] = interrupt_stale_runs(ctx)
@@ -755,7 +773,9 @@ def reconcile(ctx: "Ctx") -> dict[str, int]:
                 ctx.state.alert(f"edge {edge.link_id} carries a forged decision and no row")
                 counts["reverted"] += 1
             else:
-                counts["imported"] += import_edge(ctx, edge)
+                imported, unresolved = import_edge(ctx, edge)
+                counts["imported"] += imported
+                counts["unresolved_citations"] += unresolved
             continue
         if forged:
             revert_edge(ctx, row)
@@ -796,9 +816,10 @@ def reconcile(ctx: "Ctx") -> dict[str, int]:
     return counts
 
 
-def import_edge(ctx: "Ctx", edge: Any) -> int:
+def import_edge(ctx: "Ctx", edge: Any) -> tuple[int, int]:
     """An edge written by a run whose records never reached Postgres: stub the run row if it is
-    missing and write the link, history and audit row from the engine's edge."""
+    missing and write the link, history and audit row from the engine's edge. Returns (imported,
+    unresolved): an edge whose citations do not resolve is skipped and counted in its run row."""
     conn = ctx.conn
     run_id = uuid.UUID(edge.match_run_id)
     if one(conn, "SELECT 1 AS x FROM match_runs WHERE id = %s", (run_id,)) is None:
@@ -817,13 +838,25 @@ def import_edge(ctx: "Ctx", edge: Any) -> int:
     maps = LinkMaps.load(conn, set(edge.pair), {edge.case_a, edge.case_b})
     if edge.entity_a_id not in maps.entities or edge.entity_b_id not in maps.entities:
         ctx.state.alert(f"edge {edge.link_id} names an entity the API does not know")
-        return 0
+        return 0, 0
     created = TransitionRecord(
         edge.link_id, None, edge.state, "engine", edge.match_run_id, None, None, edge.created_at
     )
     result = RunResult(run=None, transitions=(created,))  # type: ignore[arg-type]
-    persist_result(ctx, result, edge.match_run_id)
-    return 1
+    unresolved = persist_result(ctx, result, edge.match_run_id)
+    if unresolved:
+        add_unresolved_count(ctx, run_id, unresolved)
+    return 1 - unresolved, unresolved
+
+
+def add_unresolved_count(ctx: "Ctx", run_id: uuid.UUID, number: int) -> None:
+    """Add skipped links to the run record's `unresolved_citations` count (D104)."""
+    ctx.conn.execute(
+        "UPDATE match_runs SET counts = COALESCE(counts, '{}'::jsonb) || jsonb_build_object("
+        "'unresolved_citations', COALESCE((counts ->> 'unresolved_citations')::int, 0) + %s) "
+        "WHERE id = %s",
+        (number, run_id),
+    )
 
 
 def thresholds_error_to_fields(exc: ThresholdsError) -> list[dict[str, str]]:
