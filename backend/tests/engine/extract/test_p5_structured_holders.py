@@ -28,12 +28,15 @@ def test_f8_an_explicit_marker_makes_a_bank_holder_an_organisation(holder: str) 
     assert [o.normalized for o in records.orgs] != []
 
 
-@pytest.mark.parametrize("holder", ["Ramesh Co", "Pvt Ramesh Kumar", "Rakesh Company"])
-def test_f8_a_single_suffix_word_keeps_a_bank_holder_a_person(holder: str) -> None:
+@pytest.mark.parametrize(
+    "holder",
+    ["Balaji Traders", "Sharma Enterprises", "Ramesh Co", "Pvt Ramesh Kumar", "Rakesh Company"],
+)
+def test_f8_an_ambiguous_bank_holder_stays_an_organisation(holder: str) -> None:
     records = holders(holder)
 
-    assert records.orgs == ()
-    assert len(records.persons) == 1
+    assert records.persons == ()
+    assert len(records.orgs) == 1
 
 
 def test_f8_a_suffix_ending_still_makes_an_organisation() -> None:
