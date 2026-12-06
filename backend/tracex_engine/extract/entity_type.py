@@ -1,10 +1,12 @@
 """Whether a written name is a person or an organisation: one rule for free text and bank rows.
 
-An explicit marker (`M/s`, `Messrs`, `मेसर्स`) makes an organisation. Without a marker a name is an
-organisation only when it ends in legal-suffix words after at least two name words
-(`Shree Balaji Traders`) or as two or more suffix words (`Gupta Trading Co`); `Ramesh Co` and
-`Pvt Ramesh Kumar` stay persons. Free text adds one more cue of its own: a person fact written
-right after the name (`Ramesh Co, aged 40`) keeps it a person.
+An explicit marker (`M/s`, `Messrs`, `मेसर्स`) makes an organisation. Free text without a marker
+reads a name as an organisation only when it ends in legal-suffix words after at least two name
+words (`Shree Balaji Traders`) or as two or more suffix words (`Gupta Trading Co`); `Ramesh Co`
+and `Pvt Ramesh Kumar` stay persons there, and a person fact written right after the name
+(`Ramesh Co, aged 40`) also keeps it a person. A bank row has no such cue, so an ambiguous
+holder (one name word and one suffix word, no marker: `Balaji Traders`) stays an organisation
+(D107): ORG pairs are never auto-linked, PERSON pairs can be.
 """
 
 import re
@@ -32,6 +34,10 @@ def is_org_by_suffix(raw: str) -> bool:
 
 
 def is_org_name(raw: str) -> bool:
-    """True when a name written without surrounding facts is an organisation."""
+    """True when a bank-row holder is an organisation: a marker, or any legal-suffix word."""
     name, marked = strip_org_marker(raw)
-    return marked or is_org_by_suffix(name)
+    if marked:
+        return True
+    lowered = name.lower()
+    words = set(re.findall(r"[a-z]+", lowered)) | {w.strip(".,") for w in lowered.split()}
+    return bool(words & (ORG_SUFFIXES | DEV_ORG_SUFFIXES))
