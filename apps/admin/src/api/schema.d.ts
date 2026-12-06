@@ -46,7 +46,8 @@ export interface paths {
      * Sign in with a seeded username and password
      * @description Access token 15 minutes, refresh token 8 hours absolute. Claims: `sub`, `sid`, `iat`, `exp`, `jti`, `ver`;
      *     role and jurisdiction are never claims. Five failed logins per (username string, IP) in 15 minutes give 429 for
-     *     15 minutes, whether or not the username exists. A new user's first password is set with `POST /auth/setup`; no route changes a password that is already set.
+     *     15 minutes, whether or not the username exists. While the API is paused for safety, only an account that may run
+     *     `POST /audit/verify` can sign in; any other account gets 503 `NOT_READY` after its password is checked. A new user's first password is set with `POST /auth/setup`; no route changes a password that is already set.
      */
     post: operations["login"];
     delete?: never;
@@ -114,7 +115,9 @@ export interface paths {
     put?: never;
     /**
      * End the current session
-     * @description Marks the session dead in the database; the access token stops working at once.
+     * @description Marks the session dead in the database; the access token stops working at once. When the access token has
+     *     expired (it lives 15 minutes), the body may carry the session's `refresh_token` instead: a live refresh token
+     *     ends the same session. The refresh token is ignored while the access token is still valid.
      */
     post: operations["logout"];
     delete?: never;
@@ -1053,6 +1056,7 @@ export interface components {
       | "NOT_FOUND"
       | "INVALID_TRANSITION"
       | "STATE_MISMATCH"
+      | "ACTOR_MISMATCH"
       | "REQUEST_COOLDOWN"
       | "REQUEST_LIMIT"
       | "REQUEST_ALREADY_OPEN"
@@ -2960,7 +2964,7 @@ export interface components {
         "application/json": components["schemas"]["Error"];
       };
     };
-    /** @description The audit chain does not verify, or has not been verified yet, so the API is paused for safety. Every route except `GET /health`, `GET /ready` and `POST /audit/verify` answers this until a verify passes. The body is fixed, carries no data, and the client shows the safety-pause message. */
+    /** @description The audit chain does not verify, or has not been verified yet, so the API is paused for safety. Every route except `GET /health`, `GET /ready`, `POST /audit/verify`, `POST /auth/refresh`, `POST /auth/logout` and `POST /auth/login` answers this until a verify passes (refresh, logout and login stay open so a senior can keep or start the session needed to run the verify; login answers this for any account that may not run the verify). The body is fixed, carries no data, and the client shows the safety-pause message. */
     SafetyPause: {
       headers: {
         [name: string]: unknown;
@@ -3194,7 +3198,11 @@ export interface operations {
       path?: never;
       cookie?: never;
     };
-    requestBody?: never;
+    requestBody?: {
+      content: {
+        "application/json": components["schemas"]["RefreshRequest"];
+      };
+    };
     responses: {
       /** @description Signed out. */
       204: {

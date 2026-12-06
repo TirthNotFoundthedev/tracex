@@ -53,7 +53,7 @@ def test_a_present_anchor_still_verifies(api: Api) -> None:
         assert audit.verify(conn, api.settings.audit_anchor_path) == (True, None)
 
 
-def test_a_broken_chain_answers_503_everywhere_but_the_three_exempt_routes(api: Api) -> None:
+def test_a_broken_chain_answers_503_everywhere_but_the_exempt_routes(api: Api) -> None:
     busy(api)
     asha, meena = api.h("asha"), api.h("meena")
     assert api.client.get("/cases", headers=asha).status_code == 200
@@ -65,7 +65,6 @@ def test_a_broken_chain_answers_503_everywhere_but_the_three_exempt_routes(api: 
         ("GET", "/me"),
         ("GET", "/links"),
         ("GET", "/review-queue"),
-        ("POST", "/auth/login"),
     ):
         response = api.client.request(method, path, headers=asha)
         assert response.status_code == 503, (method, path)

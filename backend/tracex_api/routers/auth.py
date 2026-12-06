@@ -12,6 +12,7 @@ from tracex_api.audit import Actor
 from tracex_api.context import (
     ANY_USER,
     PUBLIC,
+    SENIOR_ONLY,
     Ctx,
     authed_ctx,
     endpoint,
@@ -36,6 +37,7 @@ from tracex_api.security import (
 
 router = APIRouter()
 
+VERIFY_ROLES = SENIOR_ONLY.allow  # who may run POST /audit/verify
 THROTTLE_FAILURES = 5
 THROTTLE_WINDOW = timedelta(minutes=15)
 
@@ -229,6 +231,9 @@ def login(ctx: Ctx = Depends(public_ctx)) -> dict[str, Any]:
     ok = verify_password(body.password, user["password_hash"] if user else None)
     if throttled or not ok or user is None or not user["active"]:
         raise _sign_in_failure(ctx, key, body.username, user, throttled)
+    if ctx.state.chain_ok is not True and user["role"] not in VERIFY_ROLES:
+        # Safety pause (D103): only an account that may run POST /audit/verify can sign in.
+        raise ApiError("NOT_READY")
     sid = str(uuid.uuid4())
     expires = now + timedelta(hours=settings.session_hours)
     ctx.conn.execute(

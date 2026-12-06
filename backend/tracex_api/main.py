@@ -33,12 +33,14 @@ from tracex_api.routers import (
 logger = logging.getLogger(__name__)
 ANCHOR_INTERVAL_SECONDS = 60
 CHAIN_RECHECK_SECONDS = 60
-# A paused API still lets a signed-in person keep or end their session: without refresh the
-# senior who must run /audit/verify is signed out after 15 minutes and cannot clear the pause.
+# A paused API still lets a signed-in person keep or end their session, and lets a senior sign in:
+# without them the senior who must run /audit/verify is locked out once the session lapses and
+# nobody can clear the pause (D103). Login itself refuses every account that may not run verify.
 GATE_EXEMPT = {
     ("GET", "/health"),
     ("GET", "/ready"),
     ("POST", "/audit/verify"),
+    ("POST", "/auth/login"),
     ("POST", "/auth/refresh"),
     ("POST", "/auth/logout"),
 }

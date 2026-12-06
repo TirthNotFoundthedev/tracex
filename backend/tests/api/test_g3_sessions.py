@@ -1,10 +1,12 @@
 """D3 sessions (R2-C-FRONT X1 API side, X2, X3): refresh and logout in a pause, logout after the
 access token expired, and a request that names the user it was built for."""
 
+from datetime import timedelta
 from typing import Any
 
 from tests.api.conftest import Api, World
-from tests.api.test_audit_anchor_gate import break_anchor
+from tests.api.test_audit_anchor_gate import break_anchor, restore_anchor
+from tracex_api.db import one
 
 
 def _user_id(api: Api, username: str) -> str:
@@ -64,3 +66,41 @@ def test_x1_a_request_built_for_another_user_is_refused_and_applies_nothing(worl
     assert len(api.audit_rows("LINK_CONFIRMED")) == confirmed_before
     right = {**api.h("meena"), "X-Acting-User": _user_id(api, "meena").upper()}
     assert api.client.get("/me", headers=right).status_code == 200
+
+
+def test_x3_during_the_pause_only_a_senior_can_sign_in_and_end_it(api: Api) -> None:
+    from tests.api.conftest import password_of
+
+    api.login("meena")
+    break_anchor(api, "missing")
+    assert api.post("meena", "/audit/verify").json()["result"] == "BROKEN"
+    api.clock.advance(hours=9)  # every session has lapsed
+    for name in ("asha", "farid"):
+        refused = api.client.post(
+            "/auth/login", json={"username": name, "password": password_of(name)}
+        )
+        assert refused.status_code == 503 and refused.json()["code"] == "NOT_READY", name
+    wrong = api.client.post("/auth/login", json={"username": "asha", "password": "not-it"})
+    assert wrong.status_code == 401
+    with api.owner() as conn:
+        sessions = one(
+            conn,
+            "SELECT count(*) AS n FROM sessions s JOIN users u ON u.id = s.user_id "
+            "WHERE u.username IN ('asha', 'farid') AND s.created_at > %s",
+            (api.clock.at - timedelta(hours=1),),
+        )
+    assert sessions is not None and sessions["n"] == 0
+    signed_in = api.client.post(
+        "/auth/login", json={"username": "meena", "password": password_of("meena")}
+    )
+    assert signed_in.status_code == 200, signed_in.text
+    token = {"Authorization": f"Bearer {signed_in.json()['access_token']}"}
+    assert api.client.get("/cases", headers=token).status_code == 503
+    restore_anchor(api)
+    assert api.client.post("/audit/verify", headers=token).json()["result"] == "OK"
+    assert (
+        api.client.post(
+            "/auth/login", json={"username": "asha", "password": password_of("asha")}
+        ).status_code
+        == 200
+    )
