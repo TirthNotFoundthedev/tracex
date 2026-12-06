@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 
 import { createClient } from "./client";
-import { buildUrl } from "./http";
+import { buildUrl } from "@tracex/ui";
 import { createSession } from "./session";
 
 const BASE = "http://api.test";

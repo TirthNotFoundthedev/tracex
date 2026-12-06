@@ -2,7 +2,7 @@ import { Button, EmptyState, Loading, Message, Pager, Select, Table, TextField }
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { AdminApi } from "../api";
-import type { ApiResult } from "../api/http";
+import type { ApiResult } from "@tracex/ui";
 import type { FailureResult } from "../api/resultKeys";
 import type { components } from "../api/schema";
 import { FailureView } from "../components/FailureView";
