@@ -383,13 +383,35 @@ def start_run(ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]:
 
 
 def _fail_run(ctx: Ctx, run_id: str, error_code: str) -> None:
-    """Close a run that threw, so it cannot stay RUNNING and block every later run."""
+    """Close a run that threw, so it cannot stay RUNNING and block every later run. The status
+    and its MATCHING_RUN_COMPLETED row commit together; audit rows queued by the failed work are
+    dropped with the transaction they belonged to."""
     ctx.conn.rollback()
+    ctx.pending.clear()
     ctx.conn.execute(
         "UPDATE match_runs SET status = 'FAILED', error_code = %s, finished_at = %s WHERE id = %s",
         (error_code, ctx.now(), uuid.UUID(run_id)),
     )
-    ctx.conn.commit()
+    run = need(
+        one(
+            ctx.conn,
+            "SELECT thresholds_version FROM match_runs WHERE id = %s",
+            (uuid.UUID(run_id),),
+        )
+    )
+    ctx.audit(
+        "MATCHING_RUN_COMPLETED",
+        actor=audit.SYSTEM,
+        target_type="RUN",
+        target_id=run_id,
+        outcome="FAILED",
+        detail={
+            "thresholds_version": run["thresholds_version"],
+            "auto_count": 0,
+            "suggested_count": 0,
+        },
+    )
+    ctx.commit()
 
 
 def _jsonb(value: dict[str, Any]) -> Any:
