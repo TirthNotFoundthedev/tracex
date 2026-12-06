@@ -83,8 +83,12 @@ def linkable_party(corpus: Corpus, entity_id: str) -> bool:
     return entity.type is EntityType.ORG and bool(entity.normalized)
 
 
-def party_candidates(corpus: Corpus, scope: frozenset[str]) -> Candidates:
-    """B3 through B1: persons and orgs tied to identifiers of the same value."""
+def party_candidates(
+    corpus: Corpus, scope: frozenset[str], transposed_phones: frozenset[Pair] = frozenset()
+) -> Candidates:
+    """B3 through B1: persons and orgs tied to identifiers of the same value. Through B2: the
+    parties tied to either phone of a CONFIRMED transposed pair (`transposed_phones`) form one
+    block, so their PER_NEAR_PHONE can be scored; the same size and scope rules apply."""
     parties: dict[tuple[EntityType, str], set[str]] = defaultdict(set)
     for party_id, ties in corpus.ties_of_party.items():
         if not linkable_party(corpus, party_id):
@@ -95,4 +99,14 @@ def party_candidates(corpus: Corpus, scope: frozenset[str]) -> Candidates:
     found = Candidates(set())
     for key in sorted(parties):
         found.add_block(corpus, parties[key], scope)
+    for pair in sorted(transposed_phones):
+        found.add_block(corpus, {p for x in pair for p in parties_of(corpus, x)}, scope)
     return found
+
+
+def parties_of(corpus: Corpus, identifier_id: str) -> set[str]:
+    return {
+        t.party_id
+        for t in corpus.ties_of_identifier.get(identifier_id, [])
+        if linkable_party(corpus, t.party_id)
+    }
