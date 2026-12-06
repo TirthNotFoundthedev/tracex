@@ -16,6 +16,7 @@ from tracex_api.context import (
     authed_ctx,
     endpoint,
     iso,
+    logout_ctx,
     public_ctx,
 )
 from tracex_api.db import Row, many, need, one
@@ -266,7 +267,9 @@ def refresh_token(ctx: Ctx = Depends(public_ctx)) -> dict[str, Any]:
             actor=audit.ANONYMOUS,
         )
         raise ApiError("UNAUTHENTICATED", audits=[rejected]) from exc
-    session = one(ctx.conn, "SELECT * FROM sessions WHERE sid = %s", (uuid.UUID(sid),))
+    session = one(  # locked: a sign-out and a rotation of the same session take turns
+        ctx.conn, "SELECT * FROM sessions WHERE sid = %s FOR UPDATE", (uuid.UUID(sid),)
+    )
     token = one(ctx.conn, "SELECT * FROM refresh_tokens WHERE jti = %s", (uuid.UUID(jti),))
     user = (
         one(ctx.conn, "SELECT * FROM users WHERE id = %s", (session["user_id"],))
@@ -335,7 +338,7 @@ def refresh_token(ctx: Ctx = Depends(public_ctx)) -> dict[str, Any]:
 @endpoint(
     router, "POST", "/auth/logout", policy=ANY_USER, audit_event="AUTH_LOGOUT", status_code=204
 )
-def logout(ctx: Ctx = Depends(authed_ctx)) -> Response:
+def logout(ctx: Ctx = Depends(logout_ctx)) -> Response:
     ctx.conn.execute(
         "UPDATE sessions SET revoked_at = %s, revoke_reason = 'LOGOUT' WHERE sid = %s",
         (ctx.now(), uuid.UUID(ctx.me.sid)),

@@ -33,7 +33,15 @@ from tracex_api.routers import (
 logger = logging.getLogger(__name__)
 ANCHOR_INTERVAL_SECONDS = 60
 CHAIN_RECHECK_SECONDS = 60
-GATE_EXEMPT = {("GET", "/health"), ("GET", "/ready"), ("POST", "/audit/verify")}
+# A paused API still lets a signed-in person keep or end their session: without refresh the
+# senior who must run /audit/verify is signed out after 15 minutes and cannot clear the pause.
+GATE_EXEMPT = {
+    ("GET", "/health"),
+    ("GET", "/ready"),
+    ("POST", "/audit/verify"),
+    ("POST", "/auth/refresh"),
+    ("POST", "/auth/logout"),
+}
 RECONCILE_RETRY_SECONDS = 5
 
 
