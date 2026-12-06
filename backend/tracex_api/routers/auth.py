@@ -229,11 +229,13 @@ def login(ctx: Ctx = Depends(public_ctx)) -> dict[str, Any]:
     key, throttled = _throttle(ctx, username, ip)
     user = one(ctx.conn, "SELECT * FROM users WHERE username = %s", (username,))
     ok = verify_password(body.password, user["password_hash"] if user else None)
-    if throttled or not ok or user is None or not user["active"]:
+    paused_out = ctx.state.chain_ok is not True and (
+        user is None or user["role"] not in VERIFY_ROLES
+    )
+    if throttled or not ok or user is None or not user["active"] or paused_out:
+        # Safety pause (D103): only an account that may run POST /audit/verify can sign in; any
+        # other account gets the same answer, row and throttle count as a wrong password.
         raise _sign_in_failure(ctx, key, body.username, user, throttled)
-    if ctx.state.chain_ok is not True and user["role"] not in VERIFY_ROLES:
-        # Safety pause (D103): only an account that may run POST /audit/verify can sign in.
-        raise ApiError("NOT_READY")
     sid = str(uuid.uuid4())
     expires = now + timedelta(hours=settings.session_hours)
     ctx.conn.execute(

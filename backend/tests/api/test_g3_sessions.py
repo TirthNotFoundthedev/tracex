@@ -79,7 +79,7 @@ def test_x3_during_the_pause_only_a_senior_can_sign_in_and_end_it(api: Api) -> N
         refused = api.client.post(
             "/auth/login", json={"username": name, "password": password_of(name)}
         )
-        assert refused.status_code == 503 and refused.json()["code"] == "NOT_READY", name
+        assert refused.status_code == 401 and refused.json()["code"] == "UNAUTHENTICATED", name
     wrong = api.client.post("/auth/login", json={"username": "asha", "password": "not-it"})
     assert wrong.status_code == 401
     with api.owner() as conn:
@@ -104,3 +104,29 @@ def test_x3_during_the_pause_only_a_senior_can_sign_in_and_end_it(api: Api) -> N
         ).status_code
         == 200
     )
+
+
+def test_x3_a_refused_sign_in_in_a_pause_looks_like_any_failed_sign_in(api: Api) -> None:
+    from tests.api.conftest import password_of
+
+    api.login("meena")
+    break_anchor(api, "missing")
+    assert api.post("meena", "/audit/verify").json()["result"] == "BROKEN"
+    api.clock.advance(hours=9)
+    before = len(api.audit_rows("AUTH_LOGIN_FAILED"))
+    right = api.client.post(
+        "/auth/login", json={"username": "asha", "password": password_of("asha")}
+    )
+    wrong = api.client.post("/auth/login", json={"username": "asha", "password": "not-it"})
+    assert (right.status_code, right.json()) == (wrong.status_code, wrong.json())
+    assert right.status_code == 401
+    rows = api.audit_rows("AUTH_LOGIN_FAILED")
+    assert len(rows) == before + 2
+    assert rows[-1]["detail"] == rows[-2]["detail"]
+    # both count toward the throttle: 2 so far, 3 more reach the limit of 5, then it answers 429
+    for _ in range(3):
+        api.client.post("/auth/login", json={"username": "asha", "password": password_of("asha")})
+    throttled = api.client.post(
+        "/auth/login", json={"username": "asha", "password": password_of("asha")}
+    )
+    assert throttled.status_code == 429
