@@ -1841,10 +1841,16 @@ paths:
       responses:
         "200":
           description: The change, now APPROVED and applied.
+          headers:
+            Cache-Control:
+              description: Always `no-store`; the answer can carry a one-time setup code.
+              schema:
+                type: string
+                const: no-store
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/PendingChange"
+                $ref: "#/components/schemas/ApprovedChange"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -2422,7 +2428,7 @@ components:
       required:
         - code
         - expires_at
-      description: Shown once, in the approve response of a USER_CREATE only. It is in no other response and no log.
+      description: Shown once, in the approve response of a USER_CREATE or SETUP_REISSUE only. It is in no other response and no log.
       properties:
         code:
           type: string
@@ -3891,8 +3897,74 @@ components:
             - string
             - "null"
           format: date-time
+    ApprovedChange:
+      description: |
+        The answer to approving a change. `setup` is present, once, when the approved kind is USER_CREATE or
+        SETUP_REISSUE, and absent for every other kind. No read of a change ever carries it.
+      type: object
+      additionalProperties: false
+      required:
+        - change_id
+        - kind
+        - state
+        - old_value
+        - new_value
+        - proposer
+        - change_hash
+        - proposed_at
+      properties:
+        change_id:
+          $ref: "#/components/schemas/Uuid"
+        kind:
+          $ref: "#/components/schemas/ChangeKind"
+        state:
+          $ref: "#/components/schemas/ChangeState"
+        subject:
+          oneOf:
+            - $ref: "#/components/schemas/UserRef"
+            - type: "null"
+        old_value:
+          type:
+            - object
+            - "null"
+          description: Recorded by the server at proposal time.
+        new_value:
+          type: object
+        proposer:
+          $ref: "#/components/schemas/UserRef"
+        decider:
+          oneOf:
+            - $ref: "#/components/schemas/UserRef"
+            - type: "null"
+        change_hash:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          description: SHA-256 of the canonical content.
+        proposed_at:
+          type: string
+          format: date-time
+        decided_at:
+          type:
+            - string
+            - "null"
+          format: date-time
         setup:
           $ref: "#/components/schemas/SetupCode"
+      if:
+        properties:
+          kind:
+            enum:
+              - USER_CREATE
+              - SETUP_REISSUE
+        required:
+          - kind
+      then:
+        required:
+          - setup
+      else:
+        not:
+          required:
+            - setup
     PendingChangePage:
       allOf:
         - $ref: "#/components/schemas/PageBase"
