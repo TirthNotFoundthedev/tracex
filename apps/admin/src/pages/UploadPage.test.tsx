@@ -178,7 +178,12 @@ test.each([
   [429, undefined, "The system is busy. Please wait a moment, then try again."],
   [503, undefined, "The system is paused for a safety check. Try again later."],
   [409, { code: "RUN_IN_PROGRESS" }, "A matching run is in progress. Try again in a few minutes."],
-  [500, undefined, "Something went wrong on our side. Nothing was changed. Try again."],
+  // A write that fails after the API may have committed is never "nothing was changed".
+  [
+    500,
+    undefined,
+    "We could not confirm whether this was saved. Check what is recorded before you try again.",
+  ],
 ])("a %s answer to the upload shows the shared message", async (status, body, text) => {
   const { api } = page({ "POST /uploads": json(status, body) });
   renderPage(<UploadPage api={api} lang="en" />);

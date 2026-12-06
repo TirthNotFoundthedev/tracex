@@ -957,11 +957,28 @@ test("a lost approve answer for a new setup code points to a new setup code too"
   expect(await screen.findByText(/may be approved already/)).toBeTruthy();
 });
 
+test("409 BUSY while approving a new user was rolled back: retry, no new-code line (D5 F4)", async () => {
+  seniorWith(
+    [createChange()],
+    new Response(JSON.stringify({ code: "BUSY", message_key: "error.busy" }), {
+      status: 409,
+      headers: { "Content-Type": "application/json", "Retry-After": "4" },
+    }),
+  );
+  await openChanges();
+  await approveFirst("Add user Sunil Rao");
+  await screen.findByText("The system is busy. Please wait a moment, then try again.");
+  expect(screen.getByText("Nothing was changed. Try again in 4 seconds.")).toBeTruthy();
+  expect(screen.queryByText(/may be approved already/)).toBeNull();
+  // The decision controls stay for the retry.
+  expect(screen.getByRole("button", { name: "Approve this change" })).toBeTruthy();
+});
+
 test("other changes and the known 409 answers do not get the new-code line", async () => {
   seniorWith([change()], json(500, { code: "BOOM" }));
   await openChanges();
   await approveFirst("Ravi Kumar: Supervisor to Senior officer");
-  await screen.findByText(/Something went wrong/);
+  await screen.findByText(/could not confirm whether this was saved/);
   expect(screen.queryByText(/may be approved already/)).toBeNull();
   cleanup();
   seniorWith([createChange()], json(409, { code: "CHANGE_HASH_STALE" }));
