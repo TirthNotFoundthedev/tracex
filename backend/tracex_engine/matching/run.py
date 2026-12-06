@@ -34,7 +34,7 @@ from tracex_engine.matching.evidence import (
     shared_identifier_items,
 )
 from tracex_engine.matching.explanation import evidence_json
-from tracex_engine.matching.flags import identifier_flags
+from tracex_engine.matching.flags import frequent_keys, identifier_flags
 from tracex_engine.matching.link_store import LinkStore
 from tracex_engine.matching.model import (
     ENGINE_ACTOR,
@@ -49,6 +49,7 @@ from tracex_engine.matching.model import (
     TransitionRecord,
 )
 from tracex_engine.matching.providers import EvidenceProvider
+from tracex_engine.normalize.facts import phones_transposed
 from tracex_engine.scoring import (
     RULESET_VERSION,
     Band,
@@ -121,11 +122,14 @@ class MatchRun:
             if e.state is LinkState.CONFIRMED and e.entity_type is EntityType.PERSON
         )
         id_found = identifier_candidates(corpus, scope)
-        party_found = party_candidates(corpus, scope)
+        transposed = _confirmed_transposed_phones(corpus, self.stored)
+        party_found = party_candidates(corpus, scope, transposed)
         id_pairs, party_pairs = id_found.pairs, party_found.pairs
+        skipped = 0
         for provider in self.providers:
             for x, y in provider.candidates(corpus):
                 self._add(canonical(x, y), scope, id_pairs, party_pairs)
+            skipped += getattr(provider, "skipped_blocks", 0)
         for edge in self.stored.values():
             if edge.state not in HUMAN_STATES:
                 self._add(edge.pair, scope, id_pairs, party_pairs)
@@ -142,11 +146,13 @@ class MatchRun:
         confirmed_pairs = frozenset(
             frozenset(p) for p, e in self.stored.items() if e.state is LinkState.CONFIRMED
         )
+        frequent = frequent_keys(corpus)
         self.ctx = Context(
             corpus,
             identifier_flags(corpus, confirmed),
             self.active.has,
             lambda x, y: frozenset((x, y)) in confirmed_pairs,
+            frequent,
         )
         for pairs in (id_pairs, party_pairs):
             scored = sorted((self._score(p) for p in pairs & pending), key=Scored.order)
@@ -162,7 +168,7 @@ class MatchRun:
             thresholds_version=self.thresholds.version,
             counts_by_state=dict(self.by_state),
             counts_by_band=dict(self.by_band),
-            oversized_block=id_found.oversized_block + party_found.oversized_block,
+            oversized_block=id_found.oversized_block + party_found.oversized_block + skipped,
             status=RunStatus.SUCCEEDED,
             created_by_state=dict(self.created),
         )
@@ -312,6 +318,19 @@ class MatchRun:
         )
         self.links.remove(edge.link_id)
         self.transitions.extend(records)
+
+
+def _confirmed_transposed_phones(corpus: Corpus, stored: dict[Pair, SameAsEdge]) -> frozenset[Pair]:
+    """Phone pairs a human CONFIRMED whose numbers are one adjacent swap apart: the only phone
+    pairs whose owners B3 proposes through the B2 key (spec section 2)."""
+    found = set()
+    for pair, edge in stored.items():
+        if edge.state is not LinkState.CONFIRMED or edge.entity_type is not EntityType.PHONE:
+            continue
+        a, b = (corpus.entities.get(x) for x in pair)
+        if a and b and phones_transposed(a.normalized, b.normalized):
+            found.add(pair)
+    return frozenset(found)
 
 
 # Gates an identifier pair may fail and still feed person evidence (ruleset 1.2).
