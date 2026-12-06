@@ -21,6 +21,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from tracex_engine.extract.entity_type import is_org_by_suffix
 from tracex_engine.extract.hedges import (
     FORBIDDEN_NAME_TOKENS,
     has_shared_wording,
@@ -83,8 +84,6 @@ from tracex_engine.extract.records import (
 )
 from tracex_engine.ingest import SourceRef
 from tracex_engine.normalize import (
-    DEV_ORG_SUFFIXES,
-    ORG_SUFFIXES,
     Value,
     normalize_account,
     normalize_ifsc,
@@ -366,21 +365,6 @@ def _cut_at_forbidden(sentence: str, start: int, end: int) -> int:
     return end
 
 
-def _is_org_by_suffix(raw: str) -> bool:
-    """True when the name ends in legal-suffix words that make it an organisation.
-
-    The suffix must be the trailing word(s): `Gupta Trading Co`, `Om Traders Pvt Ltd`. A single
-    suffix word after a single name word (`Ramesh Co`) or a leading one (`Pvt Ramesh Kumar`)
-    is a person's name. The caller rules out names that carry a person fact.
-    """
-    words = [w.strip(".,").lower() for w in raw.split()]
-    suffixes = ORG_SUFFIXES | DEV_ORG_SUFFIXES
-    run = 0
-    while run < len(words) and words[-1 - run] in suffixes:
-        run += 1
-    return run > 0 and (run >= 2 or len(words) - run >= 2)
-
-
 def _find_candidates(sentence: str, idents: list[_Ident]) -> list[_Candidate]:
     candidates: list[_Candidate] = []
     reserved = [(i.start, i.end) for i in idents]
@@ -388,7 +372,7 @@ def _find_candidates(sentence: str, idents: list[_Ident]) -> list[_Candidate]:
     def add(start: int, end: int, kind: str = "person") -> _Candidate | None:
         start, end = _trim(sentence, start, _cut_at_forbidden(sentence, start, end))
         raw = sentence[start:end]
-        if kind == "person" and _is_org_by_suffix(raw) and not PERSON_FACT.match(sentence, end):
+        if kind == "person" and is_org_by_suffix(raw) and not PERSON_FACT.match(sentence, end):
             kind = "org"
         if not raw or (normalize_org_name(raw) if kind == "org" else normalize_name(raw)) == "":
             return None
