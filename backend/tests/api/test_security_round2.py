@@ -111,7 +111,7 @@ def test_b1_a_junk_only_anchor_gates_everything_while_running_and_after_a_restar
         assert restarted.state.tracex.chain_ok is False
         assert client.get("/cases", headers=asha).status_code == 503
         login = client.post("/auth/login", json={"username": "asha", "password": "x"})
-        assert login.status_code == 503 and login.json()["code"] == "NOT_READY"
+        assert login.status_code == 401  # login is open in a pause; only seniors get in (D103)
 
 
 def test_b1_a_verify_that_raises_gates_while_running_and_after_a_restart(
@@ -155,7 +155,7 @@ def test_b1a_a_verify_that_never_ran_leaves_the_gate_shut(api: Api) -> None:
     app.state.tracex.reconciled.set()
     client = TestClient(app, raise_server_exceptions=False)
     assert app.state.tracex.chain_ok is None
-    for method, path in (("GET", "/cases"), ("GET", "/me"), ("POST", "/auth/login")):
+    for method, path in (("GET", "/cases"), ("GET", "/me")):
         response = client.request(method, path)
         assert response.status_code == 503, path
         assert response.json()["code"] == "NOT_READY"
@@ -469,4 +469,4 @@ def test_the_gate_body_matches_the_contract_on_every_gated_route(api: Api) -> No
             validate("SafetyPauseError", response.json())
             assert response.json() == {"code": "NOT_READY", "message_key": "error.not_ready"}
             checked += 1
-    assert checked == 47  # 49 before refresh and logout joined the exempt routes (X3)
+    assert checked == 46  # 49 before login, refresh and logout joined the exempt routes (X3)
