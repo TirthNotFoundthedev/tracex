@@ -263,9 +263,17 @@ class LinkMaps:
         return cls(entities, cases, documents)
 
 
-def cited_ranges(payload: dict[str, Any], maps: LinkMaps) -> list[tuple[str, str, int, int]]:
+class UnresolvedCitation(Exception):
+    """An explanation cites a case, file or line that Postgres does not hold. Saving the link
+    would narrow what an access grant can read, so the link is not saved."""
+
+
+def cited_ranges(
+    payload: dict[str, Any], maps: LinkMaps, conn: Conn
+) -> list[tuple[str, str, int, int]]:
     """(document id, case id, line_from, line_to) for every line the payload cites, with
-    consecutive lines merged. The engine names a document by its file name inside the case."""
+    consecutive lines merged. The engine names a document by its file name inside the case.
+    Every cited case, file and line must resolve, else `UnresolvedCitation`."""
     lines: dict[tuple[str, str], set[int]] = defaultdict(set)
     sources: list[dict[str, Any]] = [r["source"] for r in payload.get("records", [])]
     for tier in payload.get("support", []):
@@ -275,8 +283,20 @@ def cited_ranges(payload: dict[str, Any], maps: LinkMaps) -> list[tuple[str, str
         sources.extend(item.get("sources", []))
     for source in sources:
         doc = maps.documents.get((source["case_id"], source["document_id"]))
-        if doc is not None:
-            lines[(doc, source["case_id"])].add(int(source["line"]))
+        if doc is None or source["case_id"] not in maps.cases:
+            raise UnresolvedCitation(f"{source['case_id']}/{source['document_id']}")
+        lines[(doc, source["case_id"])].add(int(source["line"]))
+    for (doc, engine_case), numbers in lines.items():
+        held = {
+            r["line_no"]
+            for r in many(
+                conn,
+                "SELECT line_no FROM document_lines WHERE document_id = %s AND line_no = ANY(%s)",
+                (uuid.UUID(doc), sorted(numbers)),
+            )
+        }
+        if held != numbers:
+            raise UnresolvedCitation(f"{engine_case}/{doc} lines {sorted(numbers - held)}")
     ranges = []
     for (doc, engine_case), numbers in lines.items():
         ordered = sorted(numbers)
@@ -402,6 +422,7 @@ def _apply_link(
         return
     payload = matcher.explanation(edge.link_id)
     payload = need(payload)
+    ranges = cited_ranges(payload, maps, ctx.conn)  # every citation resolves before any write
     a, b = maps.entities[edge.entity_a_id], maps.entities[edge.entity_b_id]
     swapped = str(a["id"]) > str(b["id"])
     if swapped:
@@ -458,7 +479,7 @@ def _apply_link(
             ),
         )
         _audit_record(ctx, record, edge, case_a, case_b, a, b, previous_version, run_id)
-    refresh_cited_lines(ctx, edge.link_id, payload, maps)
+    refresh_cited_lines(ctx, edge.link_id, ranges)
     close_grants_if_needed(ctx, edge.link_id, edge.state.value, case_a, case_b)
 
 
@@ -548,9 +569,9 @@ def mark_withdrawn(ctx: "Ctx", row: Row, run_id: str | None, at: datetime) -> No
     )
 
 
-def refresh_cited_lines(ctx: "Ctx", link_id: str, payload: dict[str, Any], maps: LinkMaps) -> None:
+def refresh_cited_lines(ctx: "Ctx", link_id: str, ranges: list[tuple[str, str, int, int]]) -> None:
     ctx.conn.execute("DELETE FROM link_cited_lines WHERE link_id = %s", (uuid.UUID(link_id),))
-    for doc, _case, line_from, line_to in cited_ranges(payload, maps):
+    for doc, _case, line_from, line_to in ranges:
         ctx.conn.execute(
             "INSERT INTO link_cited_lines (link_id, document_id, line_from, line_to) "
             "VALUES (%s, %s, %s, %s) ON CONFLICT DO NOTHING",
