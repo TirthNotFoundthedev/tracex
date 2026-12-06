@@ -219,6 +219,40 @@ def outbox_pending(conn: Conn) -> bool:
     return row is not None
 
 
+ADMISSION_LOCK_KEY = 7_204_002  # pg_advisory_xact_lock key shared by run and decision admission
+RUN_LOCK_CLASS = 7_204_003  # pg_advisory_lock class; the object is the run id's hash
+
+
+def lock_admission(conn: Conn) -> None:
+    """Serialise the two ways into the engine: starting a run and queueing a decision. Held to the
+    commit, so a decision cannot pass its RUNNING check and then queue behind a run that has
+    already checked for an empty outbox."""
+    conn.execute("SELECT pg_advisory_xact_lock(%s)", (ADMISSION_LOCK_KEY,))
+
+
+def own_run(conn: Conn, run_id: str) -> None:
+    """Take the session lock that says this process is still running `run_id`. It outlives
+    commits and rollbacks and vanishes with the connection, so a dead owner is detectable."""
+    conn.execute("SELECT pg_advisory_lock(%s, hashtext(%s))", (RUN_LOCK_CLASS, run_id))
+
+
+def release_run(conn: Conn, run_id: str) -> None:
+    conn.execute("SELECT pg_advisory_unlock(%s, hashtext(%s))", (RUN_LOCK_CLASS, run_id))
+
+
+def run_is_owned_elsewhere(conn: Conn, run_id: str) -> bool:
+    """True when a live connection holds the ownership lock of `run_id`."""
+    row = one(
+        conn,
+        "SELECT pg_try_advisory_lock(%s, hashtext(%s)) AS got",
+        (RUN_LOCK_CLASS, run_id),
+    )
+    if row is not None and row["got"]:
+        release_run(conn, run_id)
+        return False
+    return True
+
+
 def run_in_progress(conn: Conn) -> bool:
     return one(conn, "SELECT 1 AS x FROM match_runs WHERE status = 'RUNNING' LIMIT 1") is not None
 
@@ -681,6 +715,7 @@ def interrupt_stale_runs(ctx: "Ctx") -> int:
     """A run still RUNNING when the process starts belongs to a process that died: fail it, or
     run_in_progress would refuse every new run for good."""
     stale = many(ctx.conn, "SELECT id, thresholds_version FROM match_runs WHERE status = 'RUNNING'")
+    stale = [run for run in stale if not run_is_owned_elsewhere(ctx.conn, str(run["id"]))]
     for run in stale:
         ctx.conn.execute(
             "UPDATE match_runs SET status = 'FAILED', error_code = 'INTERRUPTED', "
