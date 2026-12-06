@@ -172,7 +172,7 @@ def ingest_case(
     case_id = str(case["id"])
     records = extract_case(case["engine_case_id"], case_files(conn, case_id))
     prior = engine.graphs.read_case(case["engine_case_id"])
-    graph = build_case_graph(records, prior=prior)
+    graph = build_case_graph(records, prior=prior, committed=_mirror_entities(conn, case))
     _mirror_graph(conn, case, graph)
     conn.commit()
     if on_committed:
@@ -190,6 +190,22 @@ def unreadable_files(records: CaseRecords) -> set[str]:
     gave |= {r.source.file for r in records.bank_rows}
     gave |= {a.holder.source.file for a in records.attributions}
     return {e.source.file for e in records.errors} - gave
+
+
+def _mirror_entities(conn: Conn, case: Row) -> dict[int, tuple[str, str]]:
+    """Every entity the mirror holds for the case, published or not: ordinal -> (type, value)."""
+    rows = many(
+        conn,
+        "SELECT engine_entity_id, type, normalized_value FROM entities WHERE case_id = %s",
+        (case["id"],),
+    )
+    return {
+        int(str(r["engine_entity_id"]).rsplit(":", 1)[1]): (
+            str(r["type"]),
+            str(r["normalized_value"]),
+        )
+        for r in rows
+    }
 
 
 def _mirror_graph(conn: Conn, case: Row, graph: CaseGraph) -> None:
