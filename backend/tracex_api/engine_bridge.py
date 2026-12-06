@@ -33,6 +33,7 @@ from tracex_engine.graph import (
     Neo4jCaseGraphStore,
     build_case_graph,
 )
+from tracex_engine.graph.builder import Provenance
 from tracex_engine.matching import (
     DecisionError,
     HistoryEntry,
@@ -192,20 +193,25 @@ def unreadable_files(records: CaseRecords) -> set[str]:
     return {e.source.file for e in records.errors} - gave
 
 
-def _mirror_entities(conn: Conn, case: Row) -> dict[int, tuple[str, str]]:
-    """Every entity the mirror holds for the case, published or not: ordinal -> (type, value)."""
+def _mirror_entities(conn: Conn, case: Row) -> dict[int, Provenance]:
+    """Every entity the mirror holds for the case, published or not: ordinal -> what it holds."""
     rows = many(
         conn,
-        "SELECT engine_entity_id, type, normalized_value FROM entities WHERE case_id = %s",
+        "SELECT e.engine_entity_id, e.type, d.file_name, m.line FROM entities e "
+        "LEFT JOIN entity_mentions m ON m.entity_id = e.id "
+        "LEFT JOIN documents d ON d.id = m.document_id "
+        "WHERE e.case_id = %s",
         (case["id"],),
     )
-    return {
-        int(str(r["engine_entity_id"]).rsplit(":", 1)[1]): (
-            str(r["type"]),
-            str(r["normalized_value"]),
-        )
-        for r in rows
-    }
+    kind: dict[int, str] = {}
+    held: dict[int, set[tuple[str, int]]] = defaultdict(set)
+    for r in rows:
+        ordinal = int(str(r["engine_entity_id"]).rsplit(":", 1)[1])
+        kind[ordinal] = str(r["type"])
+        held.setdefault(ordinal, set())
+        if r["file_name"] is not None:
+            held[ordinal].add((str(r["file_name"]), int(r["line"])))
+    return {ordinal: (kind[ordinal], frozenset(held[ordinal])) for ordinal in kind}
 
 
 def _mirror_graph(conn: Conn, case: Row, graph: CaseGraph) -> None:

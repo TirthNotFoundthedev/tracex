@@ -370,3 +370,90 @@ def test_an_ordinal_committed_to_the_mirror_is_never_handed_out_again(
     assert all(held[key] == value for key, value in names.items())  # no id names two entities
     dev = next(key for key, (_, value) in names.items() if value == "9000066666")
     assert dev not in orphans  # the new entity did not take an orphan's ordinal
+
+
+def two_ram_kumars() -> tuple[str, str]:
+    return (
+        "The accused Ram Kumar, aged 30, mobile 9000011111.",
+        "The accused Ram Kumar, aged 50, mobile 9000022222.",
+    )
+
+
+def test_a_stuck_batch_of_two_same_name_people_keeps_them_apart(
+    api: Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Entities are never merged: a retry gives each stuck person the id the mirror holds."""
+    original = type(api.engine.graphs).write_case
+
+    def refuse(self: Any, graph: Any) -> None:
+        raise RuntimeError("neo4j down")
+
+    monkeypatch.setattr(type(api.engine.graphs), "write_case", refuse)
+    upload_case(api, "C-777", "Rivergate", case_notes("C-777", *two_ram_kumars()))
+    held = mirror(api)
+    assert len(held) >= 2  # the stuck batch committed both people
+
+    monkeypatch.setattr(type(api.engine.graphs), "write_case", original)
+    upload_case(
+        api,
+        "C-777",
+        "Rivergate",
+        notes_named("C-777", "notes-02.txt", "Number 9000055555 is used by Amit Verma."),
+    )
+
+    names, after = engine_names(api), mirror(api)
+    assert {b["status"] for b in batches(api).values()} == {"DONE"}
+    assert all(after[key] == value for key, value in names.items())
+    with api.owner() as conn:
+        rows = conn.execute(
+            "SELECT e.engine_entity_id AS id, array_agg(m.line ORDER BY m.line) AS lines "
+            "FROM entities e JOIN entity_mentions m ON m.entity_id = e.id "
+            "WHERE e.normalized_value = 'ram kumar' GROUP BY e.engine_entity_id"
+        ).fetchall()
+    assert len(rows) == 2 and all(len(r["lines"]) == 1 for r in rows)  # never one merged row
+    for key in held:  # an id the stuck batch held still names the same person
+        assert after[key] == held[key]
+
+
+def test_an_orphan_is_not_reclaimed_by_a_different_same_name_person(
+    api: Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    upload_case(api, "C-777", "Rivergate", case_notes("C-777", *PEOPLE))
+    original = type(api.engine.graphs).write_case
+
+    def refuse(self: Any, graph: Any) -> None:
+        raise RuntimeError("neo4j down")
+
+    monkeypatch.setattr(type(api.engine.graphs), "write_case", refuse)
+    stuck = "Number 9000055555 is used by Amit Verma, aged 30."
+    upload_case(api, "C-777", "Rivergate", notes_named("C-777", "notes-02.txt", stuck))
+    monkeypatch.setattr(type(api.engine.graphs), "write_case", original)
+    orphans = mirror(api).keys() - engine_names(api).keys()
+    assert orphans
+
+    upload_case(  # an alias joins the stuck person to a published one: their row is an orphan
+        api,
+        "C-777",
+        "Rivergate",
+        notes_named(
+            "C-777", "notes-03.txt", "Number 9000055555 is used by Amit Verma, aged 30 urf Kalu."
+        ),
+    )
+    upload_case(  # a different Amit Verma, thirty years older
+        api,
+        "C-777",
+        "Rivergate",
+        notes_named("C-777", "notes-04.txt", "Number 9000077777 is used by Amit Verma, aged 60."),
+    )
+    names, held = engine_names(api), mirror(api)
+    assert {b["status"] for b in batches(api).values()} == {"DONE"}
+    assert all(held[key] == value for key, value in names.items())
+    new = next(key for key, (_, value) in names.items() if value == "9000077777")
+    assert new not in orphans  # the new person did not take an orphan's id
+    with api.owner() as conn:
+        rows = conn.execute(
+            "SELECT e.engine_entity_id AS id, count(*) AS n FROM entities e "
+            "JOIN entity_mentions m ON m.entity_id = e.id GROUP BY e.engine_entity_id"
+        ).fetchall()
+    sixty = [r for r in rows if r["id"] in orphans]
+    assert all(r["n"] == 1 for r in sixty)  # no orphan gained the new person's mentions
