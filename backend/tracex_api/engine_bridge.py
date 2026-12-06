@@ -715,7 +715,9 @@ def interrupt_stale_runs(ctx: "Ctx") -> int:
     """A run still RUNNING when the process starts belongs to a process that died: fail it, or
     run_in_progress would refuse every new run for good."""
     stale = many(ctx.conn, "SELECT id, thresholds_version FROM match_runs WHERE status = 'RUNNING'")
-    stale = [run for run in stale if not run_is_owned_elsewhere(ctx.conn, str(run["id"]))]
+    dead = [run for run in stale if not run_is_owned_elsewhere(ctx.conn, str(run["id"]))]
+    ctx.state.live_runs_skipped = len(stale) - len(dead)
+    stale = dead
     for run in stale:
         ctx.conn.execute(
             "UPDATE match_runs SET status = 'FAILED', error_code = 'INTERRUPTED', "
@@ -750,7 +752,10 @@ def reconcile(ctx: "Ctx") -> dict[str, int]:
         # Only the first sweep after process start: a RUNNING run seen later is a live one.
         counts["interrupted"] = interrupt_stale_runs(ctx)
         ctx.commit()
-        ctx.state.stale_runs_handled = True
+        # A RUNNING run whose owner lock is held was skipped as alive. Its owner may die later in
+        # this same process, so the next sweep looks again; once nothing is skipped, the first-
+        # sweep rule holds (a RUNNING run seen after that has an owner, or is not ours to fail).
+        ctx.state.stale_runs_handled = ctx.state.live_runs_skipped == 0
     known_decisions = {
         str(r["decision_id"]) for r in many(conn, "SELECT decision_id FROM decision_outbox")
     }
