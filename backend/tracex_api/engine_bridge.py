@@ -623,14 +623,59 @@ class DecisionOutcome:
     note: str = ""
 
 
+DELIVERY_LOCK_CLASS = 7_204_004  # pg_advisory_lock class; the object is the link id's hash
+
+
 def send_decision(state: "AppState", conn: Conn, decision_id: str) -> DecisionOutcome:
-    """Call the engine for one outbox row (idempotent on `decision_id`) and acknowledge it.
-    Any of the four engine answer codes is divergence: alerted, left unacknowledged."""
+    """Deliver the decision's link, oldest decision first, and report whether this decision is
+    acknowledged afterwards. A decision never overtakes an earlier undelivered one on its link."""
     row = one(
         conn, "SELECT * FROM decision_outbox WHERE decision_id = %s", (uuid.UUID(decision_id),)
     )
     if row is None or row["acked_at"] is not None:
         return DecisionOutcome(True)
+    deliver_link(state, conn, str(row["link_id"]))
+    again = one(
+        conn,
+        "SELECT acked_at FROM decision_outbox WHERE decision_id = %s",
+        (uuid.UUID(decision_id),),
+    )
+    if again is None or again["acked_at"] is not None:
+        return DecisionOutcome(True)
+    return DecisionOutcome(False, "UNDELIVERED")
+
+
+def deliver_link(state: "AppState", conn: Conn, link_id: str) -> bool:
+    """Send a link's unacknowledged decisions in `link_history` order (the order they were
+    committed under the link's row lock) and stop at the first that fails, so a later decision
+    never reaches the engine before an earlier one. A session lock per link keeps two workers
+    from delivering the same link at once. True when nothing is left to send for the link."""
+    key = (DELIVERY_LOCK_CLASS, link_id)
+    got = one(conn, "SELECT pg_try_advisory_lock(%s, hashtext(%s)) AS got", key)
+    if got is None or not got["got"]:
+        return False
+    try:
+        while True:
+            row = one(
+                conn,
+                "SELECT o.* FROM decision_outbox o "
+                "LEFT JOIN link_history h ON h.decision_id = o.decision_id "
+                "WHERE o.link_id = %s AND o.acked_at IS NULL "
+                "ORDER BY h.id NULLS LAST, o.created_at LIMIT 1",
+                (uuid.UUID(link_id),),
+            )
+            if row is None:
+                return True
+            if not _deliver_row(state, conn, row).ok:
+                return False
+    finally:
+        conn.execute("SELECT pg_advisory_unlock(%s, hashtext(%s))", key)
+
+
+def _deliver_row(state: "AppState", conn: Conn, row: Row) -> DecisionOutcome:
+    """Call the engine for one outbox row (idempotent on `decision_id`) and acknowledge it.
+    Any of the four engine answer codes is divergence: alerted, left unacknowledged."""
+    decision_id = str(row["decision_id"])
     engine = state.engine
     link_id = str(row["link_id"])
     try:
@@ -667,12 +712,14 @@ def send_decision(state: "AppState", conn: Conn, decision_id: str) -> DecisionOu
 
 
 def replay_outbox(state: "AppState", conn: Conn) -> int:
-    """One retry of every unacknowledged decision, oldest first. Returns how many cleared."""
+    """One retry of every link with an unacknowledged decision. Returns how many links cleared."""
     cleared = 0
     for pending in many(
-        conn, "SELECT decision_id FROM decision_outbox WHERE acked_at IS NULL ORDER BY created_at"
+        conn,
+        "SELECT link_id FROM decision_outbox WHERE acked_at IS NULL "
+        "GROUP BY link_id ORDER BY min(created_at)",
     ):
-        if send_decision(state, conn, str(pending["decision_id"])).ok:
+        if deliver_link(state, conn, str(pending["link_id"])):
             cleared += 1
     return cleared
 
