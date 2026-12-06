@@ -23,3 +23,5 @@ Each fix PR gets one Sonnet review. Merges need the owner's OK by PR number, thr
 - Moved to G7 (shared client): send `X-Acting-User` and handle 409 `ACTOR_MISMATCH` (#138), regenerate `schema.d.ts` after the contract PRs; `expected_revision` on decisions + reload on STATE_MISMATCH (FRONT-codex X2, needs contract + schema).
 - Moved to G8 (admin): badge-only queue reads write audit rows (FRONT-codex X13); partial-row intake errors and new batch codes `ENTITY_ID_CONFLICT`, `UNREADABLE_FILE` need wording (G1); stuck-outbox error code (BACK-sonnet X3).
 - Moved to G5 (engine): matcher must cite the facts it used (BACK-codex X11 matcher half); D2 F6 millisecond compare-and-set.
+- Backlog from G3 reviews: `close_grant` audits when 0 rows moved (return early on rowcount != 1); reconcile-only retry of skipped edges (#143); flaky `packages/ui` `lint-rules.test.ts` cold-start timeout on main (G6).
+- Approved so far: #130, #133, #136, #137, #139, #140, #141, #142, #143, #144.
