@@ -37,6 +37,12 @@ def first_case(api: Api) -> str:
     return str(row["engine_case_id"])
 
 
+def engine_names(api: Api) -> dict[str, tuple[str, str]]:
+    graph = api.engine.graphs.read_case(first_case(api))
+    assert graph
+    return {e.entity_id: (e.type.value, e.normalized) for e in graph.entities}
+
+
 def notes_named(case: str, name: str, *lines: str) -> dict[str, str]:
     return {name: case_notes(case, *lines)["notes.txt"]}
 
@@ -55,6 +61,7 @@ def test_a_later_file_that_sorts_first_keeps_the_ids_officers_already_see(api: A
 
     after = mirror(api)
     assert before.items() <= after.items()
+    assert after == engine_names(api)  # Postgres and the engine name the same people
     assert len(after) == len(before) + 2
     assert {b["status"] for b in batches(api).values()} == {"DONE"}
 
@@ -133,10 +140,7 @@ def test_a_failed_mirror_publishes_no_graph(api: Api, monkeypatch: pytest.Monkey
     upload_case(api, "C-777", "Rivergate", case_notes("C-777", *PEOPLE))
 
     assert batches(api)["notes.txt"]["status"] == "FAILED"
-    with api.owner() as conn:
-        engine_case = str(
-            conn.execute("SELECT engine_case_id FROM cases").fetchone()["engine_case_id"]
-        )  # type: ignore[index]
+    engine_case = first_case(api)
     assert api.engine.graphs.read_case(engine_case) is None
 
 
