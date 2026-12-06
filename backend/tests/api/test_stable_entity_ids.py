@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from tests.api.conftest import Api, case_notes, upload_case
-from tracex_api.engine_bridge import ingest_case
+from tracex_api.engine_bridge import ingest_case, unreadable_files
 
 PEOPLE = (
     "Number 9000022310 is used by Kalu.",
@@ -171,3 +171,109 @@ def test_a_file_the_reader_could_not_use_fails_instead_of_looking_done(api: Api)
     assert shown["cdr.csv"]["status"] == "FAILED"
     assert shown["cdr.csv"]["error_code"] == "UNREADABLE_FILE"
     assert shown["notes.txt"]["status"] == "DONE"
+
+
+def fail_after_graph_write(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The first publish writes the graph, then fails before Postgres commits."""
+    calls: list[int] = []
+
+    def flaky(records: Any) -> Any:
+        if not calls:
+            calls.append(1)
+            raise RuntimeError("postgres commit failed")
+        return unreadable_files(records)
+
+    monkeypatch.setattr("tracex_api.routers.admin.unreadable_files", flaky)
+
+
+def test_a_commit_failure_after_the_graph_write_does_not_wedge_the_case(
+    api: Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    upload_case(api, "C-777", "Rivergate", case_notes("C-777", *PEOPLE))
+    fail_after_graph_write(monkeypatch)
+    upload_case(
+        api,
+        "C-777",
+        "Rivergate",
+        notes_named("C-777", "notes-02.txt", "Number 9000055555 is used by Amit Verma."),
+    )
+    assert engine_names(api).keys() > mirror(api).keys()  # the graph is ahead of Postgres
+    assert batches(api)["notes-02.txt"]["status"] == "READING"  # not FAILED, not ready
+
+    upload_case(
+        api,
+        "C-777",
+        "Rivergate",
+        notes_named("C-777", "notes-03.txt", "Number 9000066666 is used by Dev Anand."),
+    )
+
+    shown = batches(api)
+    assert {b["status"] for b in shown.values()} == {"DONE"}  # the stuck batch is published too
+    assert mirror(api) == engine_names(api)
+    values = {value for _, value in mirror(api).values()}
+    assert {"9000055555", "9000066666"} <= values
+
+
+def test_a_run_in_the_window_before_the_repair_names_no_unmirrored_entity(
+    api: Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    upload_case(api, "C-777", "Rivergate", case_notes("C-777", *PEOPLE))
+    fail_after_graph_write(monkeypatch)
+    upload_case(
+        api,
+        "C-777",
+        "Rivergate",
+        notes_named("C-777", "notes-02.txt", "Number 9000055555 is used by Amit Verma."),
+    )
+    stuck = batches(api)["notes-02.txt"]
+    assert stuck["status"] == "READING"
+
+    refused = api.post("hari", "/matching/runs", {"batch_ids": [stuck["batch_id"]]})
+    assert refused.status_code == 422, refused.text
+    assert api.post("hari", "/matching/runs", {}).status_code in (202, 409)
+
+    with api.owner() as conn:
+        orphans = conn.execute(
+            "SELECT count(*) AS n FROM links l JOIN entities e ON e.id IN (l.entity_a_id, "
+            "l.entity_b_id) WHERE e.engine_entity_id = ANY(%s)",
+            (sorted(engine_names(api).keys() - mirror(api).keys()),),
+        ).fetchone()
+    assert orphans is not None and orphans["n"] == 0
+
+
+def test_a_failed_file_can_be_uploaded_again_under_its_name(api: Api) -> None:
+    upload_case(api, "C-777", "Rivergate", case_notes("C-777", *PEOPLE))
+    upload_case(
+        api,
+        "C-777",
+        "Rivergate",
+        notes_named(
+            "C-777", "notes-02.txt", "Number 9000044444 is used by Ramesh Kasana urf Kalu."
+        ),
+    )
+    assert batches(api)["notes-02.txt"]["error_code"] == "ENTITY_ID_CONFLICT"
+
+    upload_case(
+        api,
+        "C-777",
+        "Rivergate",
+        notes_named("C-777", "notes-02.txt", "Number 9000055555 is used by Amit Verma."),
+    )
+
+    names = [
+        b for b in api.get("hari", "/uploads").json()["items"] if b["file_name"] == "notes-02.txt"
+    ]
+    assert sorted(b["status"] for b in names) == ["DONE", "FAILED"]
+    assert "9000055555" in {value for _, value in mirror(api).values()}
+    assert mirror(api) == engine_names(api)
+
+    again = upload_case(
+        api,
+        "C-777",
+        "Rivergate",
+        notes_named("C-777", "notes-02.txt", "Number 9000077777 is used by Sita Rao."),
+    )
+    assert again[0]["status"] != "DONE"
+    assert {b["error_code"] for b in api.get("hari", "/uploads").json()["items"]} >= {
+        "DUPLICATE_FILE"
+    }

@@ -97,28 +97,53 @@ def _process_batches(state: AppState, case_id: str, payloads: list[tuple[str, st
 def _publish_case(
     state: AppState, conn: Any, case_id: str, stored: list[tuple[uuid.UUID, str]]
 ) -> None:
+    """Publish the case: mirror, graph, then DONE, all under the publish lock.
+
+    The batches that publish are every READING batch of the case that has a document, not only
+    this upload's: one whose graph was written but whose commit then failed is still READING,
+    and its document is still in the case, so this build carries its mentions and finishes it.
+    """
     case = need(one(conn, "SELECT * FROM cases WHERE id = %s", (uuid.UUID(case_id),)))
-    keys = [key for key, _ in stored]
+    graph_written = False
+    pending: list[tuple[uuid.UUID, str]] = []
     with publishing(conn):
         try:
+            pending = _reading_batches(conn, case_id)
             records = ingest_case(conn, state.engine, case)
-            names = {name for _, name in stored}
+            graph_written = True
+            names = {name for _, name in pending}
             unreadable = unreadable_files(records) & names
-            readable = [key for key, name in stored if name not in unreadable]
+            readable = [key for key, name in pending if name not in unreadable]
             conn.execute(
                 "UPDATE upload_batches SET status = 'DONE', document_count = 1 WHERE id = ANY(%s)",
                 (readable,),
             )
             _fail_batches(
-                conn, [key for key, name in stored if name in unreadable], "UNREADABLE_FILE"
+                conn, [key for key, name in pending if name in unreadable], "UNREADABLE_FILE"
             )
             conn.commit()
         except Exception as error:
             conn.rollback()
             logger.exception("case ingest failed")
+            if graph_written:
+                # The graph holds these files' mentions, Postgres lost its mirror. Failing the
+                # batches would drop their documents from the next build and wedge the case.
+                # They stay READING (not ready for a run) and the next upload publishes them.
+                return
             code = "ENTITY_ID_CONFLICT" if isinstance(error, EntityIdConflict) else "INGEST_ERROR"
+            keys = [key for key, _ in pending] or [key for key, _ in stored]
             _fail_batches(conn, keys, code)
             conn.commit()
+
+
+def _reading_batches(conn: Any, case_id: str) -> list[tuple[uuid.UUID, str]]:
+    rows = many(
+        conn,
+        "SELECT b.id, d.file_name FROM upload_batches b JOIN documents d ON d.batch_id = b.id "
+        "WHERE d.case_id = %s AND b.status = 'READING'",
+        (uuid.UUID(case_id),),
+    )
+    return [(r["id"], r["file_name"]) for r in rows]
 
 
 def _fail_batches(conn: Any, keys: list[uuid.UUID], error_code: str) -> None:
@@ -145,9 +170,12 @@ def _store_document(
         text = data.decode("utf-8")
     except UnicodeDecodeError:
         return "NOT_UTF8"
+    # Held until the caller's commit, so two uploads of one name cannot both pass the check.
+    conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"documents:{case_id}",))
     existing = one(
         conn,
-        "SELECT 1 AS x FROM documents WHERE case_id = %s AND file_name = %s",
+        "SELECT 1 AS x FROM documents d JOIN upload_batches b ON b.id = d.batch_id "
+        "WHERE d.case_id = %s AND d.file_name = %s AND b.status <> 'FAILED'",
         (uuid.UUID(case_id), file_name),
     )
     if existing:
