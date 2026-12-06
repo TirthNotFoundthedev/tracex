@@ -1,8 +1,17 @@
-import { Button, EmptyState, Loading, Message, Pager, Select, Table, TextField } from "@tracex/ui";
+import {
+  Button,
+  EmptyState,
+  Loading,
+  Message,
+  Pager,
+  Select,
+  Table,
+  TextField,
+  type ApiResult,
+} from "@tracex/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { AdminApi } from "../api";
-import type { ApiResult } from "@tracex/ui";
 import type { FailureResult } from "../api/resultKeys";
 import type { components } from "../api/schema";
 import { FailureView } from "../components/FailureView";
@@ -183,7 +192,9 @@ const roleName = (role: unknown, lang: Language): string =>
 
 /** Failures that end the decision: the request or change is gone or already changed. */
 const isFinal = (failure: FailureResult | undefined) =>
-  failure?.kind === "notFound" || failure?.kind === "conflict";
+  failure?.kind === "notFound" ||
+  failure?.kind === "conflict" ||
+  failure?.kind === "outcomeUnknown";
 
 // ---------------------------------------------------------------- access requests
 
@@ -816,8 +827,7 @@ function ChangeFailure({
   const maybeApproved =
     approving &&
     (kind === "USER_CREATE" || kind === "SETUP_REISSUE") &&
-    (result.kind === "networkError" ||
-      result.kind === "serverError" ||
+    (result.kind === "outcomeUnknown" ||
       (result.kind === "conflict" && !known.includes(result.code ?? "")));
   if (maybeApproved) {
     return (

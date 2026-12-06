@@ -1,8 +1,17 @@
-import { Badge, Button, Checkbox, Loading, Message, Select, Table, TextField } from "@tracex/ui";
+import {
+  Badge,
+  Button,
+  Checkbox,
+  Loading,
+  Message,
+  Select,
+  Table,
+  TextField,
+  type ApiResult,
+} from "@tracex/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type { AdminApi } from "../api";
-import type { ApiResult } from "@tracex/ui";
 import type { FailureResult } from "../api/resultKeys";
 import type { components } from "../api/schema";
 import { FailureView } from "../components/FailureView";

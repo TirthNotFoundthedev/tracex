@@ -19,7 +19,13 @@ export type ApiResult<T> =
   | { kind: "notFound" }
   | { kind: "notAllowed" }
   | { kind: "tryAgainShortly" }
-  | { kind: "busy" }
+  /** 409 BUSY: the write was rolled back, nothing changed. `retryAfterSeconds` is the API's `Retry-After`. */
+  | { kind: "busy"; retryAfterSeconds?: number }
+  /**
+   * A write whose answer was lost (no response, an unreadable success, a 500/502/504): the API may or may not
+   * have recorded it. Never worded as "nothing was changed". Reload the record before another write.
+   */
+  | { kind: "outcomeUnknown" }
   | { kind: "conflict"; code: string | undefined }
   | { kind: "invalid"; fieldErrors: FieldError[] }
   | { kind: "tooManyAttempts" }
@@ -60,11 +66,19 @@ async function readError(response: Response): Promise<ApiError | undefined> {
  * but the role or the grant does not allow the action. 409 `ACTOR_MISMATCH` means another tab signed in as
  * someone else.
  */
-export async function toResult<T>(response: Response): Promise<HttpResult<T>> {
+export async function toResult<T>(
+  response: Response,
+  options: { write?: boolean } = {},
+): Promise<HttpResult<T>> {
   const status = response.status;
   if (status >= 200 && status < 300) {
     if (status === 204) return { kind: "ok", data: undefined as T };
-    return { kind: "ok", data: (await response.json()) as T };
+    try {
+      return { kind: "ok", data: (await response.json()) as T };
+    } catch {
+      // The write was accepted; only the answer is unreadable. A read has nothing to report.
+      return options.write ? { kind: "outcomeUnknown" } : { kind: "serverError" };
+    }
   }
   if (status === 401) return { kind: "unauthorized" };
   if (status === 403) return { kind: "notAllowed" };
@@ -75,7 +89,12 @@ export async function toResult<T>(response: Response): Promise<HttpResult<T>> {
   if (status === 409) {
     const error = await readError(response);
     if (error?.code === "RUN_IN_PROGRESS") return { kind: "tryAgainShortly" };
-    if (error?.code === "BUSY") return { kind: "busy" };
+    if (error?.code === "BUSY") {
+      const seconds = retryAfterSeconds(response);
+      return seconds === undefined
+        ? { kind: "busy" }
+        : { kind: "busy", retryAfterSeconds: seconds };
+    }
     if (error?.code === ERROR_ACTOR_MISMATCH) return { kind: "signedInElsewhere" };
     return { kind: "conflict", code: error?.code };
   }
@@ -83,7 +102,15 @@ export async function toResult<T>(response: Response): Promise<HttpResult<T>> {
     const error = await readError(response);
     return { kind: "invalid", fieldErrors: error?.field_errors ?? [] };
   }
+  // After the API commits it can still fail while answering, so a failed write may have been recorded.
+  if (options.write && status >= 500) return { kind: "outcomeUnknown" };
   return { kind: "serverError" };
+}
+
+/** `Retry-After` as whole seconds (the API sends a number, never a date). */
+function retryAfterSeconds(response: Response): number | undefined {
+  const value = Number(response.headers.get("Retry-After"));
+  return Number.isInteger(value) && value > 0 ? value : undefined;
 }
 
 export interface SendOptions {
@@ -93,6 +120,8 @@ export interface SendOptions {
   /** The signed-in user id, sent as `X-Acting-User` with the access token. */
   actingUser?: string;
   body?: unknown;
+  /** True for a write: a lost answer is then `outcomeUnknown`, not a plain network or server error. */
+  write?: boolean;
 }
 
 export async function send<T>(fetchImpl: FetchLike, options: SendOptions): Promise<HttpResult<T>> {
@@ -116,11 +145,11 @@ export async function send<T>(fetchImpl: FetchLike, options: SendOptions): Promi
       cache: "no-store",
     });
   } catch {
-    return { kind: "networkError" };
+    return options.write ? { kind: "outcomeUnknown" } : { kind: "networkError" };
   }
   try {
-    return await toResult<T>(response);
+    return await toResult<T>(response, options.write ? { write: true } : {});
   } catch {
-    return { kind: "serverError" };
+    return options.write ? { kind: "outcomeUnknown" } : { kind: "serverError" };
   }
 }
