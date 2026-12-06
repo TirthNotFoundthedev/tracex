@@ -300,9 +300,8 @@ def verify_chain(ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]:
         except Exception:
             logger.exception("audit verify failed; treating the chain as BROKEN")
             result = None
-        ok = result is not None and result.ok
-        record_chain(ctx.state, ok)
-        if result is not None and result.ok:
+        ok = record_chain(ctx.state, result is not None and result.ok, result)
+        if ok and result is not None:
             audit.anchor_checked(path, result)
     bad = result.first_bad_seq if result is not None else None
     head = one(ctx.conn, "SELECT max(seq) AS m FROM audit_log")
