@@ -22,6 +22,7 @@ from tracex_api.context import (
     authed_ctx,
     endpoint,
     iso,
+    load_principal,
 )
 from tracex_api.db import Row, many, need, one
 from tracex_api.errors import ApiError, invalid
@@ -47,6 +48,7 @@ KINDS = (
     "SETUP_REISSUE",
 )
 INTERNAL_KEYS = ("coverage_rows", "case_id")
+APPROVAL_LOCK_KEY = 0x74726163655F6368  # one advisory lock key for every change approval
 DISTRICT_ROLES = ("JUNIOR", "INVESTIGATOR", "SUPERVISOR")
 
 # Closed allow-lists (D51, D35): the stored, shown and applied value is built only from these keys.
@@ -598,6 +600,18 @@ def get_change(change_id: str, ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]
     return change_out(ctx, c)
 
 
+def _take_approval_turn(ctx: Ctx) -> None:
+    """Approvals take turns: the lock is held until this request commits, so the approver's own
+    standing, the subject's current scope, `old_value` and the remaining coverage are all checked
+    against what the previous approval left. Without it two seniors could each approve the
+    disabling of the other, both seeing the other as still active."""
+    ctx.conn.execute("SELECT pg_advisory_xact_lock(%s)", (APPROVAL_LOCK_KEY,))
+    me = one(ctx.conn, "SELECT * FROM users WHERE id = %s", (uuid.UUID(ctx.me.user_id),))
+    if me is None or not me["active"] or me["role"] != "SENIOR":
+        raise ctx.forbidden(None, None)
+    ctx.principal = load_principal(ctx, me, ctx.me.sid)
+
+
 def _decidable(ctx: Ctx, change_id: str) -> Row:
     c = _change(ctx, change_id)
     if c is None or not approver_sees(ctx, c):
@@ -676,6 +690,7 @@ def _close_holder_grants(ctx: Ctx, user_id: Any) -> None:
     audit_event="CHANGE_APPROVED",
 )
 def approve_change(change_id: str, ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]:
+    _take_approval_turn(ctx)
     c = _decidable(ctx, change_id)
     if c["state"] != "PENDING":
         raise ApiError("NOT_PENDING")
