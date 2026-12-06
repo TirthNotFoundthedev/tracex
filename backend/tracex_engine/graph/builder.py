@@ -30,20 +30,23 @@ from tracex_engine.ingest import BankRow, CdrRow, SourceRef
 from tracex_engine.normalize import Value
 
 # (type, source, normalized, ifsc): how a row finds the entity of the mention it produced.
+# (type, {(file, line)}): what an entity is made of; a store's copy must match exactly to be reused.
+type Provenance = tuple[str, frozenset[tuple[str, int]]]
 type _MentionKey = tuple[EntityType, SourceRef, str, str | None]
 
 
 def build_case_graph(
     records: CaseRecords,
     prior: CaseGraph | None = None,
-    committed: Mapping[int, tuple[str, str]] | None = None,
+    committed: Mapping[int, Provenance] | None = None,
 ) -> CaseGraph:
     """Group the case's mentions into entities and draw its edges, each citing its line.
 
     With `prior`, the case's already published graph, every published entity keeps its id and
-    its name, and new groups get fresh ids, none taken from `committed` (ordinal -> (type,
-    normalized) the mirror holds, published or not) for another entity. A change that cannot
-    keep them (an alias joining two published people) raises `EntityIdConflict`.
+    its name, and new groups get fresh ids. A new group takes an id from `committed` (ordinal ->
+    the entity's type and mentions the mirror holds, published or not) only when its mentions
+    are exactly that entity's. A change that cannot keep the published ids (an alias joining two
+    published people) raises `EntityIdConflict`.
     """
     case_id = records.case_id
     ordered = _in_load_order(records)
@@ -121,7 +124,7 @@ def _ordinals(
     ordered: list[Extracted],
     mention_ids: list[str],
     prior: CaseGraph | None,
-    committed: Mapping[int, tuple[str, str]],
+    committed: Mapping[int, Provenance],
 ) -> list[int]:
     """The ordinal of each group: a published group keeps its entity's, a new one a free one.
 
@@ -129,9 +132,12 @@ def _ordinals(
     holds mentions of two published entities, or a published entity split in two, is not
     resolved here: the caller's `check_append` refuses the result.
 
-    `committed` maps each ordinal a store already holds (published or not) to the (type,
-    normalized) of its entity. A new group takes the committed ordinal of the same entity, else
-    one above every committed and published ordinal: an ordinal is never given to another entity.
+    `committed` maps each ordinal a store already holds (published or not) to the type and the
+    (file, line) of each mention it holds for that entity. A new group takes a committed ordinal
+    only when its mentions are exactly that entity's (a retry of the same stuck batch), and only
+    when no other group or entity has the same mentions. Any other group takes one above every
+    committed and published ordinal: an entity is never merged into another, and an orphan
+    stays an orphan.
     """
     count = max(groups, default=-1) + 1
     kept: dict[int, int] = {}
@@ -146,20 +152,28 @@ def _ordinals(
         if ordinal is not None and group not in kept and ordinal not in taken:
             kept[group] = ordinal
             taken.add(ordinal)
-    identity: dict[int, tuple[str, str]] = {}
-    for group, extracted, mention_id in zip(groups, ordered, mention_ids, strict=True):
-        if group not in identity or (mention_id in owner and group not in kept):
-            identity[group] = (entity_type(extracted).value, extracted.normalized)
-    home = {value: ordinal for ordinal, value in committed.items()}
+    where: dict[int, set[tuple[str, int]]] = defaultdict(set)
+    for group, extracted in zip(groups, ordered, strict=True):
+        where[group].add((extracted.source.file, extracted.source.line))
+    kind: dict[int, str] = {}
+    for group, extracted in zip(groups, ordered, strict=True):
+        kind.setdefault(group, entity_type(extracted).value)
+    held: dict[Provenance, list[int]] = defaultdict(list)
+    for ordinal, provenance in committed.items():
+        held[provenance].append(ordinal)
+    sharing: dict[Provenance, int] = defaultdict(int)
+    for group in range(count):
+        sharing[(kind[group], frozenset(where[group]))] += 1
     top = max([*ordinal_of.values(), *committed, *taken, 0])
     fresh = iter(range(top + 1, 10**9))
     result = []
     for group in range(count):
         if group not in kept:
-            ordinal = home.get(identity[group])
-            if ordinal is not None and ordinal not in taken:
-                kept[group] = ordinal
-                taken.add(ordinal)
+            key = (kind[group], frozenset(where[group]))
+            same = held.get(key, [])
+            if len(same) == 1 and sharing[key] == 1 and same[0] not in taken:
+                kept[group] = same[0]
+                taken.add(same[0])
             else:
                 kept[group] = next(fresh)
         result.append(kept[group])
