@@ -110,6 +110,9 @@ _RELATION_WORDS = {
     "पत्नी": "wife",
 }
 _MIN_AGE, _MAX_AGE = 1, 119
+# A country code written before a number the phone pattern did not take whole (`+92 9000011111`):
+# the digits after it are another country's number, so they are no Indian mobile.
+_EXPLICIT_PREFIX = re.compile(r"\+\s?\d{1,3}[ -]?\s*$")
 
 
 @dataclass(frozen=True)
@@ -324,7 +327,11 @@ def _find_identifiers(sentence: str) -> list[_Ident]:
             add(_Ident(IdKind.ACCOUNT, span[0], span[1], match["acc"], digits, ifsc, tail))
     for match in PHONE.finditer(sentence):
         phone = normalize_phone(match.group())
-        if phone and _free(match.span(), taken):
+        if (
+            phone
+            and _free(match.span(), taken)
+            and not _EXPLICIT_PREFIX.search(sentence, 0, match.start())
+        ):
             add(_Ident(IdKind.PHONE, match.start(), match.end(), match.group(), phone))
     for match in VEHICLE.finditer(sentence):
         plate = normalize_vehicle(match.group())
