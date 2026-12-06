@@ -401,3 +401,42 @@ def test_a_run_scoped_to_a_new_case_rechecks_old_links_the_new_evidence_breaks()
     assert any(
         t.link_id == edge.link_id and t.from_state is LinkState.AUTO for t in result.transitions
     )
+
+
+def _snapshot(m: Matcher) -> dict[str, tuple[object, ...]]:
+    return {
+        e.link_id: (e.state, e.score, e.band, e.gates_failed, e.history, e.updated_at)
+        for e in m.links.edges()
+    }
+
+
+def test_a_run_scoped_to_an_unrelated_case_leaves_every_old_link_as_it_was() -> None:
+    """R2-C-BACK-codex X5, review item 2 and 3: a case that shares nothing with the AC-01 links
+    changes no old link: not an AUTO one, not a SUGGESTED one (state, score, history)."""
+    m = ac01()
+    before = _snapshot(m)
+    assert {s[0] for s in before.values()} == {LinkState.AUTO, LinkState.SUGGESTED}
+    m.graphs.write_case(
+        build("C-302", attributions=[owns(person("Meena Dhoble"), phone("9111100001"))])
+    )
+
+    result = m.run_matching(input_case_ids=("C-302",), triggered_by=ADMIN)
+
+    assert _snapshot(m) == before
+    assert [t for t in result.transitions if t.link_id in before] == []
+
+
+def test_a_scoped_run_never_promotes_or_withdraws_a_suggested_link_outside_it() -> None:
+    m = ac01()
+    suggested = {e.link_id: e for e in m.links.edges() if e.state is LinkState.SUGGESTED}
+    assert suggested
+    m.graphs.write_case(
+        build("C-303", attributions=[owns(person("Ramesh Kasana"), phone("9000014471"))])
+    )
+
+    m.run_matching(input_case_ids=("C-303",), triggered_by=ADMIN)
+
+    after = {e.link_id: e for e in m.links.edges()}
+    for link_id, old in suggested.items():
+        assert after[link_id].state is LinkState.SUGGESTED
+        assert after[link_id].score == old.score
