@@ -24,17 +24,21 @@ from tracex_api.engine_bridge import (
     DOC_TYPES,
     current_thresholds,
     doc_type_of,
+    hold_published_graphs,
     ingest_case,
     outbox_pending,
     persist_result,
+    publishing,
     replay_outbox,
     run_in_progress,
+    unreadable_files,
     validate_thresholds,
 )
 from tracex_api.errors import ApiError, invalid
 from tracex_api.policy import ROLES, can_read_user
 from tracex_api.routers.auth import user_out
 from tracex_api.views import as_uuid, page_slice
+from tracex_engine.graph import EntityIdConflict
 from tracex_engine.matching import ThresholdsError
 from tracex_engine.scoring import RULESET_VERSION
 
@@ -66,41 +70,68 @@ def _engine_case_id(code: int, serial: int) -> str:
 
 
 def _process_batches(state: AppState, case_id: str, payloads: list[tuple[str, str, bytes]]) -> None:
-    """After the response: read each file into documents and lines, then ingest the case."""
+    """After the response: read each file into documents and lines, then publish the case.
+
+    A batch is DONE only once its case graph and entity mirror are published together, so
+    nothing that looks ready can be missing from the graph.
+    """
     with connect(state.settings.database_url) as conn:
-        done = 0
+        stored: list[tuple[uuid.UUID, str]] = []
         for batch_id, file_name, data in payloads:
             key = uuid.UUID(batch_id)
             conn.execute("UPDATE upload_batches SET status = 'READING' WHERE id = %s", (key,))
             conn.commit()
             code = _store_document(state, conn, case_id, key, file_name, data)
             if code is None:
-                conn.execute(
-                    "UPDATE upload_batches SET status = 'DONE', document_count = 1 WHERE id = %s",
-                    (key,),
-                )
-                done += 1
+                stored.append((key, file_name))
             else:
                 conn.execute(
                     "UPDATE upload_batches SET status = 'FAILED', error_code = %s WHERE id = %s",
                     (code, key),
                 )
             conn.commit()
-        if done:
-            case = one(conn, "SELECT * FROM cases WHERE id = %s", (uuid.UUID(case_id),))
-            case = need(case)
-            try:
-                ingest_case(conn, state.engine, case)
-                conn.commit()
-            except Exception:
-                conn.rollback()
-                logger.exception("case ingest failed")
-                conn.execute(
-                    "UPDATE upload_batches SET status = 'FAILED', error_code = 'INGEST_ERROR' "
-                    "WHERE case_id = %s AND status = 'DONE'",
-                    (uuid.UUID(case_id),),
-                )
-                conn.commit()
+        if stored:
+            _publish_case(state, conn, case_id, stored)
+
+
+def _publish_case(
+    state: AppState, conn: Any, case_id: str, stored: list[tuple[uuid.UUID, str]]
+) -> None:
+    case = need(one(conn, "SELECT * FROM cases WHERE id = %s", (uuid.UUID(case_id),)))
+    keys = [key for key, _ in stored]
+    with publishing(conn):
+        try:
+            records = ingest_case(conn, state.engine, case)
+            names = {name for _, name in stored}
+            unreadable = unreadable_files(records) & names
+            readable = [key for key, name in stored if name not in unreadable]
+            conn.execute(
+                "UPDATE upload_batches SET status = 'DONE', document_count = 1 WHERE id = ANY(%s)",
+                (readable,),
+            )
+            _fail_batches(
+                conn, [key for key, name in stored if name in unreadable], "UNREADABLE_FILE"
+            )
+            conn.commit()
+        except Exception as error:
+            conn.rollback()
+            logger.exception("case ingest failed")
+            code = "ENTITY_ID_CONFLICT" if isinstance(error, EntityIdConflict) else "INGEST_ERROR"
+            _fail_batches(conn, keys, code)
+            conn.commit()
+
+
+def _fail_batches(conn: Any, keys: list[uuid.UUID], error_code: str) -> None:
+    """Mark these batches FAILED; `case_files` then leaves their documents out of the case.
+
+    Only the batches named here change: earlier DONE batches of the case stay DONE.
+    """
+    if not keys:
+        return
+    conn.execute(
+        "UPDATE upload_batches SET status = 'FAILED', error_code = %s WHERE id = ANY(%s)",
+        (error_code, keys),
+    )
 
 
 def _store_document(
@@ -275,6 +306,7 @@ def start_run(ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]:
         if not isinstance(ids, list) or not all(isinstance(i, str) and as_uuid(i) for i in ids):
             raise invalid("batch_ids", "invalid_uuid")
         batch_ids = ids
+    hold_published_graphs(ctx.conn)
     if run_in_progress(ctx.conn):
         raise ApiError("RUN_IN_PROGRESS")
     if outbox_pending(ctx.conn):
@@ -293,6 +325,8 @@ def start_run(ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]:
         )
         if len(rows) != len(set(batch_ids)):
             raise invalid("batch_ids", "unknown_batch")
+        if any(b["status"] != "DONE" for b in rows):
+            raise invalid("batch_ids", "not_ready")
     else:
         rows = many(
             ctx.conn,

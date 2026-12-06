@@ -12,6 +12,7 @@ from tracex_engine.extract import (
     PersonMention,
 )
 from tracex_engine.graph.dedupe import Draft, Extracted, entity_type, group_mentions
+from tracex_engine.graph.identity import PublishedIds
 from tracex_engine.graph.model import (
     AttrValue,
     CaseDistrict,
@@ -24,7 +25,6 @@ from tracex_engine.graph.model import (
     Place,
     Scalar,
 )
-from tracex_engine.graph.identity import PublishedIds
 from tracex_engine.graph.order import file_load_key
 from tracex_engine.ingest import BankRow, CdrRow, SourceRef
 from tracex_engine.normalize import Value
