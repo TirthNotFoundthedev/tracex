@@ -47,6 +47,9 @@ export const hi: Record<keyof typeof en, string> = {
   "message.error": "समस्या:",
   "error.runInProgress": "मिलान की प्रक्रिया चल रही है। कुछ मिनट बाद फिर कोशिश करें।",
   "error.safetyPause": "सिस्टम सुरक्षा जाँच के लिए रुका हुआ है। बाद में फिर कोशिश करें।",
+  "error.signedElsewhere":
+    "आपने दूसरे टैब में किसी और के नाम से साइन इन किया है। यहाँ कुछ नहीं बदला। इस पेज को फिर से लोड करें।",
+  "error.reload": "इस पेज को फिर से लोड करें",
   "message.dismiss": "यह संदेश बंद करें",
 
   "confirm.no": "नहीं, वापस जाएँ",

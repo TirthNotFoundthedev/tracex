@@ -1,5 +1,5 @@
 import type { AnyMessageKey } from "../i18n";
-import type { ApiResult } from "./http";
+import type { ApiResult } from "@tracex/ui";
 
 export type FailureResult = Exclude<ApiResult<unknown>, { kind: "ok" }>;
 type FailureKind = FailureResult["kind"];
@@ -12,6 +12,8 @@ type FailureKind = FailureResult["kind"];
  */
 export const failureKeys: Record<FailureKind, AnyMessageKey> = {
   sessionExpired: "state.sessionEnded",
+  signedInElsewhere: "error.signedElsewhere",
+  busy: "state.tooManyRequests",
   notFound: "state.notFound",
   notAllowed: "state.notAllowed",
   tryAgainShortly: "error.runInProgress",

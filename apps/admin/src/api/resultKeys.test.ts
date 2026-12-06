@@ -5,9 +5,11 @@ import { failureKeys, messageKeyFor } from "./resultKeys";
 
 const kinds = [
   "sessionExpired",
+  "signedInElsewhere",
   "notFound",
   "notAllowed",
   "tryAgainShortly",
+  "busy",
   "conflict",
   "invalid",
   "tooManyAttempts",
