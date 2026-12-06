@@ -157,19 +157,26 @@ def hold_published_graphs(conn: Conn) -> None:
     conn.commit()
 
 
-def ingest_case(conn: Conn, engine: EngineGateway, case: Row) -> CaseRecords:
-    """Mirror the case's new entities and mentions into Postgres, then publish its graph.
+def ingest_case(
+    conn: Conn, engine: EngineGateway, case: Row, on_committed: Callable[[], None] | None = None
+) -> CaseRecords:
+    """Commit the case's new entities and mentions to Postgres, then publish its graph.
 
-    The caller holds `publishing` and commits after this returns. The mirror comes first, so a
-    graph never reaches the engine store with ids Postgres cannot name; a failure anywhere
-    leaves the engine store as it was. Published entity ids keep naming the same entity:
-    `EntityIdConflict` is raised, with nothing published, when an upload cannot keep that.
+    The caller holds `publishing`. The mirror commits first and the graph write is a pure
+    function of the case's files, so repeating it is safe: a graph never names an entity that
+    Postgres lacks, and a failure after the commit leaves only mirror rows no graph uses yet.
+    A failure before the commit leaves both stores as they were. Published entity ids keep
+    naming the same entity: `EntityIdConflict` is raised, with nothing written, when an upload
+    cannot keep that. `on_committed` runs once the mirror is committed.
     """
     case_id = str(case["id"])
     records = extract_case(case["engine_case_id"], case_files(conn, case_id))
     prior = engine.graphs.read_case(case["engine_case_id"])
     graph = build_case_graph(records, prior=prior)
     _mirror_graph(conn, case, graph)
+    conn.commit()
+    if on_committed:
+        on_committed()
     engine.graphs.write_case(graph)
     return records
 

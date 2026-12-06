@@ -103,9 +103,9 @@ def test_a_batch_is_not_done_until_its_graph_is_published(
 ) -> None:
     seen: list[set[str]] = []
 
-    def spy(conn: Any, engine: Any, case: Any) -> Any:
+    def spy(conn: Any, engine: Any, case: Any, on_committed: Any = None) -> Any:
         seen.append({b["status"] for b in batches(api).values()})
-        result = ingest_case(conn, engine, case)
+        result = ingest_case(conn, engine, case, on_committed)
         seen.append({b["status"] for b in batches(api).values()})
         return result
 
@@ -117,18 +117,29 @@ def test_a_batch_is_not_done_until_its_graph_is_published(
     assert {b["status"] for b in batches(api).values()} == {"DONE"}
 
 
-def test_a_failed_graph_write_leaves_no_mirror_rows(
+def test_a_failed_graph_write_keeps_the_batch_reading_and_the_next_upload_finishes_it(
     api: Api, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    original = type(api.engine.graphs).write_case
+
     def refuse(self: Any, graph: Any) -> None:
         raise RuntimeError("neo4j down")
 
     monkeypatch.setattr(type(api.engine.graphs), "write_case", refuse)
-
     upload_case(api, "C-777", "Rivergate", case_notes("C-777", *PEOPLE))
+    assert batches(api)["notes.txt"]["status"] == "READING"  # committed mirror, no graph yet
+    assert api.engine.graphs.read_case(first_case(api)) is None
 
-    assert batches(api)["notes.txt"]["error_code"] == "INGEST_ERROR"
-    assert mirror(api) == {}
+    monkeypatch.setattr(type(api.engine.graphs), "write_case", original)
+    upload_case(
+        api,
+        "C-777",
+        "Rivergate",
+        notes_named("C-777", "notes-02.txt", "Number 9000055555 is used by Amit Verma."),
+    )
+
+    assert {b["status"] for b in batches(api).values()} == {"DONE"}
+    assert mirror(api) == engine_names(api)
 
 
 def test_a_failed_mirror_publishes_no_graph(api: Api, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -197,7 +208,7 @@ def test_a_commit_failure_after_the_graph_write_does_not_wedge_the_case(
         "Rivergate",
         notes_named("C-777", "notes-02.txt", "Number 9000055555 is used by Amit Verma."),
     )
-    assert engine_names(api).keys() > mirror(api).keys()  # the graph is ahead of Postgres
+    assert engine_names(api).keys() <= mirror(api).keys()  # the mirror is never behind the graph
     assert batches(api)["notes-02.txt"]["status"] == "READING"  # not FAILED, not ready
 
     upload_case(
@@ -214,31 +225,33 @@ def test_a_commit_failure_after_the_graph_write_does_not_wedge_the_case(
     assert {"9000055555", "9000066666"} <= values
 
 
-def test_a_run_in_the_window_before_the_repair_names_no_unmirrored_entity(
+def test_the_mirror_is_committed_before_the_graph_names_any_entity(
     api: Api, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Whatever a run can read from the graph already has a committed mirror row."""
+    original = type(api.engine.graphs).write_case
+    unmirrored: list[set[str]] = []
+
+    def checking(self: Any, graph: Any) -> None:
+        # A separate connection sees only what Postgres has committed.
+        unmirrored.append({e.entity_id for e in graph.entities} - mirror(api).keys())
+        original(self, graph)
+
+    monkeypatch.setattr(type(api.engine.graphs), "write_case", checking)
     upload_case(api, "C-777", "Rivergate", case_notes("C-777", *PEOPLE))
-    fail_after_graph_write(monkeypatch)
+    fail_after_graph_write(monkeypatch)  # then the DONE commit fails
     upload_case(
         api,
         "C-777",
         "Rivergate",
         notes_named("C-777", "notes-02.txt", "Number 9000055555 is used by Amit Verma."),
     )
-    stuck = batches(api)["notes-02.txt"]
-    assert stuck["status"] == "READING"
 
-    refused = api.post("hari", "/matching/runs", {"batch_ids": [stuck["batch_id"]]})
-    assert refused.status_code == 422, refused.text
-    assert api.post("hari", "/matching/runs", {}).status_code in (202, 409)
-
-    with api.owner() as conn:
-        orphans = conn.execute(
-            "SELECT count(*) AS n FROM links l JOIN entities e ON e.id IN (l.entity_a_id, "
-            "l.entity_b_id) WHERE e.engine_entity_id = ANY(%s)",
-            (sorted(engine_names(api).keys() - mirror(api).keys()),),
-        ).fetchone()
-    assert orphans is not None and orphans["n"] == 0
+    assert unmirrored == [set(), set()]
+    assert batches(api)["notes-02.txt"]["status"] == "READING"
+    assert engine_names(api).keys() <= mirror(api).keys()  # the stuck window names no orphan
+    stuck = batches(api)["notes-02.txt"]["batch_id"]
+    assert api.post("hari", "/matching/runs", {"batch_ids": [stuck]}).status_code == 422
 
 
 def test_a_failed_file_can_be_uploaded_again_under_its_name(api: Api) -> None:
@@ -277,3 +290,41 @@ def test_a_failed_file_can_be_uploaded_again_under_its_name(api: Api) -> None:
     assert {b["error_code"] for b in api.get("hari", "/uploads").json()["items"]} >= {
         "DUPLICATE_FILE"
     }
+
+
+def test_a_conflicting_upload_after_a_stuck_batch_does_not_fail_the_stuck_batch(
+    api: Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    upload_case(api, "C-777", "Rivergate", case_notes("C-777", *PEOPLE))
+    fail_after_graph_write(monkeypatch)
+    upload_case(
+        api,
+        "C-777",
+        "Rivergate",
+        notes_named("C-777", "notes-02.txt", "Number 9000055555 is used by Amit Verma."),
+    )
+    stuck = batches(api)["notes-02.txt"]["status"]
+    assert stuck in ("READING", "DONE")  # published or retried, never FAILED by its own upload
+
+    upload_case(
+        api,
+        "C-777",
+        "Rivergate",
+        notes_named(
+            "C-777", "notes-03.txt", "Number 9000044444 is used by Ramesh Kasana urf Kalu."
+        ),
+    )
+    shown = batches(api)
+    assert shown["notes-03.txt"]["error_code"] == "ENTITY_ID_CONFLICT"
+    assert shown["notes-02.txt"]["status"] != "FAILED"
+
+    upload_case(
+        api,
+        "C-777",
+        "Rivergate",
+        notes_named("C-777", "notes-04.txt", "Number 9000066666 is used by Dev Anand."),
+    )
+    shown = batches(api)
+    assert shown["notes-04.txt"]["status"] == "DONE"  # no ENTITY_ID_CONFLICT wedge
+    assert shown["notes-02.txt"]["status"] == "DONE"
+    assert mirror(api) == engine_names(api)
