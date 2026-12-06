@@ -97,20 +97,25 @@ def _process_batches(state: AppState, case_id: str, payloads: list[tuple[str, st
 def _publish_case(
     state: AppState, conn: Any, case_id: str, stored: list[tuple[uuid.UUID, str]]
 ) -> None:
-    """Publish the case: mirror, graph, then DONE, all under the publish lock.
+    """Publish the case under the publish lock: mirror commit, graph write, then DONE.
 
-    The batches that publish are every READING batch of the case that has a document, not only
-    this upload's: one whose graph was written but whose commit then failed is still READING,
-    and its document is still in the case, so this build carries its mentions and finishes it.
+    The case is built from every READING batch that has a document, not only this upload's:
+    one left READING by an earlier failure after the mirror commit is finished here. A failure
+    before the mirror commit fails only this upload's batches (`stored`); a stale READING
+    batch keeps its document, so the graph never loses a mention it holds. After the commit
+    nothing is failed: the batches stay READING and the next upload repeats the write.
     """
     case = need(one(conn, "SELECT * FROM cases WHERE id = %s", (uuid.UUID(case_id),)))
-    graph_written = False
-    pending: list[tuple[uuid.UUID, str]] = []
+    mirrored = False
+
+    def committed() -> None:
+        nonlocal mirrored
+        mirrored = True
+
     with publishing(conn):
         try:
             pending = _reading_batches(conn, case_id)
-            records = ingest_case(conn, state.engine, case)
-            graph_written = True
+            records = ingest_case(conn, state.engine, case, committed)
             names = {name for _, name in pending}
             unreadable = unreadable_files(records) & names
             readable = [key for key, name in pending if name not in unreadable]
@@ -125,14 +130,10 @@ def _publish_case(
         except Exception as error:
             conn.rollback()
             logger.exception("case ingest failed")
-            if graph_written:
-                # The graph holds these files' mentions, Postgres lost its mirror. Failing the
-                # batches would drop their documents from the next build and wedge the case.
-                # They stay READING (not ready for a run) and the next upload publishes them.
+            if mirrored:
                 return
             code = "ENTITY_ID_CONFLICT" if isinstance(error, EntityIdConflict) else "INGEST_ERROR"
-            keys = [key for key, _ in pending] or [key for key, _ in stored]
-            _fail_batches(conn, keys, code)
+            _fail_batches(conn, [key for key, _ in stored], code)
             conn.commit()
 
 
