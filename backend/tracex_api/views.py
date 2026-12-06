@@ -571,9 +571,15 @@ def needs_masking(ctx: Ctx, f: LinkFacts) -> bool:
 def _far_case(ctx: Ctx, f: LinkFacts) -> str | None:
     grant = one(
         ctx.conn,
-        "SELECT far_case_id FROM access_grants WHERE holder_id = %s AND link_id = %s "
-        "AND state = 'ACTIVE'",
-        (uuid.UUID(ctx.me.user_id), f.row["link_id"]),
+        "SELECT g.far_case_id FROM access_grants g JOIN links l USING (link_id) "
+        "WHERE g.holder_id = %s AND g.link_id = %s AND g.state = 'ACTIVE' "
+        "AND g.expires_at > %s AND l.state = ANY(%s)",
+        (
+            uuid.UUID(ctx.me.user_id),
+            f.row["link_id"],
+            ctx.now(),
+            sorted(VISIBLE_LINK_STATES),
+        ),
     )
     return str(grant["far_case_id"]) if grant else None
 
