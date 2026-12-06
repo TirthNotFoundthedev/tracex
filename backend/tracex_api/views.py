@@ -156,9 +156,10 @@ def grant_far_entity(ctx: Ctx, entity_id: str) -> Row | None:
     """A live grant of the caller whose far entity is this one."""
     return one(
         ctx.conn,
-        "SELECT * FROM access_grants WHERE holder_id = %s AND far_entity_id = %s "
-        "AND state = 'ACTIVE' AND expires_at > %s",
-        (uuid.UUID(ctx.me.user_id), uuid.UUID(entity_id), ctx.now()),
+        "SELECT g.* FROM access_grants g JOIN links l USING (link_id) "
+        "WHERE g.holder_id = %s AND g.far_entity_id = %s AND g.state = 'ACTIVE' "
+        "AND g.expires_at > %s AND l.state = ANY(%s)",
+        (uuid.UUID(ctx.me.user_id), uuid.UUID(entity_id), ctx.now(), sorted(VISIBLE_LINK_STATES)),
     )
 
 
