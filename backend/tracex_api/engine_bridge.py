@@ -205,7 +205,7 @@ def current_thresholds(conn: Conn) -> Thresholds:
     row = one(conn, "SELECT * FROM threshold_versions ORDER BY thresholds_version DESC LIMIT 1")
     row = need(row)
     return Thresholds.validated(
-        int(row["high_min"]), int(row["medium_min"]), int(row["thresholds_version"])
+        row["high_min"], row["medium_min"], int(row["thresholds_version"])
     )
 
 
