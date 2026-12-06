@@ -1,12 +1,15 @@
 """D3 sessions (R2-C-FRONT X1 API side, X2, X3): refresh and logout in a pause, logout after the
 access token expired, and a request that names the user it was built for."""
 
+from typing import Any
+
 from tests.api.conftest import Api, World
 from tests.api.test_audit_anchor_gate import break_anchor
 
 
 def _user_id(api: Api, username: str) -> str:
-    return str(api.tokens[username]["user"]["user_id"])
+    user: dict[str, Any] = api.client.get("/me", headers=api.h(username)).json()
+    return str(user["user_id"])
 
 
 def test_x3_refresh_and_logout_still_work_during_the_safety_pause(api: Api) -> None:
