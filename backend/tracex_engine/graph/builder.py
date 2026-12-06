@@ -24,6 +24,7 @@ from tracex_engine.graph.model import (
     Place,
     Scalar,
 )
+from tracex_engine.graph.identity import PublishedIds
 from tracex_engine.graph.order import file_load_key
 from tracex_engine.ingest import BankRow, CdrRow, SourceRef
 from tracex_engine.normalize import Value
@@ -32,30 +33,38 @@ from tracex_engine.normalize import Value
 type _MentionKey = tuple[EntityType, SourceRef, str, str | None]
 
 
-def build_case_graph(records: CaseRecords) -> CaseGraph:
-    """Group the case's mentions into entities and draw its edges, each citing its line."""
+def build_case_graph(records: CaseRecords, prior: CaseGraph | None = None) -> CaseGraph:
+    """Group the case's mentions into entities and draw its edges, each citing its line.
+
+    With `prior`, the case's already published graph, every published entity keeps its id and
+    its name, and new groups get fresh ids. A change that cannot keep them (an alias joining two
+    published people) raises `EntityIdConflict`.
+    """
     case_id = records.case_id
     ordered = _in_load_order(records)
     groups = group_mentions(ordered)
+    mention_ids = _mention_ids(case_id, ordered)
+    ordinals = _ordinals(groups, mention_ids, prior)
+    published = _published_mentions(prior)
     drafts: list[Draft] = []
     mention_entity: dict[Extracted, str] = {}
     key_entity: dict[_MentionKey, str] = {}
     mentions: list[Mention] = []
-    line_count: dict[tuple[str, int], int] = defaultdict(int)
 
-    for extracted, group in zip(ordered, groups, strict=True):
+    for extracted, group, mention_id in zip(ordered, groups, mention_ids, strict=True):
         if group == len(drafts):
-            drafts.append(Draft(entity_type(extracted), group + 1))
+            drafts.append(Draft(entity_type(extracted), ordinals[group]))
+        if mention_id in published:
+            drafts[group].anchored.append(extracted)
         drafts[group].mentions.append(extracted)
-        entity_id = _entity_id(case_id, group)
+        entity_id = _entity_id(case_id, ordinals[group] - 1)
         mention_entity[extracted] = entity_id
         if isinstance(extracted, IdentifierMention):
             key_entity.setdefault(_key_of(extracted), entity_id)
         where = (extracted.source.file, extracted.source.line)
-        line_count[where] += 1
         mentions.append(
             Mention(
-                mention_id=f"{case_id}:{where[0]}:{where[1]}:{line_count[where]}",
+                mention_id=mention_id,
                 entity_id=entity_id,
                 case_id=case_id,
                 raw_text=extracted.raw_text,
@@ -75,7 +84,7 @@ def build_case_graph(records: CaseRecords) -> CaseGraph:
     for transfer in records.bank_rows:
         edges.transfer(transfer)
 
-    return CaseGraph(
+    graph = CaseGraph(
         case_id=case_id,
         entities=tuple(_entity(draft, case_id) for draft in drafts),
         mentions=tuple(mentions),
@@ -83,6 +92,47 @@ def build_case_graph(records: CaseRecords) -> CaseGraph:
         edges=tuple(edges.edges),
         district=_case_district(records),
     )
+    if prior is not None:
+        PublishedIds.of(prior).check_append(graph)
+    return graph
+
+
+def _mention_ids(case_id: str, ordered: list[Extracted]) -> list[str]:
+    line_count: dict[tuple[str, int], int] = defaultdict(int)
+    ids = []
+    for extracted in ordered:
+        where = (extracted.source.file, extracted.source.line)
+        line_count[where] += 1
+        ids.append(f"{case_id}:{where[0]}:{where[1]}:{line_count[where]}")
+    return ids
+
+
+def _published_mentions(prior: CaseGraph | None) -> set[str]:
+    return {m.mention_id for m in prior.mentions} if prior is not None else set()
+
+
+def _ordinals(groups: list[int], mention_ids: list[str], prior: CaseGraph | None) -> list[int]:
+    """The ordinal of each group: a published group keeps its entity's, a new one the next free.
+
+    Without `prior` groups are numbered from 1 in order of first appearance. A group that
+    holds mentions of two published entities, or a published entity split in two, is not
+    resolved here: the caller's `check_append` refuses the result.
+    """
+    count = max(groups, default=-1) + 1
+    kept: dict[int, int] = {}
+    if prior is not None:
+        ordinal_of = {e.entity_id: e.ordinal for e in prior.entities}
+        owner = {m.mention_id: ordinal_of[m.entity_id] for m in prior.mentions}
+        taken: set[int] = set()
+        for group, mention_id in zip(groups, mention_ids, strict=True):
+            ordinal = owner.get(mention_id)
+            if ordinal is not None and group not in kept and ordinal not in taken:
+                kept[group] = ordinal
+                taken.add(ordinal)
+        fresh = iter(range(max(ordinal_of.values(), default=0) + 1, 10**9))
+    else:
+        fresh = iter(range(1, 10**9))
+    return [kept[g] if g in kept else next(fresh) for g in range(count)]
 
 
 def _case_district(records: CaseRecords) -> CaseDistrict | None:
@@ -162,7 +212,7 @@ def _attributes(mention: Extracted) -> tuple[tuple[str, AttrValue], ...]:
 
 
 def _entity(draft: Draft, case_id: str) -> Entity:
-    first = draft.mentions[0]
+    first = (draft.anchored or draft.mentions)[0]
     aliases: list[str] = []
     ifsc: str | None = None
     for mention in draft.mentions:
