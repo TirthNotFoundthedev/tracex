@@ -321,8 +321,8 @@ def search_entities(
 def get_source_lines(
     document_id: str,
     ctx: Ctx = Depends(authed_ctx),
-    line_from: int = Query(..., ge=1),
-    line_to: int = Query(..., ge=1),
+    line_from: str | None = Query(None),
+    line_to: str | None = Query(None),
 ) -> dict[str, Any]:
     key = as_uuid(document_id)
     doc = (
@@ -342,28 +342,28 @@ def get_source_lines(
     if ctx.me.can_view_case(case_id, district):
         if not ctx.me.can_read_source(case_id, district):
             raise ctx.forbidden("DOCUMENT", document_id, [case_id])
+        first, last = _line_range(line_from, line_to)
     else:
         grants = _grants_for_document(ctx, doc)
         if not grants:
             raise ctx.not_found(document_id, resolved=document_id)
         if ctx.me.role == "JUNIOR":
             raise ctx.forbidden("DOCUMENT", document_id, [case_id], reason_code="GRANT_ROLE_CAP")
+        first, last = _line_range(line_from, line_to)
         covered = one(
             ctx.conn,
             "SELECT 1 AS x FROM grant_line_ranges WHERE grant_id = ANY(%s) AND document_id = %s "
             "AND line_from <= %s AND line_to >= %s LIMIT 1",
-            ([g["id"] for g in grants], doc["id"], line_from, line_to),
+            ([g["id"] for g in grants], doc["id"], first, last),
         )
         if covered is None:
             raise ctx.forbidden("DOCUMENT", document_id, [case_id], reason_code="GRANT_RANGE")
         via_grant = True
-    if line_to < line_from or line_to - line_from + 1 > MAX_LINES:
-        raise invalid("line_to", "out_of_range")
     rows = many(
         ctx.conn,
         "SELECT line_no, page, text FROM document_lines WHERE document_id = %s "
         "AND line_no BETWEEN %s AND %s ORDER BY line_no",
-        (doc["id"], line_from, line_to),
+        (doc["id"], first, last),
     )
     ctx.audit(
         "SOURCE_LINES_VIEWED",
@@ -371,7 +371,7 @@ def get_source_lines(
         target_type="DOCUMENT",
         target_id=document_id,
         reason_code="GRANT_ACTIVE" if via_grant else None,
-        detail={"line_from": line_from, "line_to": line_to, "via_grant": via_grant},
+        detail={"line_from": first, "line_to": last, "via_grant": via_grant},
     )
     return {
         "document_id": document_id,
@@ -380,6 +380,27 @@ def get_source_lines(
         "lines": [{"line": r["line_no"], "page": r["page"], "text": r["text"]} for r in rows],
         "via_grant": via_grant,
     }
+
+
+def _line_param(name: str, raw: str | None) -> int:
+    if raw is None:
+        raise invalid(name, "missing")
+    try:
+        value = int(raw)
+    except ValueError:
+        raise invalid(name, "int_parsing") from None
+    if value < 1:
+        raise invalid(name, "greater_than_equal")
+    return value
+
+
+def _line_range(line_from: str | None, line_to: str | None) -> tuple[int, int]:
+    """The requested lines, validated only after the document is known to be visible (R2: a
+    hidden or unknown document answers 404 whatever the query says)."""
+    first, last = _line_param("line_from", line_from), _line_param("line_to", line_to)
+    if last < first or last - first + 1 > MAX_LINES:
+        raise invalid("line_to", "out_of_range")
+    return first, last
 
 
 def _grants_for_document(ctx: Ctx, doc: Row) -> list[Row]:
