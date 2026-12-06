@@ -625,6 +625,11 @@ def _write_sdr(
                       [(subscriber, phone, "REGISTERED_TO")])  # fmt: skip
 
 
+def _mentioned(world: World, kind: str, value: str | None) -> list[Entity]:
+    """Entities of one value that a line mentions; unused pool members are pruned later."""
+    return [e for e in world.entities if e.type == kind and e.normalized == value and e.mentions]
+
+
 def _groups(
     world: World,
     recurring: list[Ident],
@@ -632,21 +637,21 @@ def _groups(
     multi: list[tuple[str, list[tuple[str, Ident]]]],
 ) -> None:
     for ident in recurring:
-        ents = [ident.ents[c] for c in ident.cases if c in ident.ents]
+        ents = [e for c in ident.cases if c in ident.ents and (e := ident.ents[c]).mentions]
         if len(ents) > 1:
             world.group(f"G-NZ-P{ident.idx}", "cross_case", ents, "noise")
         if ident.phone or ident.account:
             kind = "PHONE" if ident.phone else "ACCOUNT"
             value = ident.phone or ident.account
-            found = [e for e in world.entities if e.type == kind and e.normalized == value]
+            found = _mentioned(world, kind, value)
             if len(found) > 1:
                 world.group(f"G-NZ-I{ident.idx}", "cross_case", found, "noise")
     for number in recur_phones:
-        found = [e for e in world.entities if e.type == "PHONE" and e.normalized == number]
+        found = _mentioned(world, "PHONE", number)
         if len(found) > 1:
             world.group(f"G-NZ-R{number}", "cross_case", found, "noise")
     for number, _picks in multi:
-        found = [e for e in world.entities if e.type == "ACCOUNT" and e.normalized == number]
+        found = _mentioned(world, "ACCOUNT", number)
         if len(found) > 1:
             world.group(f"G-NZ-M{number}", "cross_case", found, "noise")
 
