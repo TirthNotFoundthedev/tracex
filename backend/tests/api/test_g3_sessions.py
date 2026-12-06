@@ -1,0 +1,63 @@
+"""D3 sessions (R2-C-FRONT X1 API side, X2, X3): refresh and logout in a pause, logout after the
+access token expired, and a request that names the user it was built for."""
+
+from tests.api.conftest import Api, World
+from tests.api.test_audit_anchor_gate import break_anchor
+
+
+def _user_id(api: Api, username: str) -> str:
+    return str(api.tokens[username]["user"]["user_id"])
+
+
+def test_x3_refresh_and_logout_still_work_during_the_safety_pause(api: Api) -> None:
+    for name in ("asha", "meena"):
+        api.login(name)
+    break_anchor(api, "missing")
+    assert api.post("meena", "/audit/verify").json()["result"] == "BROKEN"
+    assert api.client.get("/cases", headers=api.h("asha")).status_code == 503
+    refreshed = api.client.post(
+        "/auth/refresh", json={"refresh_token": api.tokens["meena"]["refresh_token"]}
+    )
+    assert refreshed.status_code == 200, refreshed.text
+    token = {"Authorization": f"Bearer {refreshed.json()['access_token']}"}
+    assert api.client.post("/audit/verify", headers=token).status_code == 200
+    assert api.client.post("/auth/logout", headers=api.h("asha")).status_code == 204
+
+
+def test_x2_logout_after_the_access_token_expired_ends_the_session(api: Api) -> None:
+    api.login("asha")
+    old = api.h("asha")
+    refresh = api.tokens["asha"]["refresh_token"]
+    api.clock.advance(minutes=20)
+    assert api.client.get("/me", headers=old).status_code == 401
+    bare = api.client.post("/auth/logout", headers=old)
+    assert bare.status_code == 401
+    out = api.client.post("/auth/logout", headers=old, json={"refresh_token": refresh})
+    assert out.status_code == 204, out.text
+    assert api.client.post("/auth/refresh", json={"refresh_token": refresh}).status_code == 401
+    assert len(api.audit_rows("AUTH_LOGOUT")) == 1
+
+
+def test_x2_a_refresh_token_does_not_end_a_session_that_is_already_dead(api: Api) -> None:
+    api.login("asha")
+    refresh = api.tokens["asha"]["refresh_token"]
+    assert api.client.post("/auth/logout", headers=api.h("asha")).status_code == 204
+    again = api.client.post("/auth/logout", json={"refresh_token": refresh})
+    assert again.status_code == 401
+    assert len(api.audit_rows("AUTH_LOGOUT")) == 1
+
+
+def test_x1_a_request_built_for_another_user_is_refused_and_applies_nothing(world: World) -> None:
+    api = world.api
+    api.login("meena")
+    api.login("asha")
+    link = world.links["P-1"]
+    before = api.get("meena", f"/links/{link}").json()["state"]
+    confirmed_before = len(api.audit_rows("LINK_CONFIRMED"))
+    wrong = {**api.h("meena"), "X-Acting-User": _user_id(api, "asha")}
+    refused = api.client.post(f"/links/{link}/confirm", headers=wrong, json={})
+    assert refused.status_code == 409 and refused.json()["code"] == "ACTOR_MISMATCH"
+    assert api.get("meena", f"/links/{link}").json()["state"] == before
+    assert len(api.audit_rows("LINK_CONFIRMED")) == confirmed_before
+    right = {**api.h("meena"), "X-Acting-User": _user_id(api, "meena").upper()}
+    assert api.client.get("/me", headers=right).status_code == 200
