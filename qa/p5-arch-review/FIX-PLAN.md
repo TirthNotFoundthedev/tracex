@@ -17,3 +17,9 @@ Round 1 total: 9 blocker, 38 major, 20 minor. Round 2: C-BACK codex 6/5/1, C-BAC
 
 Disputes for the round 3 verdict: D4 F1 (FRONT-codex X10 disputes, FRONT-sonnet X6 extends); D6 F2 severity and D5 F8 half (FRONT-sonnet).
 Each fix PR gets one Sonnet review. Merges need the owner's OK by PR number, through `merge_strict` (D93).
+
+## Status 2026-12-07 (Codex hit its usage limit; the owner chose Sonnet medium as fixer)
+- G1: #135 (review CHANGES, fix round 2 running). G2: #130 #131 #132 #133 #134 (review running). G3: #136-#144 (review running).
+- Moved to G7 (shared client): send `X-Acting-User` and handle 409 `ACTOR_MISMATCH` (#138), regenerate `schema.d.ts` after the contract PRs; `expected_revision` on decisions + reload on STATE_MISMATCH (FRONT-codex X2, needs contract + schema).
+- Moved to G8 (admin): badge-only queue reads write audit rows (FRONT-codex X13); partial-row intake errors and new batch codes `ENTITY_ID_CONFLICT`, `UNREADABLE_FILE` need wording (G1); stuck-outbox error code (BACK-sonnet X3).
+- Moved to G5 (engine): matcher must cite the facts it used (BACK-codex X11 matcher half); D2 F6 millisecond compare-and-set.
