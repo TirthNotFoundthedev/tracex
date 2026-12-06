@@ -293,6 +293,7 @@ describe("lists", () => {
       rowKey: (row: Row) => row.id,
       onSort,
       onOpenRow,
+      rowName: (row: Row) => row.name,
     };
     const none = ui(<Table {...props} />);
     expect(none.container.querySelector("table")).toBeNull();
@@ -303,7 +304,7 @@ describe("lists", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Sort by Name" }));
     expect(onSort).toHaveBeenCalledWith("name");
-    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Irfan" }));
     expect(onOpenRow).toHaveBeenCalledWith(rows[0]);
     expect(screen.getByText("9800001234").getAttribute("data-label")).toBe("Phone number");
   });

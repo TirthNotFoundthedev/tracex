@@ -27,15 +27,27 @@ export const LABEL_MAX_CHARS = 20;
 /** From this many nodes, labels that would sit on another label or shape are hidden. */
 export const DENSE_NODE_COUNT = 30;
 
+const graphemeSegmenter =
+  typeof Intl !== "undefined" && "Segmenter" in Intl
+    ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
+    : undefined;
+
+/** User-perceived characters: a Hindi conjunct with its vowel sign counts and cuts as one. */
+function graphemes(label: string): string[] {
+  return graphemeSegmenter
+    ? Array.from(graphemeSegmenter.segment(label), (part) => part.segment)
+    : [...label];
+}
+
 export function shortLabel(label: string): string {
-  const chars = [...label];
+  const chars = graphemes(label);
   return chars.length <= LABEL_MAX_CHARS
     ? label
     : `${chars.slice(0, LABEL_MAX_CHARS - 1).join("")}…`;
 }
 
 export function labelHalfWidth(label: string): number {
-  return ([...shortLabel(label)].length * CHAR_W) / 2;
+  return (graphemes(shortLabel(label)).length * CHAR_W) / 2;
 }
 
 /** The box a node label occupies, centred under the node (same offsets the drawing uses). */
@@ -65,9 +77,11 @@ export function edgeWordSize(word: string): { w: number; h: number } {
   return { w: [...word].length * CHAR_W + 8, h: WORD_H };
 }
 
-function nodeText(node: GraphNode): string {
-  return node.restricted === true ? "Another police area" : node.label;
-}
+/** The text a node shows in the viewer's language. The English words are only the default. */
+export type NodeText = (node: GraphNode) => string;
+
+const englishNodeText: NodeText = (node) =>
+  node.restricted === true ? "Another police area" : node.label;
 
 /**
  * Ids whose label is drawn. Up to DENSE_NODE_COUNT nodes: all. Above it: the selected node,
@@ -80,6 +94,7 @@ export function visibleLabels(
   edges: readonly GraphEdge[],
   positions: ReadonlyMap<string, GraphPoint>,
   selectedId: string | undefined,
+  nodeText: NodeText = englishNodeText,
 ): Set<string> {
   if (nodes.length <= DENSE_NODE_COUNT) return new Set(nodes.map((n) => n.id));
 
@@ -138,6 +153,7 @@ export function placeEdgeWords(
   positions: ReadonlyMap<string, GraphPoint>,
   labelled: ReadonlySet<string>,
   wordOf: (edge: GraphEdge) => string,
+  nodeText: NodeText = englishNodeText,
 ): Map<string, GraphPoint> {
   const obstacles: Rect[] = [];
   for (const n of nodes) {
