@@ -190,15 +190,17 @@ def test_two_separate_cue_identifier_pairs_after_one_person_are_both_owns() -> N
 # --- 4. used-by lists ------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "text",
-    [
-        f"Number {FAMILY} is used by Ramesh Yadav and Sunita Yadav.",
-        f"Number {FAMILY} is used by Ramesh Yadav, Sunita Yadav and their son.",
-    ],
-)
-def test_every_named_person_in_a_used_by_list_owns_the_identifier(text: str) -> None:
+def test_every_named_person_in_a_used_by_list_owns_the_identifier() -> None:
+    text = f"Number {FAMILY} is used by Ramesh Yadav and Sunita Yadav."
+
     assert owners(in_note(text), FAMILY) == {"ramesh yadav", "sunita yadav"}
+
+
+def test_a_used_by_list_with_an_unnamed_continuation_is_not_ownership() -> None:
+    # P5 review D1 F1: `and their son` is another user the extractor cannot read.
+    text = f"Number {FAMILY} is used by Ramesh Yadav, Sunita Yadav and their son."
+
+    assert owners(in_note(text), FAMILY) == set()
 
 
 @pytest.mark.parametrize(
