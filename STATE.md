@@ -1,6 +1,6 @@
 # STATE
 
-Last updated: 2026-12-05 (Saturday), session S5 (P5 testing and fixes), day 4 of the 5-day P5 plan (D97). Round 2 testing done and fixed (#125, #126, #127 merged with the owner's OK, main df193ff). Open: TIR-128 flaky e2e test fix in progress. Sunday: rebuild stack on current main, re-run walks, final review (TIR-23).
+Last updated: 2026-12-07 (Sunday), session S5, P5 day 5. TIR-23 final review runs as a 3-round architecture review (D102): reports in `qa/p5-arch-review/` on branch `t3/p5-codebase-architecture-review`; fix PRs #130-#152 open; owner OK pending for the merges.
 
 ## Done
 - PLAN.md approved by the owner (2026-11-11). Governance files in place.
@@ -38,6 +38,12 @@ Rule: one action per step; at most 3 agents at once; Gemini 4 Hydrogen (high) fo
 5. **Sun (heavy).** Re-run the walks and regression tests. P5.3 final security and architecture review (TIR-23, Dutta, one combined pass; add the TIR-118 note on modifier flags over all cases). Fix what it finds. P5 checkpoint. Owner OK to close P5, then P6.
 If round 2 finds many bugs, the Sunday review moves to Monday; tell the owner on Saturday evening.
 Before the demo (P6): TIR-111, TIR-113, TIR-116, TIR-117, TIR-118, TIR-119, and Khan's older items (empty store on restart, audit anchor, dev-only secrets) from the S3 list below. Retake the admin screenshots (Pillai and Mehta added files; the README says so).
+
+### P5.3 final architecture review (TIR-23), checkpoint 2026-12-07
+- Round 1 (Codex gpt-6.2-sol, 7 divisions) and round 2 (connections, Codex and Sonnet each, C-BACK and C-FRONT) done: 11 reports, about 20 blockers. Plan and status: `qa/p5-arch-review/FIX-PLAN.md`. Decisions D102-D106.
+- Codex hit its ChatGPT usage limit during the first fix wave; the owner chose Sonnet (medium effort) as fixer and reviewer until Codex is back.
+- Approved, CI green, waiting for the owner's OK by number: #130-#145 (G1 #135 after 5 rounds; G2 #130-#134; G3 #136-#144; G5 #145). In review: #146 #147 (G6), #148-#151 (G4), #152 (G10). Held branch `fix/p5-g5-common-names` (D2 F3, D106) becomes a PR after #145 merges.
+- Next: merge in order through `merge_strict` (update branch, 4 green checks, one at a time); then G7 (shared app client in `packages/ui`, needs the new contract on main), then G8 admin and G9 officer; then round 3 Opus (low) verdict on all reports; then re-run walks on a rebuilt stack.
 
 ## Session S4 (D63-D75), checkpoint 2026-11-28 (eighth)
 - Stopped after `m4-apps` as the owner asked. Open PR: #69 (OPUS_HANDOVER.md, not from an agent; not merged, the owner decides).
