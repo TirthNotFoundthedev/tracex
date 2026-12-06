@@ -188,7 +188,12 @@ def unreadable_files(records: CaseRecords) -> set[str]:
 def _mirror_graph(conn: Conn, case: Row, graph: CaseGraph) -> None:
     documents = {
         r["file_name"]: r["id"]
-        for r in many(conn, "SELECT id, file_name FROM documents WHERE case_id = %s", (case["id"],))
+        for r in many(
+            conn,
+            "SELECT d.id, d.file_name FROM documents d JOIN upload_batches b ON b.id = d.batch_id "
+            "WHERE d.case_id = %s AND b.status <> 'FAILED'",
+            (case["id"],),
+        )
     }
     by_entity: dict[str, list[Any]] = defaultdict(list)
     for mention in graph.mentions:
@@ -312,7 +317,8 @@ class LinkMaps:
             for r in many(
                 conn,
                 "SELECT d.id, d.file_name, c.engine_case_id FROM documents d "
-                "JOIN cases c ON c.id = d.case_id WHERE c.engine_case_id = ANY(%s)",
+                "JOIN cases c ON c.id = d.case_id JOIN upload_batches b ON b.id = d.batch_id "
+                "WHERE c.engine_case_id = ANY(%s) AND b.status <> 'FAILED'",
                 (sorted(case_ids),),
             )
         }
