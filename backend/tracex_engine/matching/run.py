@@ -128,7 +128,11 @@ class MatchRun:
                 self._add(canonical(x, y), scope, id_pairs, party_pairs)
         for edge in self.stored.values():
             if edge.state not in HUMAN_STATES:
-                self._add(edge.pair, scope, id_pairs, party_pairs)
+                # Every machine-owned link is re-checked against the whole corpus, in scope or
+                # not: new evidence in a scoped case can break a link both of whose ends are
+                # outside it (a new owner makes an anchor phone MULTI_USER). Only the search
+                # for new candidates stays within the scope.
+                self._add(edge.pair, None, id_pairs, party_pairs)
         pending = (id_pairs | party_pairs) - {
             p for p, e in self.stored.items() if e.state in HUMAN_STATES
         }
@@ -168,14 +172,16 @@ class MatchRun:
         )
         return RunResult(run, tuple(self.transitions), tuple(self.updated))
 
-    def _add(self, pair: Pair, scope: frozenset[str], ids: set[Pair], parties: set[Pair]) -> None:
+    def _add(
+        self, pair: Pair, scope: frozenset[str] | None, ids: set[Pair], parties: set[Pair]
+    ) -> None:
         entities = self.corpus.entities
         if pair[0] not in entities or pair[1] not in entities:
             return
         a, b = entities[pair[0]], entities[pair[1]]
         if a.type is not b.type or a.case_id == b.case_id:
             return
-        if a.case_id in scope or b.case_id in scope:
+        if scope is None or a.case_id in scope or b.case_id in scope:
             (ids if a.type in IDENTIFIER_TYPES else parties).add(pair)
 
     def _score(self, pair: Pair) -> Scored:

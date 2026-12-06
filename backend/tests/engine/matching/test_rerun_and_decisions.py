@@ -382,3 +382,22 @@ def test_undoing_the_phone_link_removes_the_person_evidence_built_on_it() -> Non
         (person_link.link_id, LinkState.AUTO, LinkState.SUGGESTED, "DEMOTED"),
         (person_link.link_id, LinkState.SUGGESTED, None, "WITHDRAWN"),
     ]
+
+
+def test_a_run_scoped_to_a_new_case_rechecks_old_links_the_new_evidence_breaks() -> None:
+    """R2-C-BACK-codex X5: a third case names a different owner for the phone behind the
+    AC-01 person link. A run limited to that case must still demote the old link, which has
+    neither endpoint in the run's scope."""
+    m = ac01()
+    assert person_edge(m).state is LinkState.AUTO
+    m.graphs.write_case(
+        build("C-301", attributions=[owns(person("Ramesh Kasana"), phone("9000014471"))])
+    )
+
+    result = m.run_matching(input_case_ids=("C-301",), triggered_by=ADMIN)
+
+    edge = person_edge(m)
+    assert edge.state is LinkState.SUGGESTED and edge.score < Decimal("85.5")
+    assert any(
+        t.link_id == edge.link_id and t.from_state is LinkState.AUTO for t in result.transitions
+    )
