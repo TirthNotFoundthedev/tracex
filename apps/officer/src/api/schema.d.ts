@@ -1107,7 +1107,7 @@ export interface components {
        */
       new_password: string;
     };
-    /** @description Shown once, in the approve response of a USER_CREATE only. It is in no other response and no log. */
+    /** @description Shown once, in the approve response of a USER_CREATE or SETUP_REISSUE only. It is in no other response and no log. */
     SetupCode: {
       /** @description Groups of four characters, for example K7QM-2XPD-9TVA-HC4R-ZJ8N-6B. */
       code: string;
@@ -1619,6 +1619,27 @@ export interface components {
       | components["schemas"]["ProposeThresholds"]
       | components["schemas"]["ProposeSetupReissue"];
     PendingChange: {
+      change_id: components["schemas"]["Uuid"];
+      kind: components["schemas"]["ChangeKind"];
+      state: components["schemas"]["ChangeState"];
+      subject?: components["schemas"]["UserRef"] | null;
+      /** @description Recorded by the server at proposal time. */
+      old_value: Record<string, never> | null;
+      new_value: Record<string, never>;
+      proposer: components["schemas"]["UserRef"];
+      decider?: components["schemas"]["UserRef"] | null;
+      /** @description SHA-256 of the canonical content. */
+      change_hash: string;
+      /** Format: date-time */
+      proposed_at: string;
+      /** Format: date-time */
+      decided_at?: string | null;
+    };
+    /**
+     * @description The answer to approving a change. `setup` is present, once, when the approved kind is USER_CREATE or
+     *     SETUP_REISSUE, and absent for every other kind. No read of a change ever carries it.
+     */
+    ApprovedChange: {
       change_id: components["schemas"]["Uuid"];
       kind: components["schemas"]["ChangeKind"];
       state: components["schemas"]["ChangeState"];
@@ -4463,10 +4484,12 @@ export interface operations {
       /** @description The change, now APPROVED and applied. */
       200: {
         headers: {
+          /** @description Always `no-store`; the answer can carry a one-time setup code. */
+          "Cache-Control"?: "no-store";
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["PendingChange"];
+          "application/json": components["schemas"]["ApprovedChange"];
         };
       };
       401: components["responses"]["Unauthorized"];

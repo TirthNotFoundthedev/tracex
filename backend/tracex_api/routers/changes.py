@@ -781,8 +781,8 @@ def approve_change(change_id: str, ctx: Ctx = Depends(authed_ctx)) -> dict[str, 
     if c["kind"] in ("USER_CREATE", "SETUP_REISSUE"):
         # The approving senior is shown the setup code once, here and nowhere else.
         out["setup"] = _issue_setup_code(ctx, c, subject)
-        return JSONResponse(out, headers={"Cache-Control": "no-store"})  # type: ignore[return-value]
-    return out
+    # Every approve answer is `no-store` (D104): the contract does not depend on the kind.
+    return JSONResponse(out, headers={"Cache-Control": "no-store"})  # type: ignore[return-value]
 
 
 def _issue_setup_code(ctx: Ctx, c: Row, subject: Row | None) -> dict[str, str]:
