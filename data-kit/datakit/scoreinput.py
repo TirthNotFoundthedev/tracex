@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from datakit.schemacheck import errors, load_schema
+
 RESULT_SCHEMA_VERSION = "engine-result/1"
 ENTITY_TYPES = frozenset({"PERSON", "ORG", "PHONE", "ACCOUNT", "VEHICLE"})
 STATES = frozenset({"AUTO", "SUGGESTED", "CONFIRMED", "REJECTED", "UNDONE"})
@@ -62,9 +64,11 @@ def _require(condition: bool, message: str) -> None:
 def _decimal(value: Any, where: str) -> Decimal:
     _require(not isinstance(value, bool), f"{where}: score must be a number, not a boolean")
     try:
-        return Decimal(str(value))
+        number = Decimal(str(value))
     except InvalidOperation as exc:
         raise ScoreInputError(f"{where}: score {value!r} is not a decimal number") from exc
+    _require(number.is_finite(), f"{where}: score {value!r} is not a finite number")
+    return number
 
 
 def _refs(items: Any, where: str) -> frozenset[Ref]:
@@ -128,6 +132,15 @@ def _edge(raw: Any, position: int, entities: dict[str, dict[str, Any]]) -> Edge:
     )
 
 
+def validate_document(data: Any, schema_name: str, label: str) -> None:
+    """Check a document against its published schema; the first violations name their path."""
+    schema = load_schema(schema_name)
+    found = errors(data, schema, schema, "")
+    if found:
+        more = f" (and {len(found) - 3} more)" if len(found) > 3 else ""
+        raise ScoreInputError(f"{label} breaks its contract: {'; '.join(found[:3])}{more}")
+
+
 def parse_result(data: Any) -> EngineResult:
     _require(isinstance(data, dict), "engine result must be a JSON object")
     _require(
@@ -140,6 +153,7 @@ def parse_result(data: Any) -> EngineResult:
         data["batches_loaded"] in BATCH_PREFIXES,
         f"batches_loaded must be ['b01'] or ['b01', 'b02'], got {data['batches_loaded']!r}",
     )
+    validate_document(data, "engine_result.schema.json", "engine result")
     entities: dict[str, dict[str, Any]] = {}
     for position, raw in enumerate(data["entities"]):
         entity = _entity(raw, position)

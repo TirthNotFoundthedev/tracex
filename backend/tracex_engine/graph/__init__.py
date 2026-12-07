@@ -20,6 +20,7 @@ Exposed:
 """
 
 from tracex_engine.graph.builder import build_case_graph
+from tracex_engine.graph.identity import EntityIdConflict, PublishedIds
 from tracex_engine.graph.model import (
     CaseDistrict,
     CaseGraph,
@@ -42,12 +43,14 @@ __all__ = [
     "Edge",
     "EdgeType",
     "Entity",
+    "EntityIdConflict",
     "EntityType",
     "InMemoryCaseGraphStore",
     "Mention",
     "Neo4jCaseGraphStore",
     "NetworkIndex",
     "Place",
+    "PublishedIds",
     "SeenAt",
     "build_case_graph",
     "entity_sort_key",

@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { signInOfficer, getToken } from "../lib/auth";
 import { getCases } from "../lib/data";
 import { en } from "../lib/i18n";
+import { officerOrigin } from "../lib/origins";
 
 test("T-006: reload signs out and returns to the deep case address", async ({
   page,
@@ -11,8 +12,8 @@ test("T-006: reload signs out and returns to the deep case address", async ({
 }) => {
   await page.goto("/");
   await signInOfficer(page, "asha");
-  const token = await getToken(request, baseURL ?? "http://localhost:4173", "asha");
-  const cases = await getCases(request, baseURL ?? "http://localhost:4173", token);
+  const token = await getToken(request, baseURL ?? officerOrigin, "asha");
+  const cases = await getCases(request, baseURL ?? officerOrigin, token);
   const case101 = cases.find((item) => item.case_number === "C-101");
   if (!case101) throw new Error("Seed case C-101 was not found");
 
@@ -30,8 +31,8 @@ test("T-006: reload signs out and returns to the deep case address", async ({
 });
 
 test("T-006: signed-out deep address signs in then returns", async ({ page, request, baseURL }) => {
-  const token = await getToken(request, baseURL ?? "http://localhost:4173", "asha");
-  const cases = await getCases(request, baseURL ?? "http://localhost:4173", token);
+  const token = await getToken(request, baseURL ?? officerOrigin, "asha");
+  const cases = await getCases(request, baseURL ?? officerOrigin, token);
   const case101 = cases.find((item) => item.case_number === "C-101");
   if (!case101) throw new Error("Seed case C-101 was not found");
 

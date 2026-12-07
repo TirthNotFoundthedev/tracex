@@ -23,13 +23,11 @@ SKIPPED: dict[str, dict[str, str]] = {
         "EL-ACC-E8E7": "batch b02 not loaded",
         "EL-FX05-PER-B02": "batch b02 not loaded",
         "EL-FX05-PHN-0-1": "batch b02 not loaded",
-        "EL-FX13-Q1Q2": "harness HS-AC13 not applied",
         "EL-SF07-PER-B02": "batch b02 not loaded",
         "EL-SF07-PHN-0-1": "batch b02 not loaded",
     },
     "b02": {
         "EL-FX05-PER": "superseded by a later batch for the same pair",
-        "EL-FX13-Q1Q2": "harness HS-AC13 not applied",
         "EL-SF07-PER-B01": "superseded by a later batch for the same pair",
     },
 }
