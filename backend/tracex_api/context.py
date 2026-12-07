@@ -450,11 +450,62 @@ def public_ctx(request: Request) -> Iterator[Ctx]:
     yield from _make_ctx(request)
 
 
+ACTING_USER_HEADER = "x-acting-user"
+
+
+def check_acting_user(ctx: Ctx, principal: Principal) -> None:
+    """A client that built a request for one user names that user in `X-Acting-User`. When the
+    token it ends up sending belongs to someone else (a sign-in changed hands while the request
+    was in flight), nothing is applied: the action must never be recorded under the wrong user."""
+    claimed = ctx.request.headers.get(ACTING_USER_HEADER)
+    if claimed is not None and claimed.strip().lower() != principal.user_id:
+        rejected = ctx.event(
+            "AUTH_TOKEN_REJECTED", outcome="DENIED", detail={"failure": "ACTOR_MISMATCH"}
+        )
+        raise ApiError("ACTOR_MISMATCH", audits=[rejected])
+
+
 def authed_ctx(request: Request) -> Iterator[Ctx]:
     for ctx in _make_ctx(request):
         ctx.principal = authenticate(ctx)
+        check_acting_user(ctx, ctx.principal)
         expire_stale(ctx)
         ctx.commit()  # expiries stand even if this request is then refused and rolled back
+        yield ctx
+
+
+def _principal_from_refresh_body(ctx: Ctx) -> Principal | None:
+    """The live session named by a `refresh_token` in the JSON body, or None. Sign-out uses it
+    when the access token has expired, so the session can still be revoked."""
+    try:
+        raw = json.loads(getattr(ctx.request.state, "body", b"") or b"{}")
+        token = raw.get("refresh_token") if isinstance(raw, dict) else None
+        if not isinstance(token, str):
+            return None
+        claims = decode_token(ctx.state.settings.jwt_key, token, "refresh", ctx.now())
+    except (ValueError, TokenError):
+        return None
+    sid = str(claims.get("sid"))
+    if not well_formed_uuid(sid):
+        return None
+    session = one(ctx.conn, "SELECT * FROM sessions WHERE sid = %s", (uuid.UUID(sid),))
+    if session is None or session["revoked_at"] is not None or session["expires_at"] <= ctx.now():
+        return None
+    user = one(ctx.conn, "SELECT * FROM users WHERE id = %s", (session["user_id"],))
+    return load_principal(ctx, user, sid) if user is not None else None
+
+
+def logout_ctx(request: Request) -> Iterator[Ctx]:
+    """Like `authed_ctx`, but an expired access token may be replaced by the session's refresh
+    token in the body, so a sign-out after the 15-minute expiry still ends the session."""
+    for ctx in _make_ctx(request):
+        try:
+            ctx.principal = authenticate(ctx)
+        except ApiError:
+            ctx.principal = _principal_from_refresh_body(ctx)
+            if ctx.principal is None:
+                raise
+        check_acting_user(ctx, ctx.principal)
         yield ctx
 
 

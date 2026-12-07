@@ -30,6 +30,10 @@ info:
     carries `X-Request-Id` or any per-request value: the 404 for a hidden id must be byte-identical to the 404 for a
     random id. Correlation lives in the private `request_id` audit column.
 
+    **Acting user.** A client that built a request for one signed-in user may send that user's id in `X-Acting-User`. If
+    the access token it sends belongs to another user, nothing is applied and the answer is 409 `ACTOR_MISMATCH`: a
+    request must never be recorded under a user it was not built for.
+
     **Paging.** List operations take `limit` and an opaque `cursor`. Every cursor is encrypted (authenticated encryption, server key), bound to the reader and the filters it was issued for, and expires after 15 minutes. It carries the visible sort key and an opaque row reference as position, never a sequence number or an id. A cursor presented by another reader, with different filters, expired or altered answers `422 VALIDATION_FAILED` exactly like a malformed one. Counts (`total`, queue sizes) count items the caller may see (ALLOW) only.
 
     **Masking.** PHONE and ACCOUNT values are masked on the server unless the caller may read source lines of that case (access spec section 4.1). A masked value appears nowhere in the response; `masked` is true on any object where a value was masked.
@@ -117,7 +121,8 @@ paths:
       description: |
         Access token 15 minutes, refresh token 8 hours absolute. Claims: `sub`, `sid`, `iat`, `exp`, `jti`, `ver`;
         role and jurisdiction are never claims. Five failed logins per (username string, IP) in 15 minutes give 429 for
-        15 minutes, whether or not the username exists. A new user's first password is set with `POST /auth/setup`; no route changes a password that is already set.
+        15 minutes, whether or not the username exists. While the API is paused for safety, only an account that may run
+        `POST /audit/verify` can sign in; any other account gets the same 401 `UNAUTHENTICATED` answer, failed-attempt audit row and throttle count as a wrong password. A new user's first password is set with `POST /auth/setup`; no route changes a password that is already set.
       security: []
       x-required-role: none (unauthenticated)
       x-jurisdiction: not applicable
@@ -232,10 +237,19 @@ paths:
         - auth
       operationId: logout
       summary: End the current session
-      description: Marks the session dead in the database; the access token stops working at once.
+      description: |
+        Marks the session dead in the database; the access token stops working at once. When the access token has
+        expired (it lives 15 minutes), the body may carry the session's `refresh_token` instead: a live refresh token
+        ends the same session. The refresh token is ignored while the access token is still valid.
       x-required-role: any authenticated user
       x-jurisdiction: not applicable
       x-audit-event: AUTH_LOGOUT
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
       responses:
         "204":
           description: Signed out.
@@ -2192,7 +2206,7 @@ components:
               - field: reason
                 code: too_short
     SafetyPause:
-      description: The audit chain does not verify, or has not been verified yet, so the API is paused for safety. Every route except `GET /health`, `GET /ready` and `POST /audit/verify` answers this until a verify passes. The body is fixed, carries no data, and the client shows the safety-pause message.
+      description: The audit chain does not verify, or has not been verified yet, so the API is paused for safety. Every route except `GET /health`, `GET /ready`, `POST /audit/verify`, `POST /auth/refresh`, `POST /auth/logout` and `POST /auth/login` answers this until a verify passes (refresh, logout and login stay open so a senior can keep or start the session needed to run the verify; login answers 401 like a wrong password for any account that may not run the verify). The body is fixed, carries no data, and the client shows the safety-pause message.
       content:
         application/json:
           schema:
@@ -2306,6 +2320,7 @@ components:
         - NOT_FOUND
         - INVALID_TRANSITION
         - STATE_MISMATCH
+        - ACTOR_MISMATCH
         - REQUEST_COOLDOWN
         - REQUEST_LIMIT
         - REQUEST_ALREADY_OPEN
