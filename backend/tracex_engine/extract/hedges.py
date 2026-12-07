@@ -162,6 +162,11 @@ def is_negated(text: str) -> bool:
     return _NEGATION.search(text) is not None
 
 
+def denies(text: str) -> bool:
+    """Negation outside hedge wording: `Not his.` denies, `Not confirmed.` only hedges."""
+    return _NEGATION.search(_HEDGE.sub(" ", text)) is not None
+
+
 # Words that can never be part of a person's name: hedges, negations and connectors.
 FORBIDDEN_NAME_TOKENS = frozenset(
     {w for w in (*HEDGE_PHRASES, *NEGATION_WORDS) if " " not in w}

@@ -13,6 +13,8 @@ Exposed:
     parse_sdr    -> ParseResult[SdrRow]    sdr.csv (SIM subscriber records)
     read_notes   -> NotesResult            notes.txt: NoteLine(source, text, body, date, author)
     read_fir     -> FirResult              fir.txt: header fields and narrative TextLines
+    split_lines                            the one physical-line reader (LF, CRLF, CR only):
+                                           whatever stores or cites a case file by line uses it
 
 Phone numbers in rows are `Value(raw_text, normalized)`: the number as written beside its
 ten digits.
@@ -33,6 +35,7 @@ from tracex_engine.ingest.records import (
     TextLine,
 )
 from tracex_engine.ingest.sdr import parse_sdr
+from tracex_engine.ingest.tabular import split_lines
 from tracex_engine.ingest.text import read_fir, read_notes
 
 __all__ = [
@@ -51,4 +54,5 @@ __all__ = [
     "parse_sdr",
     "read_fir",
     "read_notes",
+    "split_lines",
 ]

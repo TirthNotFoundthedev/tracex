@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from tracex_engine.extract.entity_type import is_org_by_suffix
 from tracex_engine.extract.hedges import (
     FORBIDDEN_NAME_TOKENS,
+    denies,
     has_shared_wording,
     is_hedged,
     is_illegible,
@@ -39,6 +40,7 @@ from tracex_engine.extract.patterns import (
     CONNECTOR_GAP,
     DEV_USED_TAIL,
     DOB,
+    FACT_GAP,
     GENDER,
     HIS_GAP,
     IFSC_AFTER,
@@ -109,6 +111,9 @@ _RELATION_WORDS = {
     "पत्नी": "wife",
 }
 _MIN_AGE, _MAX_AGE = 1, 119
+# A country code written before a number the phone pattern did not take whole (`+92 9000011111`):
+# the digits after it are another country's number, so they are no Indian mobile.
+_EXPLICIT_PREFIX = re.compile(r"\+\s?\d{1,3}[ -]?\s*$")
 
 
 @dataclass(frozen=True)
@@ -185,6 +190,16 @@ def _ends_abbreviation(text: str, dot: int) -> bool:
     return word in ABBREVIATIONS or (len(word) == 1 and word.isalpha())
 
 
+@dataclass(frozen=True)
+class _Wording:
+    """What the wording around one sentence says (see `extract_text_line`)."""
+
+    hedged: bool
+    negated: bool
+    illegible: bool
+    shared: bool
+
+
 @dataclass
 class _Parsed:
     sentence: str
@@ -217,7 +232,7 @@ def extract_text_line(
         sentence = text[begin:end]
         idents = _find_identifiers(sentence)
         candidates = _find_candidates(sentence, idents)
-        _bind_facts(sentence, candidates)
+        _bind_facts(sentence, candidates, idents)
         parsed.append(_Parsed(sentence, question, idents, candidates))
     own_hedge = [is_hedged(p.sentence) or p.question for p in parsed]
     own_illegible = [is_illegible(p.sentence) for p in parsed]
@@ -234,9 +249,16 @@ def extract_text_line(
             reach = _fragment_reach(parsed, index)
             hedged = any(own_hedge[i] for i in reach)
             illegible = any(own_illegible[i] for i in reach)
+        negated = is_negated(item.sentence) or any(
+            denies(parsed[i].sentence) for i in _fragment_reach(parsed, index) if i != index
+        )
         shared = has_shared_wording(text if whole_line else item.sentence)
         records, holders = _finish(
-            source, item, hedged, illegible, shared, previous, statement or item.sentence.strip()
+            source,
+            item,
+            _Wording(hedged, negated, illegible, shared),
+            previous,
+            statement or item.sentence.strip(),
         )
         persons.extend(records.persons)
         orgs.extend(records.orgs)
@@ -263,12 +285,11 @@ def _fragment_reach(parsed: list[_Parsed], index: int) -> list[int]:
 def _finish(
     source: SourceRef,
     item: _Parsed,
-    hedged: bool,
-    illegible: bool,
-    shared: bool,
+    wording: _Wording,
     previous: list[PersonMention | OrgMention],
     statement: str,
 ) -> tuple[TextRecords, list[PersonMention | OrgMention]]:
+    illegible = wording.illegible
     sentence = item.sentence
     confidence = CONFIDENCE_HEDGED if illegible else CONFIDENCE_CLEAR
     holders: list[PersonMention | OrgMention] = [
@@ -281,12 +302,12 @@ def _finish(
             normalized=i.normalized,
             source=source,
             confidence=confidence,
-            shared_wording=shared,
+            shared_wording=wording.shared,
             ifsc=i.ifsc,
         )
         for i in item.idents
     ]
-    attributions = _attribute(source, item, hedged, statement, holders, mentions, previous)
+    attributions = _attribute(source, item, wording, statement, holders, mentions, previous)
     records = TextRecords(
         tuple(h for h in holders if isinstance(h, PersonMention)),
         tuple(h for h in holders if isinstance(h, OrgMention)),
@@ -323,7 +344,11 @@ def _find_identifiers(sentence: str) -> list[_Ident]:
             add(_Ident(IdKind.ACCOUNT, span[0], span[1], match["acc"], digits, ifsc, tail))
     for match in PHONE.finditer(sentence):
         phone = normalize_phone(match.group())
-        if phone and _free(match.span(), taken):
+        if (
+            phone
+            and _free(match.span(), taken)
+            and not _EXPLICIT_PREFIX.search(sentence, 0, match.start())
+        ):
             add(_Ident(IdKind.PHONE, match.start(), match.end(), match.group(), phone))
     for match in VEHICLE.finditer(sentence):
         plate = normalize_vehicle(match.group())
@@ -525,35 +550,60 @@ def _preceding(
     return before[-1] if before else None
 
 
-def _bind_facts(sentence: str, candidates: list[_Candidate]) -> None:
-    for match in AGE.finditer(sentence):
-        years = int(match["n"])
-        owner = _preceding(candidates, match.start(), person_only=True)
-        if owner and owner.age is None and _MIN_AGE <= years <= _MAX_AGE:
-            owner.age = Value(match.group(), str(years))
-            owner.fact_spans.append(match.span())
-    for match in DOB.finditer(sentence):
-        born = parse_date(match["date"])
-        owner = _preceding(candidates, match.start(), person_only=True)
-        if owner and owner.dob is None and born:
-            owner.dob = Value(match.group(), born.isoformat())
-            owner.fact_spans.append(match.span())
-    for match in GENDER.finditer(sentence):
-        owner = _preceding(candidates, match.start(), person_only=True)
-        if owner and owner.gender is None:
-            female = (match["en"] or match["rom"] or "").lower() in ("female", "mahila") or match[
-                "hi"
-            ] == "महिला"
-            owner.gender = Value(match.group(), "female" if female else "male")
-            owner.fact_spans.append(match.span())
-    for match in LOCALITY.finditer(sentence):
-        owner = _preceding(candidates, match.start(), person_only=False)
-        if owner and owner.locality is None:
+def _fact_follows_directly(
+    sentence: str, idents: list[_Ident], owner: _Candidate, fact_start: int
+) -> bool:
+    """True when only separators, cue words and the owner's own earlier facts and identifiers
+    stand between the name and the fact: a new subject or clause (`met an unknown male`) ends
+    the person phrase, so a fact after it is not the owner's."""
+    spans = [(i.start, i.full_end) for i in idents if owner.end <= i.start < fact_start]
+    spans += [(a, b) for a, b in owner.fact_spans if owner.end <= a and b <= fact_start]
+    pieces: list[str] = []
+    position = owner.end
+    for a, b in sorted(spans):
+        if a < position:
+            continue
+        pieces.append(sentence[position:a])
+        position = b
+    pieces.append(sentence[position:fact_start])
+    return FACT_GAP.match("".join(pieces)) is not None
+
+
+def _bind_facts(sentence: str, candidates: list[_Candidate], idents: list[_Ident]) -> None:
+    """Attach age, DOB, gender and locality to the person phrase they directly follow, in text
+    order. A fact whose holder was not recognised, or that sits after another clause, stays
+    unbound: no fact is better than another person's fact."""
+    facts: list[tuple[int, int, str, re.Match[str]]] = []
+    for kind, pattern in (("age", AGE), ("dob", DOB), ("gender", GENDER), ("locality", LOCALITY)):
+        facts.extend((m.start(), m.end(), kind, m) for m in pattern.finditer(sentence))
+    for start, end, kind, match in sorted(facts, key=lambda f: f[:2]):
+        owner = _preceding(candidates, start, person_only=kind != "locality")
+        if owner is None or not _fact_follows_directly(sentence, idents, owner, start):
+            continue
+        if kind == "age":
+            years = int(match["n"])
+            if owner.age is None and _MIN_AGE <= years <= _MAX_AGE:
+                owner.age = Value(match.group(), str(years))
+                owner.fact_spans.append((start, end))
+        elif kind == "dob":
+            born = parse_date(match["date"])
+            if owner.dob is None and born:
+                owner.dob = Value(match.group(), born.isoformat())
+                owner.fact_spans.append((start, end))
+        elif kind == "gender":
+            if owner.gender is None:
+                female = (match["en"] or match["rom"] or "").lower() in (
+                    "female",
+                    "mahila",
+                ) or match["hi"] == "महिला"
+                owner.gender = Value(match.group(), "female" if female else "male")
+                owner.fact_spans.append((start, end))
+        elif owner.locality is None:
             place = normalize_place(match["loc"])
             if match["kw"].lower() in WARD_WORDS:
                 place = f"ward {place}"
             owner.locality = Value(match.group(), place)
-            owner.fact_spans.append(match.span())
+            owner.fact_spans.append((start, end))
 
 
 # --- attribution ---------------------------------------------------------------------------
@@ -562,15 +612,15 @@ def _bind_facts(sentence: str, candidates: list[_Candidate]) -> None:
 def _attribute(
     source: SourceRef,
     item: _Parsed,
-    hedged: bool,
+    wording: _Wording,
     statement: str,
     holders: list[PersonMention | OrgMention],
     mentions: list[IdentifierMention],
     previous: list[PersonMention | OrgMention],
 ) -> list[Attribution]:
     """Tie identifiers to people; OWNS only from the closed patterns, only without doubt."""
+    hedged, negated = wording.hedged, wording.negated
     sentence, idents, candidates = item.sentence, item.idents, item.candidates
-    negated = is_negated(sentence)
     result: list[Attribution] = []
     pairs = list(zip(candidates, holders, strict=True))
 
@@ -636,11 +686,15 @@ def _from_previous_sentence(
     previous: list[PersonMention | OrgMention],
     pronoun: str | None,
 ) -> None:
-    """Pattern D: `His number is X` binds only to a single person of the previous sentence."""
+    """Pattern D: `His number is X` binds only when the previous sentence names exactly one
+    holder and that holder is a person of a compatible gender. An organisation, or several
+    holders (even if only one fits the pronoun's gender), gives a mention at most."""
     if not pronoun:
         return
-    eligible = [h for h in previous if not _gender_conflict(h, pronoun)]
-    code = AttributionCode.OWNS if len(eligible) == 1 else AttributionCode.MENTIONED_WITH
+    people = [h for h in previous if isinstance(h, PersonMention)]
+    eligible = [h for h in people if not _gender_conflict(h, pronoun)]
+    sole = len(previous) == 1 and len(eligible) == 1
+    code = AttributionCode.OWNS if sole else AttributionCode.MENTIONED_WITH
     for holder in eligible:
         emit(holder, index, code)
 
