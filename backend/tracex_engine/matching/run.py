@@ -34,7 +34,7 @@ from tracex_engine.matching.evidence import (
     shared_identifier_items,
 )
 from tracex_engine.matching.explanation import evidence_json
-from tracex_engine.matching.flags import identifier_flags
+from tracex_engine.matching.flags import frequent_keys, identifier_flags
 from tracex_engine.matching.link_store import LinkStore
 from tracex_engine.matching.model import (
     ENGINE_ACTOR,
@@ -49,6 +49,7 @@ from tracex_engine.matching.model import (
     TransitionRecord,
 )
 from tracex_engine.matching.providers import EvidenceProvider
+from tracex_engine.normalize.facts import phones_transposed
 from tracex_engine.scoring import (
     RULESET_VERSION,
     Band,
@@ -121,11 +122,14 @@ class MatchRun:
             if e.state is LinkState.CONFIRMED and e.entity_type is EntityType.PERSON
         )
         id_found = identifier_candidates(corpus, scope)
-        party_found = party_candidates(corpus, scope)
+        transposed = _confirmed_transposed_phones(corpus, self.stored)
+        party_found = party_candidates(corpus, scope, transposed)
         id_pairs, party_pairs = id_found.pairs, party_found.pairs
+        skipped = 0
         for provider in self.providers:
             for x, y in provider.candidates(corpus):
                 self._add(canonical(x, y), scope, id_pairs, party_pairs)
+            skipped += getattr(provider, "skipped_blocks", 0)
         for edge in self.stored.values():
             if edge.state not in HUMAN_STATES:
                 self._add(edge.pair, scope, id_pairs, party_pairs)
@@ -142,16 +146,19 @@ class MatchRun:
         confirmed_pairs = frozenset(
             frozenset(p) for p, e in self.stored.items() if e.state is LinkState.CONFIRMED
         )
+        frequent = frequent_keys(corpus)
         self.ctx = Context(
             corpus,
             identifier_flags(corpus, confirmed),
             self.active.has,
             lambda x, y: frozenset((x, y)) in confirmed_pairs,
+            frequent,
         )
         for pairs in (id_pairs, party_pairs):
             scored = sorted((self._score(p) for p in pairs & pending), key=Scored.order)
             for item in scored:
                 self._settle(item)
+        self._demote_out_of_scope(pending)
         run = RunRecord(
             match_run_id=self.run_id,
             started_at=started,
@@ -162,11 +169,53 @@ class MatchRun:
             thresholds_version=self.thresholds.version,
             counts_by_state=dict(self.by_state),
             counts_by_band=dict(self.by_band),
-            oversized_block=id_found.oversized_block + party_found.oversized_block,
+            oversized_block=id_found.oversized_block + party_found.oversized_block + skipped,
             status=RunStatus.SUCCEEDED,
             created_by_state=dict(self.created),
         )
         return RunResult(run, tuple(self.transitions), tuple(self.updated))
+
+    def _demote_out_of_scope(self, pending: set[Pair] | frozenset[Pair]) -> None:
+        """R2-C-BACK-codex X5: a scoped run does not re-score links outside its scope, so new
+        evidence in the scope (a new owner makes an anchor phone MULTI_USER) can leave such an
+        AUTO link standing on invalidated evidence. Check each AUTO party link read-only against
+        the finished run (identifier links are skipped: their score reads the in-order link
+        graph and changes when re-scored out of order). If it no longer qualifies for AUTO,
+        demote it to SUGGESTED. This never promotes, never withdraws and never raises a score;
+        a link that still qualifies, and every SUGGESTED link, is left exactly as stored."""
+        for edge in self.stored.values():
+            if (
+                edge.state is not LinkState.AUTO
+                or edge.pair in pending
+                or edge.entity_type in IDENTIFIER_TYPES
+            ):
+                continue
+            if edge.pair[0] not in self.corpus.entities or edge.pair[1] not in self.corpus.entities:
+                continue
+            s = self._score(edge.pair)
+            failed = evaluate_gates(
+                s.breakdown,
+                thresholds=self.thresholds,
+                confidences=(s.a.confidence, s.b.confidence),
+                cluster=cluster_verdict(self.active, self.corpus, *s.pair),
+            )
+            if s.band is not Band.LOW and not failed:
+                continue
+            now = self.clock()
+            record = self._transition(
+                edge, LinkState.AUTO, LinkState.SUGGESTED, ReasonCode.DEMOTED.value, now
+            )
+            content = self._content(s, failed) if s.breakdown.score <= edge.score else {}
+            self.links.put(
+                edge.with_changes(
+                    state=LinkState.SUGGESTED,
+                    match_run_id=self.run_id,
+                    updated_at=now,
+                    history=edge.history + (_entry(record),),
+                    **content,
+                )
+            )
+            self.transitions.append(record)
 
     def _add(self, pair: Pair, scope: frozenset[str], ids: set[Pair], parties: set[Pair]) -> None:
         entities = self.corpus.entities
@@ -312,6 +361,19 @@ class MatchRun:
         )
         self.links.remove(edge.link_id)
         self.transitions.extend(records)
+
+
+def _confirmed_transposed_phones(corpus: Corpus, stored: dict[Pair, SameAsEdge]) -> frozenset[Pair]:
+    """Phone pairs a human CONFIRMED whose numbers are one adjacent swap apart: the only phone
+    pairs whose owners B3 proposes through the B2 key (spec section 2)."""
+    found = set()
+    for pair, edge in stored.items():
+        if edge.state is not LinkState.CONFIRMED or edge.entity_type is not EntityType.PHONE:
+            continue
+        a, b = (corpus.entities.get(x) for x in pair)
+        if a and b and phones_transposed(a.normalized, b.normalized):
+            found.add(pair)
+    return frozenset(found)
 
 
 # Gates an identifier pair may fail and still feed person evidence (ruleset 1.2).
