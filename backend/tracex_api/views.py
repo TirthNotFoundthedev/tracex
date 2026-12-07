@@ -156,9 +156,10 @@ def grant_far_entity(ctx: Ctx, entity_id: str) -> Row | None:
     """A live grant of the caller whose far entity is this one."""
     return one(
         ctx.conn,
-        "SELECT * FROM access_grants WHERE holder_id = %s AND far_entity_id = %s "
-        "AND state = 'ACTIVE' AND expires_at > %s",
-        (uuid.UUID(ctx.me.user_id), uuid.UUID(entity_id), ctx.now()),
+        "SELECT g.* FROM access_grants g JOIN links l USING (link_id) "
+        "WHERE g.holder_id = %s AND g.far_entity_id = %s AND g.state = 'ACTIVE' "
+        "AND g.expires_at > %s AND l.state = ANY(%s)",
+        (uuid.UUID(ctx.me.user_id), uuid.UUID(entity_id), ctx.now(), sorted(VISIBLE_LINK_STATES)),
     )
 
 
@@ -460,7 +461,8 @@ def explanation_payload(ctx: Ctx, f: LinkFacts) -> dict[str, Any]:
         for d in many(
             ctx.conn,
             "SELECT d.id, d.file_name, d.doc_type, c.engine_case_id FROM documents d "
-            "JOIN cases c ON c.id = d.case_id WHERE d.case_id = ANY(%s)",
+            "JOIN cases c ON c.id = d.case_id JOIN upload_batches b ON b.id = d.batch_id "
+            "WHERE d.case_id = ANY(%s) AND b.status <> 'FAILED'",
             ([row["case_a_id"], row["case_b_id"]],),
         )
     }
@@ -570,9 +572,15 @@ def needs_masking(ctx: Ctx, f: LinkFacts) -> bool:
 def _far_case(ctx: Ctx, f: LinkFacts) -> str | None:
     grant = one(
         ctx.conn,
-        "SELECT far_case_id FROM access_grants WHERE holder_id = %s AND link_id = %s "
-        "AND state = 'ACTIVE'",
-        (uuid.UUID(ctx.me.user_id), f.row["link_id"]),
+        "SELECT g.far_case_id FROM access_grants g JOIN links l USING (link_id) "
+        "WHERE g.holder_id = %s AND g.link_id = %s AND g.state = 'ACTIVE' "
+        "AND g.expires_at > %s AND l.state = ANY(%s)",
+        (
+            uuid.UUID(ctx.me.user_id),
+            f.row["link_id"],
+            ctx.now(),
+            sorted(VISIBLE_LINK_STATES),
+        ),
     )
     return str(grant["far_case_id"]) if grant else None
 
