@@ -872,7 +872,7 @@ export interface paths {
      * Propose a change to users, roles, jurisdictions, assignments or thresholds
      * @description Nothing applies until a SENIOR approves. The server records `old_value` itself and computes `change_hash`
      *     (SHA-256 of the canonical content). Thresholds: 70 <= high_min <= 100 and 30 <= medium_min <= high_min - 10.
-     *     Case assignments name the case by `case_number`; an unknown number answers the same 422 as an invalid one.
+     *     Case assignments name the case by `case_number`, with `district_id` when the number exists in several districts (the subject's own district wins when it has the number; a number that still names more than one case answers 422 `ambiguous` and nothing is stored); an unknown number answers the same 422 as an invalid one. The stored and shown `new_value` carries `case_district_id`, the district of the resolved case, and is part of `change_hash`.
      *     USER_CREATE makes an account with no usable password; a login for it fails exactly like a wrong password. No route sets or resets a password.
      *     The change is checked now, not only when approved. USER_CREATE: `username` must match `^[a-z0-9._-]+$` (3 to 64
      *     characters) and be unused, and `display_name` must be 1 to 120 characters (422 on that field). A USER_JURISDICTION
@@ -1597,6 +1597,8 @@ export interface components {
       subject_user_id: components["schemas"]["Uuid"];
       new_value: {
         case_number: string;
+        /** @description The district of the case. Required when `case_number` exists in more than one district and none is the subject's own; otherwise the proposal answers 422 `ambiguous`. */
+        district_id?: components["schemas"]["Uuid"];
       };
     };
     ProposeThresholds: {
