@@ -1,14 +1,21 @@
 import path from "node:path";
 import { ESLint } from "eslint";
-import { describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
 
 const root = path.resolve(process.cwd(), "../..");
 
+// One instance for every test: the first lint loads the whole config and plugins, which can take
+// longer than the default 5 s test timeout on a cold start. A warm-up in beforeAll absorbs that.
+const eslint = new ESLint({
+  cwd: root,
+  overrideConfigFile: path.join(root, "eslint.config.js"),
+});
+
+beforeAll(async () => {
+  await eslint.lintText("const warm = 1;", { filePath: "apps/officer/src/warm.ts" });
+}, 60_000);
+
 async function lint(code: string, filePath: string) {
-  const eslint = new ESLint({
-    cwd: root,
-    overrideConfigFile: path.join(root, "eslint.config.js"),
-  });
   const results = await eslint.lintText(code, { filePath });
   const targetRules = new Set([
     "no-restricted-globals",

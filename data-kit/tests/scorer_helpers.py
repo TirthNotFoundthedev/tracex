@@ -48,20 +48,30 @@ def perfect_result(
     batches: tuple[str, ...] = ("b01", "b02"),
     harness: tuple[str, ...] = ("HS-AC13",),
 ) -> dict[str, Any]:
-    """The result a flawless engine returns after the given batches, derived from ground truth."""
+    """The result a flawless engine returns after the given batches, derived from ground truth.
+    A link its applied harness confirms comes back CONFIRMED; before the harness it is AUTO."""
     loaded = max(BATCH_ORDER[b] for b in batches)
     entities = [engine_entity(e) for e in gt["entities"] if BATCH_ORDER[e["batch"]] <= loaded]
     present = {e["id"] for e in entities}
+    confirm_by = {
+        step["target"]: scenario["id"]
+        for scenario in gt["scenarios"]
+        for step in scenario["steps"]
+        if step["action"] == "CONFIRM" and step["expect"][:1] != "4"
+    }
     latest: dict[tuple[str, str], dict[str, Any]] = {}
     for link in gt["expected_links"]:
         if BATCH_ORDER[link["batch_min"]] > loaded:
             continue
-        if link["harness"] and link["harness"] not in harness:
+        if link["harness"] and link["harness"] not in harness and link["id"] not in confirm_by:
             continue
         key = (link["a"], link["b"])
         if key not in latest or link["batch_min"] > latest[key]["batch_min"]:
             latest[key] = link
     edges = [link_edge(link) for link in latest.values()]
+    for edge, link in zip(edges, latest.values(), strict=True):
+        if confirm_by.get(link["id"]) in harness and link["harness"] in harness:
+            edge["state"] = "CONFIRMED"
     covered = {(e["a"], e["b"]) for e in edges}
     by_id = {e["gt_id"]: e for e in gt["entities"]}
     for group in gt["groups"]:
