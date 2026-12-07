@@ -2,6 +2,7 @@
 
 from typing import Protocol
 
+from tracex_engine.graph.identity import PublishedIds
 from tracex_engine.graph.model import CaseGraph, Entity, EntityType
 from tracex_engine.graph.order import case_sort_key, entity_sort_key
 
@@ -14,7 +15,11 @@ class CaseGraphStore(Protocol):
         ...
 
     def write_case(self, graph: CaseGraph) -> None:
-        """Store the case's nodes and edges. Writing the same graph again changes nothing."""
+        """Store the case's nodes and edges. Writing the same graph again changes nothing.
+
+        Raises `EntityIdConflict`, and stores nothing, when the graph would move a published
+        mention to another entity or make a published entity id name something else.
+        """
         ...
 
     def read_case(self, case_id: str) -> CaseGraph | None:
@@ -40,6 +45,9 @@ class InMemoryCaseGraphStore:
         return None
 
     def write_case(self, graph: CaseGraph) -> None:
+        before = self._graphs.get(graph.case_id)
+        if before is not None:
+            PublishedIds.of(before).check_append(graph)
         self._graphs[graph.case_id] = graph
 
     def read_case(self, case_id: str) -> CaseGraph | None:

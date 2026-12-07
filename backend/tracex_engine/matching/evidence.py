@@ -19,9 +19,9 @@ from decimal import Decimal
 
 from tracex_engine.graph import Entity, EntityType
 from tracex_engine.matching.corpus import Corpus, Tie
-from tracex_engine.matching.flags import ValueKey, identifier_flags
+from tracex_engine.matching.flags import ValueKey, frequent_keys, identifier_flags
 from tracex_engine.normalize.facts import HARD_CONFLICT_AGE_YEARS, closest_ages, parse_age
-from tracex_engine.scoring import EvidenceItem, Modifier
+from tracex_engine.scoring import EvidenceItem, Modifier, Source
 from tracex_engine.scoring.ruleset import ATTRIBUTION_FACTOR, MIN_CONFIDENCE, TRAP_FACTOR
 
 SHARED_KIND = {
@@ -50,6 +50,8 @@ class Context:
     flags: dict[ValueKey, frozenset[str]]
     active_link: ActiveLink
     confirmed_link: ActiveLink = _no_link
+    # Corpus-frequent phonetic name keys, computed once per run (flags.frequent_keys).
+    frequent: frozenset[str] = frozenset()
 
     @classmethod
     def for_corpus(
@@ -59,7 +61,14 @@ class Context:
         confirmed_link: ActiveLink = _no_link,
     ) -> "Context":
         """A context with no stored links unless given (tests, one-off comparisons)."""
-        return cls(corpus, identifier_flags(corpus), active_link, confirmed_link)
+        frequent = frequent_keys(corpus)
+        return cls(
+            corpus,
+            identifier_flags(corpus),
+            active_link,
+            confirmed_link,
+            frequent,
+        )
 
 
 def identifier_items(ctx: Context, a: Entity, b: Entity) -> list[EvidenceItem]:
@@ -86,10 +95,10 @@ def bank_conflict(corpus: Corpus, a: Entity, b: Entity) -> EvidenceItem:
     )
 
 
-def _best_tie(ties: list[Tie]) -> Tie:
-    """The strongest statement tying a party to one identifier: highest factor, then
-    confidence, then the earliest line."""
-    return sorted(ties, key=lambda t: (-ATTRIBUTION_FACTOR[t.code], -t.confidence, t.source))[0]
+def _same_value(x: Entity, y: Entity) -> bool:
+    """One identifier value (`SHARED_*` claims both records share one literal value; a
+    transposed pair is PER_NEAR_PHONE, never a shared value)."""
+    return x.type is y.type and x.normalized == y.normalized
 
 
 def tier1_used_values(ctx: Context, a: Entity, b: Entity) -> set[ValueKey]:
@@ -101,29 +110,37 @@ def tier1_used_values(ctx: Context, a: Entity, b: Entity) -> set[ValueKey]:
         ia = corpus.entities[ta.identifier_id]
         for tb in corpus.ties_of_party.get(b.entity_id, []):
             ib = corpus.entities[tb.identifier_id]
-            if ia.type is ib.type and ctx.active_link(ia.entity_id, ib.entity_id):
+            if _same_value(ia, ib) and ctx.active_link(ia.entity_id, ib.entity_id):
                 used |= {(ia.type, ia.normalized), (ib.type, ib.normalized)}
     return used
 
 
 def shared_identifier_items(ctx: Context, a: Entity, b: Entity) -> list[EvidenceItem]:
-    """One SHARED_* item per identifier value both parties are tied to through a live link."""
+    """One SHARED_* item per identifier value both parties are tied to through a live link.
+
+    The two ties of an item come from one linked identifier pair of that value, so a statement
+    about the account at one bank is never joined to a statement about the account at another."""
     corpus = ctx.corpus
     ties_a = corpus.ties_of_party.get(a.entity_id, [])
     ties_b = corpus.ties_of_party.get(b.entity_id, [])
-    shared: dict[ValueKey, tuple[list[Tie], list[Tie]]] = {}
+    best: dict[ValueKey, tuple[tuple[Decimal, float, Source, Source], Tie, Tie]] = {}
     for ta in ties_a:
         ia = corpus.entities[ta.identifier_id]
         for tb in ties_b:
             ib = corpus.entities[tb.identifier_id]
-            if ia.type is not ib.type or not ctx.active_link(ia.entity_id, ib.entity_id):
+            if not _same_value(ia, ib) or not ctx.active_link(ia.entity_id, ib.entity_id):
                 continue
-            side_a, side_b = shared.setdefault((ia.type, ia.normalized), ([], []))
-            side_a.append(ta)
-            side_b.append(tb)
+            rank = (
+                -min(ATTRIBUTION_FACTOR[ta.code], ATTRIBUTION_FACTOR[tb.code]),
+                -min(ta.confidence, tb.confidence),
+                *sorted((ta.source, tb.source)),
+            )
+            key = (ia.type, ia.normalized)
+            if key not in best or rank < best[key][0]:
+                best[key] = (rank, ta, tb)  # type: ignore[assignment]
     items = []
-    for key in sorted(shared):
-        best_a, best_b = (_best_tie(side) for side in shared[key])
+    for key in sorted(best):
+        _, best_a, best_b = best[key]
         codes = sorted(ctx.flags.get(key, frozenset()))
         trap = TRAP_FACTOR if codes else ONE
         factor = min(ATTRIBUTION_FACTOR[best_a.code], ATTRIBUTION_FACTOR[best_b.code])

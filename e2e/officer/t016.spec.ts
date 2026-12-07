@@ -4,6 +4,7 @@ import { getToken } from "../lib/auth";
 import { getCases, getCaseEntities } from "../lib/data";
 import { en } from "../lib/i18n";
 import { seedPasswords } from "../lib/seed";
+import { officerOrigin } from "../lib/origins";
 
 test("T-016: case list, UPI icon, wrong password and history", async ({
   page,
@@ -21,8 +22,8 @@ test("T-016: case list, UPI icon, wrong password and history", async ({
   await expect(page.getByRole("heading", { name: en["cases.title"] })).toBeVisible();
   await expect(page.getByRole("button", { name: en["nav.back"] })).toHaveCount(0);
 
-  const token = await getToken(request, baseURL ?? "http://localhost:4173", "asha");
-  const cases = await getCases(request, baseURL ?? "http://localhost:4173", token);
+  const token = await getToken(request, baseURL ?? officerOrigin, "asha");
+  const cases = await getCases(request, baseURL ?? officerOrigin, token);
   const case101 = cases.find((item) => item.case_number === "C-101");
   if (!case101) throw new Error("Seed case C-101 was not found");
   await page.getByRole("button", { name: new RegExp(`Case C-101`) }).click();
@@ -30,12 +31,7 @@ test("T-016: case list, UPI icon, wrong password and history", async ({
     page.getByRole("heading", { name: en["case.title"].replace("{number}", "C-101") }),
   ).toBeVisible();
 
-  const entities = await getCaseEntities(
-    request,
-    baseURL ?? "http://localhost:4173",
-    token,
-    case101.case_id,
-  );
+  const entities = await getCaseEntities(request, baseURL ?? officerOrigin, token, case101.case_id);
   const upi = entities.find(
     (entity) => entity.type === "PHONE" && entity.display_value.includes("@"),
   );
