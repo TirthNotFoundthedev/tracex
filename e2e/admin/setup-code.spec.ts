@@ -4,9 +4,7 @@ import { getToken, signInAdmin } from "../lib/auth";
 import { getPendingChanges } from "../lib/data";
 import { en as adminEn } from "../../apps/admin/src/i18n/en";
 import { en as officerEn } from "../../apps/officer/src/i18n/en";
-
-const adminURL = process.env.E2E_ADMIN_URL ?? "http://localhost:4174";
-const officerURL = process.env.E2E_OFFICER_URL ?? "http://localhost:4173";
+import { adminOrigin, officerOrigin } from "../lib/origins";
 
 test("T-014: the approving senior alone gets the setup code for a new user", async ({
   page,
@@ -17,7 +15,7 @@ test("T-014: the approving senior alone gets the setup code for a new user", asy
   const suffix = Date.now().toString(36);
   const username = `walk${suffix}`;
   const displayName = `Walk User ${suffix}`;
-  const url = baseURL ?? adminURL;
+  const url = baseURL ?? adminOrigin;
   const consoleOutput: string[] = [];
   page.on("console", (message) => consoleOutput.push(message.text()));
   const approverPage = await context.newPage();
@@ -83,7 +81,7 @@ test("T-014: the approving senior alone gets the setup code for a new user", asy
   await approverPage.getByRole("button", { name: adminEn["approvals.tab.changes"] }).click();
   await expect(approverPage.getByText(setupCode, { exact: true })).toHaveCount(0);
 
-  await page.goto(officerURL);
+  await page.goto(officerOrigin);
   await expect(page.getByRole("heading", { name: officerEn["signIn.title"] })).toBeVisible();
   await page.getByRole("button", { name: officerEn["signIn.setPassword"] }).click();
   await expect(page.getByRole("heading", { name: officerEn["setup.title"] })).toBeVisible();
@@ -106,7 +104,7 @@ test("T-014: the approving senior alone gets the setup code for a new user", asy
     }),
   );
   expect(browserStorage).not.toContain(setupCode);
-  const cookies = await context.cookies([adminURL, officerURL]);
+  const cookies = await context.cookies([adminOrigin, officerOrigin]);
   expect(JSON.stringify(cookies)).not.toContain(setupCode);
   expect(consoleOutput.join("\n")).not.toContain(setupCode);
 });
