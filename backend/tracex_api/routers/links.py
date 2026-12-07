@@ -10,7 +10,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from tracex_api.context import OFFICER, Ctx, authed_ctx, endpoint
 from tracex_api.db import many, need, one
-from tracex_api.engine_bridge import close_grants_if_needed, run_in_progress, send_decision
+from tracex_api.engine_bridge import (
+    close_grants_if_needed,
+    lock_admission,
+    run_in_progress,
+    send_decision,
+)
 from tracex_api.errors import ApiError, invalid
 from tracex_api.explanation_check import InvalidExplanation, check_explanation
 from tracex_api.policy import DECISIONS, LinkAccess, decision_block
@@ -180,6 +185,7 @@ def _decide(ctx: Ctx, link_id: str, action: str) -> dict[str, Any]:
         raise ApiError("INVALID_TRANSITION")
     if isinstance(expected, str) and expected != state_now:
         raise ApiError("STATE_MISMATCH")
+    lock_admission(ctx.conn)
     if run_in_progress(ctx.conn):
         raise ApiError("RUN_IN_PROGRESS")
     body = ctx.body(ConfirmBody if action == "CONFIRM" else ReasonBody)
