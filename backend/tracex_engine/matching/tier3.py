@@ -128,6 +128,7 @@ class Tier3Provider:
 
     def __init__(self) -> None:
         self._prepared: _Prepared | None = None
+        self.skipped_blocks = 0
 
     def _for(self, corpus: Corpus) -> _Prepared:
         if self._prepared is None or self._prepared.corpus is not corpus:
@@ -143,9 +144,11 @@ class Tier3Provider:
             for key in prepared.network(person.entity_id):
                 holders[key].append(person.entity_id)
         shared: dict[Pair, int] = defaultdict(int)
+        self.skipped_blocks = 0
         for key in sorted(holders):
             block = sorted(holders[key], key=entity_sort_key)
             if len(block) > MAX_BLOCK:
+                self.skipped_blocks += 1
                 continue
             for i, first in enumerate(block):
                 for second in block[i + 1 :]:

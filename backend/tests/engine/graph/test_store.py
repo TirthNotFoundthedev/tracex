@@ -28,6 +28,7 @@ from tracex_engine.graph import (
     CaseGraph,
     CaseGraphStore,
     EdgeType,
+    EntityIdConflict,
     EntityType,
     InMemoryCaseGraphStore,
     Neo4jCaseGraphStore,
@@ -244,3 +245,86 @@ class TestNeo4jOnly:
         assert records[0]["n"] == 1
         assert store.read_case("C-901") == first
         assert store.read_case("C-902") == second
+
+
+# ----------------------------------------------------------------------------------------------
+# stable entity ids: an id names the same person for as long as the case exists (TIR-130)
+
+
+def _people_case(extra: dict[str, str] | None = None, case_id: str = "C-901") -> dict[str, str]:
+    notes = {
+        3: note("Number 9000022310 is used by Kalu."),
+        4: note("Number 9000033333 is used by Irfan Qureshi."),
+        5: note("Number 9000044444 is used by Ramesh Kasana."),
+    }
+    return {"notes.txt": notes_file(case_id, notes), **(extra or {})}
+
+
+def _owner_of(graph: CaseGraph) -> dict[str, str]:
+    return {m.mention_id: m.entity_id for m in graph.mentions}
+
+
+def test_an_alias_that_joins_two_published_people_is_refused_by_the_store(
+    store: CaseGraphStore,
+) -> None:
+    first = build_case_graph(extract_case("C-901", _people_case()))
+    store.write_case(first)
+    later = _people_case(
+        {
+            "notes-02.txt": notes_file(
+                "C-901", {3: note("Number 9000044444 is used by Ramesh Kasana urf Kalu.")}
+            )
+        }
+    )
+    rewrite = build_case_graph(extract_case("C-901", later))  # built without the prior graph
+
+    with pytest.raises(EntityIdConflict):
+        store.write_case(rewrite)
+
+    assert store.read_case("C-901") == first
+
+
+def test_a_store_refuses_a_graph_that_hands_an_id_to_another_person(store: CaseGraphStore) -> None:
+    first = make_graph("C-901")
+    store.write_case(first)
+    entity = first.entities[0]
+    moved = replace(
+        first,
+        entities=(replace(entity, normalized="someone else"), *first.entities[1:]),
+    )
+
+    with pytest.raises(EntityIdConflict):
+        store.write_case(moved)
+
+    assert store.read_case("C-901") == first
+
+
+def test_an_earlier_sorting_file_keeps_every_published_id(store: CaseGraphStore) -> None:
+    first = build_case_graph(extract_case("C-901", _people_case()))
+    store.write_case(first)
+    files = _people_case(
+        {"notes-0.txt": notes_file("C-901", {3: note("Number 9000055555 is used by Amit Verma.")})}
+    )
+
+    grown = build_case_graph(extract_case("C-901", files), prior=store.read_case("C-901"))
+    store.write_case(grown)
+
+    kept = {e.entity_id: (e.type, e.normalized) for e in first.entities}
+    now = {e.entity_id: (e.type, e.normalized) for e in grown.entities}
+    assert kept.items() <= now.items()
+    assert len(grown.entities) == len(first.entities) + 2  # the person and their phone
+    assert _owner_of(first).items() <= _owner_of(grown).items()
+
+
+def test_a_prior_graph_does_not_hide_a_merge_it_cannot_keep() -> None:
+    first = build_case_graph(extract_case("C-901", _people_case()))
+    later = _people_case(
+        {
+            "notes-02.txt": notes_file(
+                "C-901", {3: note("Number 9000044444 is used by Ramesh Kasana urf Kalu.")}
+            )
+        }
+    )
+
+    with pytest.raises(EntityIdConflict):
+        build_case_graph(extract_case("C-901", later), prior=first)

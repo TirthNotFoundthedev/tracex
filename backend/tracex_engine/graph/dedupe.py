@@ -63,6 +63,7 @@ class Draft:
     type: EntityType
     ordinal: int
     mentions: list[Extracted] = field(default_factory=list)
+    anchored: list[Extracted] = field(default_factory=list)  # the ones already published
 
 
 def entity_type(mention: Extracted) -> EntityType:
