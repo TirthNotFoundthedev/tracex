@@ -2,15 +2,14 @@ import { expect, test } from "@playwright/test";
 
 import { getToken, signInAdmin } from "../lib/auth";
 import { en } from "../../apps/admin/src/i18n/en";
-
-const adminURL = process.env.E2E_ADMIN_URL ?? "http://localhost:4174";
+import { adminOrigin } from "../lib/origins";
 
 test("a senior outside the district cannot see or approve its pending change by URL", async ({
   page,
   request,
   baseURL,
 }) => {
-  const url = baseURL ?? adminURL;
+  const url = baseURL ?? adminOrigin;
   const adminToken = await getToken(request, url, "hari");
   const jurisdictionsResponse = await request.get(`${url}/api/jurisdictions`, {
     headers: { Authorization: `Bearer ${adminToken}` },
@@ -48,6 +47,15 @@ test("a senior outside the district cannot see or approve its pending change by 
   await signInAdmin(page, "deepak");
   await expect(page.getByRole("heading", { level: 2, name: en["approvals.title"] })).toBeVisible();
   await page.getByRole("button", { name: en["approvals.tab.changes"] }).click();
+  // The list has loaded when it shows a data row or its empty message; only then is an absent
+  // forbidden row evidence. Without this wait a slow list would pass the check unseen.
+  await expect(
+    page
+      .getByRole("row")
+      .nth(1)
+      .or(page.getByText(en["approvals.change.empty"]))
+      .or(page.getByText(en["approvals.change.emptyState"])),
+  ).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: displayName })).toHaveCount(0);
 
   const seniorToken = await getToken(request, url, "deepak");
