@@ -30,7 +30,7 @@ from tracex_api.audit import Actor, AuditEvent
 from tracex_api.config import Settings
 from tracex_api.db import Conn, Row, connect, many, need, one
 from tracex_api.errors import ApiError
-from tracex_api.policy import CaseFact, Principal
+from tracex_api.policy import VISIBLE_LINK_STATES, CaseFact, Principal
 from tracex_api.security import TokenError, decode_token, keyed_hash, well_formed_uuid
 
 if TYPE_CHECKING:
@@ -90,9 +90,12 @@ class AppState:
     reconciled: threading.Event = field(default_factory=threading.Event)
     store_lost: bool = False
     withdrawals_deferred: bool = False  # a match run was RUNNING during the sweep
-    stale_runs_handled: bool = False  # interrupt_stale_runs ran once in this process
+    stale_runs_handled: bool = False  # interrupt_stale_runs ran and skipped no live run
+    live_runs_skipped: int = 0  # RUNNING runs the last interrupt_stale_runs left to their owner
     chain_ok: bool | None = None  # latest audit verify; None until the first one ran
     chain_checked_at: float = 0.0
+    # First bad row of a failure not yet cleared: only a passing verify that covers it clears it.
+    chain_break_seq: int | None = None
     chain_lock: threading.Lock = field(default_factory=threading.Lock)
 
     def now(self) -> datetime:
@@ -312,9 +315,10 @@ def load_principal(ctx: Ctx, user: Row, sid: str) -> Principal:
         str(r["link_id"]): str(r["id"])
         for r in many(
             ctx.conn,
-            "SELECT id, link_id FROM access_grants "
-            "WHERE holder_id = %s AND state = 'ACTIVE' AND expires_at > %s",
-            (uid, now),
+            "SELECT g.id, g.link_id FROM access_grants g JOIN links l USING (link_id) "
+            "WHERE g.holder_id = %s AND g.state = 'ACTIVE' AND g.expires_at > %s "
+            "AND l.state = ANY(%s)",
+            (uid, now, sorted(VISIBLE_LINK_STATES)),
         )
     }
     return Principal(
@@ -384,11 +388,13 @@ def expire_stale(ctx: Ctx) -> None:
         (now,),
     )
     for g in due:
-        ctx.conn.execute(
+        moved = ctx.conn.execute(
             "UPDATE access_grants SET state = 'EXPIRED', closed_at = %s, close_cause = 'TIME' "
-            "WHERE id = %s",
+            "WHERE id = %s AND state = 'ACTIVE'",
             (now, g["id"]),
         )
+        if moved.rowcount != 1:
+            continue
         ctx.audit(
             "ACCESS_GRANT_EXPIRED",
             actor=audit.SYSTEM,
@@ -404,7 +410,12 @@ def expire_stale(ctx: Ctx) -> None:
         (now,),
     )
     for r in stale:
-        ctx.conn.execute("UPDATE access_requests SET state = 'EXPIRED' WHERE id = %s", (r["id"],))
+        moved = ctx.conn.execute(
+            "UPDATE access_requests SET state = 'EXPIRED' WHERE id = %s AND state = 'PENDING'",
+            (r["id"],),
+        )
+        if moved.rowcount != 1:
+            continue
         ctx.audit(
             "ACCESS_REQUEST_EXPIRED",
             actor=audit.SYSTEM,
@@ -439,11 +450,62 @@ def public_ctx(request: Request) -> Iterator[Ctx]:
     yield from _make_ctx(request)
 
 
+ACTING_USER_HEADER = "x-acting-user"
+
+
+def check_acting_user(ctx: Ctx, principal: Principal) -> None:
+    """A client that built a request for one user names that user in `X-Acting-User`. When the
+    token it ends up sending belongs to someone else (a sign-in changed hands while the request
+    was in flight), nothing is applied: the action must never be recorded under the wrong user."""
+    claimed = ctx.request.headers.get(ACTING_USER_HEADER)
+    if claimed is not None and claimed.strip().lower() != principal.user_id:
+        rejected = ctx.event(
+            "AUTH_TOKEN_REJECTED", outcome="DENIED", detail={"failure": "ACTOR_MISMATCH"}
+        )
+        raise ApiError("ACTOR_MISMATCH", audits=[rejected])
+
+
 def authed_ctx(request: Request) -> Iterator[Ctx]:
     for ctx in _make_ctx(request):
         ctx.principal = authenticate(ctx)
+        check_acting_user(ctx, ctx.principal)
         expire_stale(ctx)
         ctx.commit()  # expiries stand even if this request is then refused and rolled back
+        yield ctx
+
+
+def _principal_from_refresh_body(ctx: Ctx) -> Principal | None:
+    """The live session named by a `refresh_token` in the JSON body, or None. Sign-out uses it
+    when the access token has expired, so the session can still be revoked."""
+    try:
+        raw = json.loads(getattr(ctx.request.state, "body", b"") or b"{}")
+        token = raw.get("refresh_token") if isinstance(raw, dict) else None
+        if not isinstance(token, str):
+            return None
+        claims = decode_token(ctx.state.settings.jwt_key, token, "refresh", ctx.now())
+    except (ValueError, TokenError):
+        return None
+    sid = str(claims.get("sid"))
+    if not well_formed_uuid(sid):
+        return None
+    session = one(ctx.conn, "SELECT * FROM sessions WHERE sid = %s", (uuid.UUID(sid),))
+    if session is None or session["revoked_at"] is not None or session["expires_at"] <= ctx.now():
+        return None
+    user = one(ctx.conn, "SELECT * FROM users WHERE id = %s", (session["user_id"],))
+    return load_principal(ctx, user, sid) if user is not None else None
+
+
+def logout_ctx(request: Request) -> Iterator[Ctx]:
+    """Like `authed_ctx`, but an expired access token may be replaced by the session's refresh
+    token in the body, so a sign-out after the 15-minute expiry still ends the session."""
+    for ctx in _make_ctx(request):
+        try:
+            ctx.principal = authenticate(ctx)
+        except ApiError:
+            ctx.principal = _principal_from_refresh_body(ctx)
+            if ctx.principal is None:
+                raise
+        check_acting_user(ctx, ctx.principal)
         yield ctx
 
 
