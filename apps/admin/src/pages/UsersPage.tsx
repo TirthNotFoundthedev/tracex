@@ -32,6 +32,8 @@ import {
   type Scope,
 } from "./userChange";
 
+import { useOutcomeCheck } from "./useOutcomeCheck";
+
 type User = components["schemas"]["User"];
 type Change = components["schemas"]["PendingChange"];
 type StateRow = components["schemas"]["State"];
@@ -354,6 +356,7 @@ interface FormProps {
   waiting: Change | undefined;
   refused: boolean;
   onSent: (change: Change) => void;
+  onReconciled: (changes: Change[]) => void;
   onBack: () => void;
 }
 
@@ -365,6 +368,22 @@ function reissueMessage(failure: FailureResult): MessageKey | undefined {
   return undefined;
 }
 
+async function usernameExists(api: AdminApi, username: string): Promise<ApiResult<boolean>> {
+  let cursor: string | undefined;
+  for (let page = 0; page < PENDING_MAX_PAGES; page++) {
+    const result = await api.client.listUsers({
+      limit: PENDING_LIMIT,
+      ...(cursor ? { cursor } : {}),
+    });
+    if (result.kind !== "ok") return result;
+    if (result.data.items.some((user) => user.username === username))
+      return { kind: "ok", data: true };
+    cursor = result.data.next_cursor ?? undefined;
+    if (!cursor) return { kind: "ok", data: false };
+  }
+  return { kind: "serverError" };
+}
+
 function UserForm({
   api,
   lang,
@@ -374,9 +393,10 @@ function UserForm({
   waiting,
   refused,
   onSent,
+  onReconciled,
   onBack,
 }: FormProps) {
-  const user = mode.kind === "user" ? mode.user : undefined;
+  const [user, setUser] = useState(mode.kind === "user" ? mode.user : undefined);
   const scopeOf = useCallback(
     (role: Role): Scope => reference.scopes.get(role) ?? "NONE",
     [reference],
@@ -399,6 +419,63 @@ function UserForm({
   const [step, setStep] = useState<"view" | "confirm" | "reissue">("view");
   // True once the failure on screen came from a request for a new setup code.
   const [reissueTried, setReissueTried] = useState(false);
+
+  const [submitted, setSubmitted] = useState<Proposal>();
+  const [takenUsername, setTakenUsername] = useState<string>();
+  const [reissueRecorded, setReissueRecorded] = useState(false);
+  const { checking, checkFailure, check } = useOutcomeCheck();
+  const unknown = failure?.kind === "outcomeUnknown";
+  const pendingNow = waiting !== undefined;
+  const blocked = busy || unknown || pendingNow || sentNow;
+  const nameTaken = takenUsername !== undefined && username.trim() === takenUsername;
+
+  const reconcile = () =>
+    check(async () => {
+      if (!submitted) return { kind: "serverError" };
+      const changes = await readAllPending(api);
+      if (changes.kind !== "ok") return changes;
+      if (submitted.kind === "USER_CREATE") {
+        const submittedName = submitted.new_value.username;
+        const pending = changes.data.some(
+          (change) =>
+            change.kind === "USER_CREATE" &&
+            change.state === "PENDING" &&
+            (change.new_value as { username?: string }).username === submittedName,
+        );
+        const exists = pending
+          ? { kind: "ok" as const, data: true }
+          : await usernameExists(api, submittedName);
+        if (exists.kind !== "ok") return exists;
+        setTakenUsername(exists.data ? submittedName : undefined);
+      } else if (user) {
+        const fresh = await api.client.getUser(user.user_id);
+        if (fresh.kind !== "ok") return fresh;
+        const nextArea = draftOf(fresh.data);
+        if (
+          fresh.data.role !== user.role ||
+          nextArea.districtId !== initialArea.districtId ||
+          !sameCoverage(nextArea, initialArea)
+        ) {
+          setRole(fresh.data.role);
+          setArea(nextArea);
+        }
+        setUser(fresh.data);
+        if (submitted.kind === "SETUP_REISSUE") {
+          const known = new Set(reference.pending.map((change) => change.change_id));
+          setReissueRecorded(
+            changes.data.some(
+              (change) =>
+                change.kind === "SETUP_REISSUE" &&
+                change.subject?.user_id === user.user_id &&
+                change.state === "APPROVED" &&
+                !known.has(change.change_id),
+            ),
+          );
+        }
+      }
+      onReconciled(changes.data);
+      setFailure(undefined);
+    });
 
   const roleChanged = !!user && role !== user.role;
   // What the area part of the form asks for, by the role chosen and the role the user has now.
@@ -423,6 +500,8 @@ function UserForm({
       (areaKind === "coverage" && !sameCoverage(area, initialArea)));
 
   const send = async (body: Proposal) => {
+    if (!canEdit || blocked || (body.kind === "SETUP_REISSUE" && reissueRecorded)) return;
+    setSubmitted(body);
     setBusy(true);
     setFailure(undefined);
     setReissueTried(body.kind === "SETUP_REISSUE");
@@ -454,6 +533,7 @@ function UserForm({
   const roleKnown = !role || reference.scopes.has(role);
 
   const save = () => {
+    if (!canEdit || blocked || nameTaken) return;
     setFailure(undefined);
     if (!roleKnown) return;
     if (!user) {
@@ -493,7 +573,6 @@ function UserForm({
       subject_user_id: user.user_id,
     });
 
-  const pendingNow = waiting !== undefined;
   const showSent = (canEdit && pendingNow) || sentNow;
 
   // A new user that was sent shows the message and nothing to fill in again.
@@ -570,8 +649,16 @@ function UserForm({
       {failure && reissueTried && reissueMessage(failure) ? (
         <Message kind="error">{t(reissueMessage(failure) as MessageKey, lang)}</Message>
       ) : failure ? (
-        <FailureView result={failure} lang={lang} />
+        <FailureView
+          result={failure}
+          lang={lang}
+          {...(unknown && !checking ? { onRetry: () => void reconcile() } : {})}
+        />
       ) : null}
+      {checking ? <Loading label={t("loading.default", lang)} /> : null}
+      {unknown && checkFailure ? <FailureView result={checkFailure} lang={lang} /> : null}
+      {nameTaken ? <Message kind="info">{t("users.usernameRecorded", lang)}</Message> : null}
+      {reissueRecorded ? <Message kind="info">{t("users.reissueRecorded", lang)}</Message> : null}
       {canEdit ? (
         <form
           className="admin-form"
@@ -643,7 +730,7 @@ function UserForm({
               variant="primary"
               type="submit"
               icon="confirm"
-              disabled={busy || pendingNow || !roleKnown || (!!user && !dirty)}
+              disabled={blocked || nameTaken || !roleKnown || (!!user && !dirty)}
             >
               {t("users.save", lang)}
             </Button>
@@ -654,7 +741,7 @@ function UserForm({
         <div className="admin-actions">
           <Button
             variant={user.active ? "danger" : "secondary"}
-            disabled={busy || pendingNow}
+            disabled={blocked}
             onClick={() => setStep("confirm")}
           >
             {t(user.active ? "users.turnOff" : "users.turnOn", lang)}
@@ -665,7 +752,7 @@ function UserForm({
         <div className="admin-actions">
           <Button
             variant="secondary"
-            disabled={busy || pendingNow || sentNow}
+            disabled={blocked || reissueRecorded}
             onClick={() => setStep("reissue")}
           >
             {t("users.reissue", lang)}
@@ -676,7 +763,12 @@ function UserForm({
         <div className="admin-form">
           <p>{t("users.reissue.confirm", lang, { name: user.display_name })}</p>
           <div className="admin-actions">
-            <Button variant="primary" icon="confirm" disabled={busy} onClick={reissue}>
+            <Button
+              variant="primary"
+              icon="confirm"
+              disabled={blocked || reissueRecorded}
+              onClick={reissue}
+            >
               {t("users.reissue.yes", lang)}
             </Button>
             <Button variant="secondary" disabled={busy} onClick={() => setStep("view")}>
@@ -694,7 +786,7 @@ function UserForm({
           </p>
           {user.active ? <p>{t("approvals.turnoff.warn", lang)}</p> : null}
           <div className="admin-actions">
-            <Button variant="primary" icon="confirm" disabled={busy} onClick={turn}>
+            <Button variant="primary" icon="confirm" disabled={blocked} onClick={turn}>
               {t("approvals.turnoff.yes", lang)}
             </Button>
             <Button variant="secondary" disabled={busy} onClick={() => setStep("view")}>
@@ -705,7 +797,7 @@ function UserForm({
       ) : null}
       {!canEdit ? <p>{t("users.readOnly", lang)}</p> : null}
       <div className="admin-actions">
-        <Button variant="secondary" onClick={onBack}>
+        <Button variant="secondary" disabled={busy || unknown} onClick={onBack}>
           {t("state.backToList", lang)}
         </Button>
       </div>
@@ -733,6 +825,7 @@ export function UsersPage({ api, lang, role }: UsersPageProps) {
   const [mode, setMode] = useState<Mode | undefined>();
   // Changes this person sent during this visit, added to the list read at the start.
   const [sent, setSent] = useState<Change[]>([]);
+  const [reconciled, setReconciled] = useState<Change[]>();
 
   const fetchPage = useCallback(
     (cursor?: string) => api.client.listUsers({ limit: PAGE, ...(cursor ? { cursor } : {}) }),
@@ -743,8 +836,8 @@ export function UsersPage({ api, lang, role }: UsersPageProps) {
   );
 
   const knownChanges = useMemo(
-    () => (refLoad.state === "ready" ? [...refLoad.ref.pending, ...sent] : sent),
-    [refLoad, sent],
+    () => [...(reconciled ?? (refLoad.state === "ready" ? refLoad.ref.pending : [])), ...sent],
+    [refLoad, reconciled, sent],
   );
   const bySubject = useMemo(() => {
     const map = new Map<string, Change>();
@@ -794,10 +887,15 @@ export function UsersPage({ api, lang, role }: UsersPageProps) {
               lang={lang}
               mode={fresh}
               canEdit={canEdit}
-              reference={reference}
+              reference={reconciled ? { ...reference, pending: reconciled } : reference}
               waiting={fresh.kind === "user" ? bySubject.get(fresh.user.user_id) : undefined}
               refused={fresh.kind === "user" && refusedSubjects.has(fresh.user.user_id)}
               onSent={(change) => setSent((now) => [...now, change])}
+              onReconciled={(changes) => {
+                setReconciled(changes);
+                setSent([]);
+                void list.refresh();
+              }}
               onBack={() => setMode(undefined)}
             />
           )}

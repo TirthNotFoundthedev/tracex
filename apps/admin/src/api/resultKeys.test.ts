@@ -61,3 +61,8 @@ describe("result kinds to i18n keys", () => {
     expect(messageKeyFor({ kind: "safetyPause" })).not.toBe(messageKeyFor({ kind: "serverError" }));
   });
 });
+test("an invalid transition can mean the action is no longer eligible", () => {
+  expect(messageKeyFor({ kind: "conflict", code: "INVALID_TRANSITION" })).toBe(
+    "error.noLongerEligible",
+  );
+});
