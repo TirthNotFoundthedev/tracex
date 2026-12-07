@@ -12,7 +12,8 @@ import re
 import threading
 import uuid
 from collections import defaultdict
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -23,14 +24,16 @@ from psycopg.types.json import Jsonb
 
 from tracex_api import audit
 from tracex_api.db import Conn, Row, many, need, one
-from tracex_engine.extract import extract_case
+from tracex_engine.extract import CaseRecords, extract_case
 from tracex_engine.graph import (
     CaseGraph,
     CaseGraphStore,
+    EntityIdConflict,
     InMemoryCaseGraphStore,
     Neo4jCaseGraphStore,
     build_case_graph,
 )
+from tracex_engine.graph.builder import Provenance
 from tracex_engine.matching import (
     DecisionError,
     HistoryEntry,
@@ -117,7 +120,10 @@ class EngineGateway:
 def case_files(conn: Conn, case_id: str) -> dict[str, str]:
     files: dict[str, str] = {}
     for doc in many(
-        conn, "SELECT id, file_name FROM documents WHERE case_id = %s", (uuid.UUID(case_id),)
+        conn,
+        "SELECT d.id, d.file_name FROM documents d JOIN upload_batches b ON b.id = d.batch_id "
+        "WHERE d.case_id = %s AND b.status <> 'FAILED'",
+        (uuid.UUID(case_id),),
     ):
         lines = many(
             conn,
@@ -128,14 +134,95 @@ def case_files(conn: Conn, case_id: str) -> dict[str, str]:
     return files
 
 
-def ingest_case(conn: Conn, engine: EngineGateway, case: Row) -> CaseGraph:
-    """Extract and store the case graph, and mirror new entities and mentions into Postgres."""
+# One lock orders the two things that must not interleave: publishing a case (its mirror rows
+# and its graph) and a matching run (which reads every published graph and writes links that
+# name mirror rows). A run holds it shared, an ingest holds it exclusive until its commit.
+_PUBLISH_LOCK = 4_170_130
+
+
+@contextmanager
+def publishing(conn: Conn) -> Iterator[None]:
+    """Hold the publish lock exclusively, so no run reads a half-published case."""
+    conn.execute("SELECT pg_advisory_lock(%s)", (_PUBLISH_LOCK,))
+    try:
+        yield
+    finally:
+        conn.rollback()  # the lock outlives the transaction; leave a clean one to release it in
+        conn.execute("SELECT pg_advisory_unlock(%s)", (_PUBLISH_LOCK,))
+        conn.commit()
+
+
+def hold_published_graphs(conn: Conn) -> None:
+    """Hold the publish lock shared until `conn` closes: the run reads whole published cases."""
+    conn.execute("SELECT pg_advisory_lock_shared(%s)", (_PUBLISH_LOCK,))
+    conn.commit()
+
+
+def ingest_case(
+    conn: Conn, engine: EngineGateway, case: Row, on_committed: Callable[[], None] | None = None
+) -> CaseRecords:
+    """Commit the case's new entities and mentions to Postgres, then publish its graph.
+
+    The caller holds `publishing`. The mirror commits first and the graph write is a pure
+    function of the case's files, so repeating it is safe: a graph never names an entity that
+    Postgres lacks, and a failure after the commit leaves only mirror rows no graph uses yet.
+    A failure before the commit leaves both stores as they were. Published entity ids keep
+    naming the same entity: `EntityIdConflict` is raised, with nothing written, when an upload
+    cannot keep that. `on_committed` runs once the mirror is committed.
+    """
     case_id = str(case["id"])
-    graph = build_case_graph(extract_case(case["engine_case_id"], case_files(conn, case_id)))
+    records = extract_case(case["engine_case_id"], case_files(conn, case_id))
+    prior = engine.graphs.read_case(case["engine_case_id"])
+    graph = build_case_graph(records, prior=prior, committed=_mirror_entities(conn, case))
+    _mirror_graph(conn, case, graph)
+    conn.commit()
+    if on_committed:
+        on_committed()
     engine.graphs.write_case(graph)
+    return records
+
+
+def unreadable_files(records: CaseRecords) -> set[str]:
+    """Files that had a row or line error and gave the case nothing at all."""
+    gave = {m.source.file for m in records.persons}
+    gave |= {m.source.file for m in records.orgs}
+    gave |= {m.source.file for m in records.identifiers}
+    gave |= {r.source.file for r in records.cdr_rows}
+    gave |= {r.source.file for r in records.bank_rows}
+    gave |= {a.holder.source.file for a in records.attributions}
+    return {e.source.file for e in records.errors} - gave
+
+
+def _mirror_entities(conn: Conn, case: Row) -> dict[int, Provenance]:
+    """Every entity the mirror holds for the case, published or not: ordinal -> what it holds."""
+    rows = many(
+        conn,
+        "SELECT e.engine_entity_id, e.type, d.file_name, m.line FROM entities e "
+        "LEFT JOIN entity_mentions m ON m.entity_id = e.id "
+        "LEFT JOIN documents d ON d.id = m.document_id "
+        "WHERE e.case_id = %s",
+        (case["id"],),
+    )
+    kind: dict[int, str] = {}
+    held: dict[int, set[tuple[str, int]]] = defaultdict(set)
+    for r in rows:
+        ordinal = int(str(r["engine_entity_id"]).rsplit(":", 1)[1])
+        kind[ordinal] = str(r["type"])
+        held.setdefault(ordinal, set())
+        if r["file_name"] is not None:
+            held[ordinal].add((str(r["file_name"]), int(r["line"])))
+    return {ordinal: (kind[ordinal], frozenset(held[ordinal])) for ordinal in kind}
+
+
+def _mirror_graph(conn: Conn, case: Row, graph: CaseGraph) -> None:
     documents = {
         r["file_name"]: r["id"]
-        for r in many(conn, "SELECT id, file_name FROM documents WHERE case_id = %s", (case["id"],))
+        for r in many(
+            conn,
+            "SELECT d.id, d.file_name FROM documents d JOIN upload_batches b ON b.id = d.batch_id "
+            "WHERE d.case_id = %s AND b.status <> 'FAILED'",
+            (case["id"],),
+        )
     }
     by_entity: dict[str, list[Any]] = defaultdict(list)
     for mention in graph.mentions:
@@ -166,15 +253,19 @@ def ingest_case(conn: Conn, engine: EngineGateway, case: Row) -> CaseGraph:
                 Jsonb(facts),
             ),
         )
-        entity_uuid = (
-            row["id"]
-            if row
-            else one(
-                conn,
-                "SELECT id FROM entities WHERE engine_entity_id = %s",
-                (entity.entity_id,),
-            )["id"]  # type: ignore[index]
-        )
+        if row:
+            entity_uuid = row["id"]
+        else:
+            known = need(
+                one(
+                    conn,
+                    "SELECT id, type, normalized_value FROM entities WHERE engine_entity_id = %s",
+                    (entity.entity_id,),
+                )
+            )
+            if (known["type"], known["normalized_value"]) != (entity.type.value, entity.normalized):
+                raise EntityIdConflict(f"{entity.entity_id} names another entity in Postgres")
+            entity_uuid = known["id"]
         for mention in mentions:
             doc = documents.get(mention.file)
             if doc is not None:
@@ -183,7 +274,6 @@ def ingest_case(conn: Conn, engine: EngineGateway, case: Row) -> CaseGraph:
                     "VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
                     (entity_uuid, doc, mention.line),
                 )
-    return graph
 
 
 def _facts(attributes: Sequence[tuple[str, Any]]) -> list[dict[str, str]]:
@@ -288,7 +378,8 @@ class LinkMaps:
             for r in many(
                 conn,
                 "SELECT d.id, d.file_name, c.engine_case_id FROM documents d "
-                "JOIN cases c ON c.id = d.case_id WHERE c.engine_case_id = ANY(%s)",
+                "JOIN cases c ON c.id = d.case_id JOIN upload_batches b ON b.id = d.batch_id "
+                "WHERE c.engine_case_id = ANY(%s) AND b.status <> 'FAILED'",
                 (sorted(case_ids),),
             )
         }

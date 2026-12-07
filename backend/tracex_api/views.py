@@ -460,7 +460,8 @@ def explanation_payload(ctx: Ctx, f: LinkFacts) -> dict[str, Any]:
         for d in many(
             ctx.conn,
             "SELECT d.id, d.file_name, d.doc_type, c.engine_case_id FROM documents d "
-            "JOIN cases c ON c.id = d.case_id WHERE d.case_id = ANY(%s)",
+            "JOIN cases c ON c.id = d.case_id JOIN upload_batches b ON b.id = d.batch_id "
+            "WHERE d.case_id = ANY(%s) AND b.status <> 'FAILED'",
             ([row["case_a_id"], row["case_b_id"]],),
         )
     }
