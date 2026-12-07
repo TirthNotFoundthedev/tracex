@@ -35,6 +35,9 @@ export const failureKeys: Record<FailureKind, FailureKey> = {
 };
 
 export function messageKeyFor(result: FailureResult): FailureKey {
+  if (result.kind === "conflict" && result.code === "INVALID_TRANSITION") {
+    return "error.noLongerEligible";
+  }
   if (result.kind === "conflict" && conflictReason(result.code) === "alreadyDone") {
     return "error.alreadyDone";
   }

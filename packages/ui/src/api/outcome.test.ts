@@ -60,7 +60,7 @@ describe("409 answers are told apart", () => {
     expect(conflictReason("STATE_MISMATCH")).toBe("stale");
     expect(conflictReason("CHANGE_HASH_STALE")).toBe("stale");
     expect(conflictReason("OLD_VALUE_CHANGED")).toBe("stale");
-    expect(conflictReason("INVALID_TRANSITION")).toBe("alreadyDone");
+    expect(conflictReason("INVALID_TRANSITION")).toBe("other");
     expect(conflictReason("NOT_PENDING")).toBe("alreadyDone");
     expect(conflictReason("REQUEST_COOLDOWN")).toBe("other");
     expect(conflictReason(undefined)).toBe("other");

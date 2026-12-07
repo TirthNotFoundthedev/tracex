@@ -8,6 +8,8 @@ import { FailureView } from "../components/FailureView";
 import { dateTime } from "../format";
 import { t, type Language, type MessageKey } from "../i18n";
 
+import { useOutcomeCheck } from "./useOutcomeCheck";
+
 type Batch = components["schemas"]["UploadBatch"];
 type Place = { id: string; name: string };
 type Field = "case" | "district" | "files";
@@ -63,6 +65,47 @@ export function UploadPage({ api, lang, pollMs = 3000 }: UploadPageProps) {
   const [sending, setSending] = useState(false);
   const [sentTo, setSentTo] = useState<string | undefined>();
 
+  const [attempted, setAttempted] = useState<{ head: string | undefined; files: File[] }>();
+  const [possibleUpload, setPossibleUpload] = useState(false);
+  const { checking, checkFailure, check } = useOutcomeCheck();
+  const unknown = problem?.kind === "outcomeUnknown";
+
+  const reconcile = () =>
+    check(async () => {
+      if (!attempted) return { kind: "serverError" };
+      let cursor: string | undefined;
+      let firstPage: Batch[] | undefined;
+      const matches: Batch[] = [];
+      for (let page = 0; page < 100; page++) {
+        const result = await api.client.listUploads({ limit: 50, ...(cursor ? { cursor } : {}) });
+        if (result.kind !== "ok") return result;
+        firstPage ??= result.data.items;
+        const boundary = result.data.items.findIndex((batch) => batch.batch_id === attempted.head);
+        const newer = boundary < 0 ? result.data.items : result.data.items.slice(0, boundary);
+        // The list omits case and uploader. Treat a matching name and size as a possible acceptance.
+        matches.push(
+          ...newer.filter((batch) =>
+            attempted.files.some(
+              (file) => file.name === batch.file_name && file.size === batch.byte_count,
+            ),
+          ),
+        );
+        cursor = result.data.next_cursor ?? undefined;
+        if (boundary >= 0 || !cursor) {
+          if (boundary < 0 && attempted.head) return { kind: "serverError" };
+          const visible = new Set(firstPage.map((batch) => batch.batch_id));
+          setBatches([...firstPage, ...matches.filter((batch) => !visible.has(batch.batch_id))]);
+          if (matches.length > 0) {
+            setFiles([]);
+            setPossibleUpload(true);
+          }
+          setProblem(undefined);
+          return;
+        }
+      }
+      return { kind: "serverError" };
+    });
+
   const refresh = useCallback(async () => {
     const [places, uploads] = await Promise.all([
       api.client.listJurisdictions(),
@@ -85,16 +128,22 @@ export function UploadPage({ api, lang, pollMs = 3000 }: UploadPageProps) {
 
   const unfinished = batches.some((b) => b.status === "WAITING" || b.status === "READING");
   useEffect(() => {
-    if (!unfinished) return;
+    if (!unfinished || unknown) return;
+    let cancelled = false;
     const timer = setTimeout(() => {
       void api.client.listUploads({ limit: 50 }).then((result) => {
-        if (result.kind === "ok") setBatches(result.data.items);
+        if (!cancelled && result.kind === "ok") setBatches(result.data.items);
       });
     }, pollMs);
-    return () => clearTimeout(timer);
-  }, [api, unfinished, batches, pollMs]);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [api, unfinished, batches, pollMs, unknown]);
 
   const submit = async () => {
+    if (sending || unknown) return;
+    setPossibleUpload(false);
     setProblem(undefined);
     setSentTo(undefined);
     const absent: Field[] = [];
@@ -106,6 +155,7 @@ export function UploadPage({ api, lang, pollMs = 3000 }: UploadPageProps) {
     if (absent.length > 0) return;
     if (files.length > MAX_FILES) return setTooMany(true);
 
+    setAttempted({ head: batches[0]?.batch_id, files });
     setSending(true);
     const result = await api.client.uploadFiles({
       case_number: caseNumber.trim(),
@@ -122,7 +172,11 @@ export function UploadPage({ api, lang, pollMs = 3000 }: UploadPageProps) {
       return;
     }
     if (result.kind !== "ok") return setProblem(result);
-    setBatches((old) => [...result.data.batches, ...old]);
+    const accepted = new Set(result.data.batches.map((batch) => batch.batch_id));
+    setBatches((old) => [
+      ...result.data.batches,
+      ...old.filter((batch) => !accepted.has(batch.batch_id)),
+    ]);
     setFiles([]);
     setSentTo(caseNumber.trim());
   };
@@ -153,7 +207,18 @@ export function UploadPage({ api, lang, pollMs = 3000 }: UploadPageProps) {
       {missing.length > 1 ? (
         <Message kind="error">{t("common.fillInCount", lang, { n: missing.length })}</Message>
       ) : null}
-      {problem ? <FailureView result={problem} lang={lang} /> : null}
+      {problem ? (
+        <FailureView
+          result={problem}
+          lang={lang}
+          {...(unknown && !checking ? { onRetry: () => void reconcile() } : {})}
+        />
+      ) : null}
+      {checking ? <Loading label={t("loading.default", lang)} /> : null}
+      {unknown && checkFailure ? <FailureView result={checkFailure} lang={lang} /> : null}
+      {possibleUpload ? (
+        <Message kind="info">{t("upload.possibleAcceptance", lang)}</Message>
+      ) : null}
       {sentTo ? <Message kind="success">{t("upload.sent", lang, { case: sentTo })}</Message> : null}
       {tooMany ? <Message kind="error">{t("upload.tooMany", lang)}</Message> : null}
       <form
@@ -205,7 +270,12 @@ export function UploadPage({ api, lang, pollMs = 3000 }: UploadPageProps) {
         <p className="admin-hint">{t("upload.types", lang)}</p>
         {error("files") ? <p className="admin-error">{error("files")}</p> : null}
         <div className="admin-actions">
-          <Button variant="primary" type="submit" icon="upload" disabled={sending}>
+          <Button
+            variant="primary"
+            type="submit"
+            icon="upload"
+            disabled={sending || unknown || (possibleUpload && files.length === 0)}
+          >
             {t("upload.submit", lang)}
           </Button>
         </div>

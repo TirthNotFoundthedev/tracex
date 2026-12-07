@@ -53,6 +53,7 @@ export const hi: Record<keyof typeof en, string> = {
   "error.outcomeUnknown":
     "हम पक्का नहीं कर सके कि यह सेव हुआ या नहीं। दोबारा कोशिश करने से पहले देख लें कि क्या दर्ज है।",
   "error.checkAgain": "देखें कि क्या सेव हुआ",
+  "error.noLongerEligible": "यह कार्रवाई अब उपलब्ध नहीं है। मौजूदा स्थिति देखें।",
   "error.alreadyDone": "यह पहले ही तय हो चुका है, इसलिए अभी आपने कुछ नहीं बदला। नतीजा देख लें।",
   "error.retryIn": "कुछ नहीं बदला। {seconds} सेकंड बाद फिर कोशिश करें।",
   "message.dismiss": "यह संदेश बंद करें",

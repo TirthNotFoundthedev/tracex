@@ -8,6 +8,8 @@ import { FailureView } from "../components/FailureView";
 import { dateTime } from "../format";
 import { t, type Language } from "../i18n";
 
+import { useOutcomeCheck } from "./useOutcomeCheck";
+
 type Run = components["schemas"]["MatchRun"];
 type Totals = components["schemas"]["LinkTotals"];
 
@@ -23,7 +25,7 @@ interface MatchingPageProps {
 type Load =
   | { state: "loading" }
   | { state: "failed"; result: FailureResult }
-  | { state: "ready"; last: Run | undefined; totals: Totals; running: Run | undefined };
+  | { state: "ready"; last: Run | undefined; totals: Totals; latest: Run | undefined };
 
 type Outcome = { kind: "finished"; run: Run } | { kind: "failed" } | undefined;
 
@@ -44,23 +46,44 @@ export function MatchingPage({
   const [problem, setProblem] = useState<FailureResult | undefined>();
   const [starting, setStarting] = useState(false);
 
-  const refresh = useCallback(async () => {
-    const [runs, totals] = await Promise.all([
-      api.client.listMatchingRuns({ limit: 5 }),
-      api.client.getLinkTotals(),
-    ]);
-    if (runs.kind !== "ok") return setLoad({ state: "failed", result: runs });
-    if (totals.kind !== "ok") return setLoad({ state: "failed", result: totals });
-    const items = runs.data.items;
-    const current = items.find((run) => run.status === "RUNNING");
-    setRunning(current);
-    setLoad({
-      state: "ready",
-      last: items.find((run) => run.status === "SUCCEEDED"),
-      totals: totals.data,
-      running: current,
-    });
-  }, [api]);
+  const { checking, checkFailure, check } = useOutcomeCheck();
+  const unknown = problem?.kind === "outcomeUnknown";
+  const [recoveredRun, setRecoveredRun] = useState<string>();
+
+  const refresh = useCallback(
+    async (previous?: { runId: string | undefined }) => {
+      const [runs, totals] = await Promise.all([
+        api.client.listMatchingRuns({ limit: 5 }),
+        api.client.getLinkTotals(),
+      ]);
+      const failed = (result: FailureResult) => {
+        if (!previous) setLoad({ state: "failed", result });
+        return result;
+      };
+      if (runs.kind !== "ok") return failed(runs);
+      if (totals.kind !== "ok") return failed(totals);
+      const items = runs.data.items;
+      const current = items.find((run) => run.status === "RUNNING");
+      const latest = items[0];
+      if (previous) {
+        if (latest && latest.run_id !== previous.runId) setRecoveredRun(latest.run_id);
+        if (latest && latest.run_id !== previous.runId && latest.status !== "RUNNING") {
+          setOutcome(
+            latest.status === "SUCCEEDED" ? { kind: "finished", run: latest } : { kind: "failed" },
+          );
+        }
+        setProblem(undefined);
+      }
+      setRunning(current);
+      setLoad({
+        state: "ready",
+        last: items.find((run) => run.status === "SUCCEEDED"),
+        totals: totals.data,
+        latest,
+      });
+    },
+    [api],
+  );
 
   useEffect(() => {
     void refresh();
@@ -105,7 +128,11 @@ export function MatchingPage({
     };
   }, [api, runId, pollMs, pollTick, refresh]);
 
+  const recoveredSuccess = outcome?.kind === "finished" && outcome.run.run_id === recoveredRun;
+  const busy = running !== undefined || starting || unknown || recoveredSuccess;
+
   const start = async () => {
+    if (load.state !== "ready" || busy) return;
     setStarting(true);
     setProblem(undefined);
     setOutcome(undefined);
@@ -135,7 +162,6 @@ export function MatchingPage({
   }
 
   const { last, totals } = load;
-  const busy = running !== undefined || starting;
   return (
     <div className="admin-page">
       <h2>{t("matching.title", lang)}</h2>
@@ -164,9 +190,15 @@ export function MatchingPage({
         <FailureView
           result={problem}
           lang={lang}
-          {...(runId ? { onRetry: () => setPollTick((n) => n + 1) } : {})}
+          {...(unknown
+            ? !checking && {
+                onRetry: () => void check(() => refresh({ runId: load.latest?.run_id })),
+              }
+            : runId && { onRetry: () => setPollTick((n) => n + 1) })}
         />
       ) : null}
+      {checking ? <Loading label={t("loading.default", lang)} /> : null}
+      {unknown && checkFailure ? <FailureView result={checkFailure} lang={lang} /> : null}
       {running ? (
         <Message kind="info">
           <span>{t("matching.running", lang)}</span> <span>{t("matching.noStop", lang)}</span>

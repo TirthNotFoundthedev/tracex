@@ -1138,3 +1138,31 @@ test.todo(
 test.todo(
   "T-015: two rows with the same person and case are explained, not left to look like a mistake",
 );
+test.each(["approve", "deny"])("checks the saved change after an ambiguous %s", async (action) => {
+  let reads = 0;
+  const { calls } = setup("SENIOR", {
+    [`POST /pending-changes/${CHG}/${action}`]: json(500),
+    [`GET /pending-changes/${CHG}`]: () =>
+      reads++ === 0
+        ? json(503)
+        : json(200, change({ state: action === "approve" ? "APPROVED" : "DENIED" })),
+  });
+  await openChanges();
+  const description = "Ravi Kumar: Supervisor to Senior officer";
+  if (action === "approve") await approveFirst(description);
+  else {
+    await openRow(description);
+    fireEvent.click(screen.getByRole("button", { name: "Refuse this change" }));
+  }
+  fireEvent.click(await screen.findByRole("button", { name: "Check what is saved" }));
+  await screen.findByText(/paused for a safety check/);
+  expect(screen.queryByRole("button", { name: "Refuse this change" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Check what is saved" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: "Check what is saved" })).toBeNull(),
+  );
+  expect(screen.queryByRole("button", { name: "Approve this change" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Refuse this change" })).toBeNull();
+  expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
+  expect(reads).toBe(2);
+});

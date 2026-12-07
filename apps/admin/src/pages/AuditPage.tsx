@@ -333,7 +333,13 @@ export function AuditPage({ api, lang, role, selfId, selfName }: AuditPageProps)
           ) : null}
         </Message>
       ) : null}
-      {verify.state === "failed" ? <FailureView result={verify.result} lang={lang} /> : null}
+      {verify.state === "failed" ? (
+        verify.result.kind === "serverError" || verify.result.kind === "networkError" ? (
+          <Message kind="error">{t("audit.verify.unavailable", lang)}</Message>
+        ) : (
+          <FailureView result={verify.result} lang={lang} />
+        )
+      ) : null}
       <PagedView lang={lang} list={list} empty={t("audit.empty", lang)}>
         {(rows) => (
           <Table

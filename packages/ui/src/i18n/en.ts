@@ -52,6 +52,7 @@ export const en = {
   "error.outcomeUnknown":
     "We could not confirm whether this was saved. Check what is recorded before you try again.",
   "error.checkAgain": "Check what is saved",
+  "error.noLongerEligible": "This action is no longer available. Check the current status.",
   "error.alreadyDone": "This was already decided, so you changed nothing now. Check the result.",
   "error.retryIn": "Nothing was changed. Try again in {seconds} seconds.",
 
