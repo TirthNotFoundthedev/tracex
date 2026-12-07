@@ -331,7 +331,7 @@ def start_run(ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]:
             engine_ids,
             ctx.me.user_id,
             limits.version,
-            {"high_min": int(limits.high_min), "medium_min": int(limits.medium_min)},
+            {"high_min": limits.high_min, "medium_min": limits.medium_min},
         )
     except Exception:
         _fail_run(ctx, run_id, "ENGINE_ERROR")
