@@ -204,9 +204,7 @@ def _facts(attributes: Sequence[tuple[str, Any]]) -> list[dict[str, str]]:
 def current_thresholds(conn: Conn) -> Thresholds:
     row = one(conn, "SELECT * FROM threshold_versions ORDER BY thresholds_version DESC LIMIT 1")
     row = need(row)
-    return Thresholds.validated(
-        int(row["high_min"]), int(row["medium_min"]), int(row["thresholds_version"])
-    )
+    return Thresholds.validated(row["high_min"], row["medium_min"], int(row["thresholds_version"]))
 
 
 def validate_thresholds(conn: Conn) -> Thresholds:
@@ -217,6 +215,40 @@ def validate_thresholds(conn: Conn) -> Thresholds:
 def outbox_pending(conn: Conn) -> bool:
     row = one(conn, "SELECT 1 AS x FROM decision_outbox WHERE acked_at IS NULL LIMIT 1")
     return row is not None
+
+
+ADMISSION_LOCK_KEY = 7_204_002  # pg_advisory_xact_lock key shared by run and decision admission
+RUN_LOCK_CLASS = 7_204_003  # pg_advisory_lock class; the object is the run id's hash
+
+
+def lock_admission(conn: Conn) -> None:
+    """Serialise the two ways into the engine: starting a run and queueing a decision. Held to the
+    commit, so a decision cannot pass its RUNNING check and then queue behind a run that has
+    already checked for an empty outbox."""
+    conn.execute("SELECT pg_advisory_xact_lock(%s)", (ADMISSION_LOCK_KEY,))
+
+
+def own_run(conn: Conn, run_id: str) -> None:
+    """Take the session lock that says this process is still running `run_id`. It outlives
+    commits and rollbacks and vanishes with the connection, so a dead owner is detectable."""
+    conn.execute("SELECT pg_advisory_lock(%s, hashtext(%s))", (RUN_LOCK_CLASS, run_id))
+
+
+def release_run(conn: Conn, run_id: str) -> None:
+    conn.execute("SELECT pg_advisory_unlock(%s, hashtext(%s))", (RUN_LOCK_CLASS, run_id))
+
+
+def run_is_owned_elsewhere(conn: Conn, run_id: str) -> bool:
+    """True when a live connection holds the ownership lock of `run_id`."""
+    row = one(
+        conn,
+        "SELECT pg_try_advisory_lock(%s, hashtext(%s)) AS got",
+        (RUN_LOCK_CLASS, run_id),
+    )
+    if row is not None and row["got"]:
+        release_run(conn, run_id)
+        return False
+    return True
 
 
 def run_in_progress(conn: Conn) -> bool:
@@ -679,14 +711,59 @@ class DecisionOutcome:
     note: str = ""
 
 
+DELIVERY_LOCK_CLASS = 7_204_004  # pg_advisory_lock class; the object is the link id's hash
+
+
 def send_decision(state: "AppState", conn: Conn, decision_id: str) -> DecisionOutcome:
-    """Call the engine for one outbox row (idempotent on `decision_id`) and acknowledge it.
-    Any of the four engine answer codes is divergence: alerted, left unacknowledged."""
+    """Deliver the decision's link, oldest decision first, and report whether this decision is
+    acknowledged afterwards. A decision never overtakes an earlier undelivered one on its link."""
     row = one(
         conn, "SELECT * FROM decision_outbox WHERE decision_id = %s", (uuid.UUID(decision_id),)
     )
     if row is None or row["acked_at"] is not None:
         return DecisionOutcome(True)
+    deliver_link(state, conn, str(row["link_id"]))
+    again = one(
+        conn,
+        "SELECT acked_at FROM decision_outbox WHERE decision_id = %s",
+        (uuid.UUID(decision_id),),
+    )
+    if again is None or again["acked_at"] is not None:
+        return DecisionOutcome(True)
+    return DecisionOutcome(False, "UNDELIVERED")
+
+
+def deliver_link(state: "AppState", conn: Conn, link_id: str) -> bool:
+    """Send a link's unacknowledged decisions in `link_history` order (the order they were
+    committed under the link's row lock) and stop at the first that fails, so a later decision
+    never reaches the engine before an earlier one. A session lock per link keeps two workers
+    from delivering the same link at once. True when nothing is left to send for the link."""
+    key = (DELIVERY_LOCK_CLASS, link_id)
+    got = one(conn, "SELECT pg_try_advisory_lock(%s, hashtext(%s)) AS got", key)
+    if got is None or not got["got"]:
+        return False
+    try:
+        while True:
+            row = one(
+                conn,
+                "SELECT o.* FROM decision_outbox o "
+                "LEFT JOIN link_history h ON h.decision_id = o.decision_id "
+                "WHERE o.link_id = %s AND o.acked_at IS NULL "
+                "ORDER BY h.id NULLS LAST, o.created_at LIMIT 1",
+                (uuid.UUID(link_id),),
+            )
+            if row is None:
+                return True
+            if not _deliver_row(state, conn, row).ok:
+                return False
+    finally:
+        conn.execute("SELECT pg_advisory_unlock(%s, hashtext(%s))", key)
+
+
+def _deliver_row(state: "AppState", conn: Conn, row: Row) -> DecisionOutcome:
+    """Call the engine for one outbox row (idempotent on `decision_id`) and acknowledge it.
+    Any of the four engine answer codes is divergence: alerted, left unacknowledged."""
+    decision_id = str(row["decision_id"])
     engine = state.engine
     link_id = str(row["link_id"])
     try:
@@ -723,12 +800,14 @@ def send_decision(state: "AppState", conn: Conn, decision_id: str) -> DecisionOu
 
 
 def replay_outbox(state: "AppState", conn: Conn) -> int:
-    """One retry of every unacknowledged decision, oldest first. Returns how many cleared."""
+    """One retry of every link with an unacknowledged decision. Returns how many links cleared."""
     cleared = 0
     for pending in many(
-        conn, "SELECT decision_id FROM decision_outbox WHERE acked_at IS NULL ORDER BY created_at"
+        conn,
+        "SELECT link_id FROM decision_outbox WHERE acked_at IS NULL "
+        "GROUP BY link_id ORDER BY min(created_at)",
     ):
-        if send_decision(state, conn, str(pending["decision_id"])).ok:
+        if deliver_link(state, conn, str(pending["link_id"])):
             cleared += 1
     return cleared
 
@@ -737,6 +816,9 @@ def interrupt_stale_runs(ctx: "Ctx") -> int:
     """A run still RUNNING when the process starts belongs to a process that died: fail it, or
     run_in_progress would refuse every new run for good."""
     stale = many(ctx.conn, "SELECT id, thresholds_version FROM match_runs WHERE status = 'RUNNING'")
+    dead = [run for run in stale if not run_is_owned_elsewhere(ctx.conn, str(run["id"]))]
+    ctx.state.live_runs_skipped = len(stale) - len(dead)
+    stale = dead
     for run in stale:
         ctx.conn.execute(
             "UPDATE match_runs SET status = 'FAILED', error_code = 'INTERRUPTED', "
@@ -778,7 +860,10 @@ def reconcile(ctx: "Ctx") -> dict[str, int]:
         # Only the first sweep after process start: a RUNNING run seen later is a live one.
         counts["interrupted"] = interrupt_stale_runs(ctx)
         ctx.commit()
-        ctx.state.stale_runs_handled = True
+        # A RUNNING run whose owner lock is held was skipped as alive. Its owner may die later in
+        # this same process, so the next sweep looks again; once nothing is skipped, the first-
+        # sweep rule holds (a RUNNING run seen after that has an owner, or is not ours to fail).
+        ctx.state.stale_runs_handled = ctx.state.live_runs_skipped == 0
     known_decisions = {
         str(r["decision_id"]) for r in many(conn, "SELECT decision_id FROM decision_outbox")
     }

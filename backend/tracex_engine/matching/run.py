@@ -152,6 +152,7 @@ class MatchRun:
             scored = sorted((self._score(p) for p in pairs & pending), key=Scored.order)
             for item in scored:
                 self._settle(item)
+        self._demote_out_of_scope(pending)
         run = RunRecord(
             match_run_id=self.run_id,
             started_at=started,
@@ -167,6 +168,48 @@ class MatchRun:
             created_by_state=dict(self.created),
         )
         return RunResult(run, tuple(self.transitions), tuple(self.updated))
+
+    def _demote_out_of_scope(self, pending: set[Pair] | frozenset[Pair]) -> None:
+        """R2-C-BACK-codex X5: a scoped run does not re-score links outside its scope, so new
+        evidence in the scope (a new owner makes an anchor phone MULTI_USER) can leave such an
+        AUTO link standing on invalidated evidence. Check each AUTO party link read-only against
+        the finished run (identifier links are skipped: their score reads the in-order link
+        graph and changes when re-scored out of order). If it no longer qualifies for AUTO,
+        demote it to SUGGESTED. This never promotes, never withdraws and never raises a score;
+        a link that still qualifies, and every SUGGESTED link, is left exactly as stored."""
+        for edge in self.stored.values():
+            if (
+                edge.state is not LinkState.AUTO
+                or edge.pair in pending
+                or edge.entity_type in IDENTIFIER_TYPES
+            ):
+                continue
+            if edge.pair[0] not in self.corpus.entities or edge.pair[1] not in self.corpus.entities:
+                continue
+            s = self._score(edge.pair)
+            failed = evaluate_gates(
+                s.breakdown,
+                thresholds=self.thresholds,
+                confidences=(s.a.confidence, s.b.confidence),
+                cluster=cluster_verdict(self.active, self.corpus, *s.pair),
+            )
+            if s.band is not Band.LOW and not failed:
+                continue
+            now = self.clock()
+            record = self._transition(
+                edge, LinkState.AUTO, LinkState.SUGGESTED, ReasonCode.DEMOTED.value, now
+            )
+            content = self._content(s, failed) if s.breakdown.score <= edge.score else {}
+            self.links.put(
+                edge.with_changes(
+                    state=LinkState.SUGGESTED,
+                    match_run_id=self.run_id,
+                    updated_at=now,
+                    history=edge.history + (_entry(record),),
+                    **content,
+                )
+            )
+            self.transitions.append(record)
 
     def _add(self, pair: Pair, scope: frozenset[str], ids: set[Pair], parties: set[Pair]) -> None:
         entities = self.corpus.entities

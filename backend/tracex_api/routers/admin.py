@@ -25,8 +25,11 @@ from tracex_api.engine_bridge import (
     current_thresholds,
     doc_type_of,
     ingest_case,
+    lock_admission,
     outbox_pending,
+    own_run,
     persist_result,
+    release_run,
     replay_outbox,
     run_in_progress,
     validate_thresholds,
@@ -36,7 +39,7 @@ from tracex_api.policy import ROLES, can_read_user
 from tracex_api.routers.auth import user_out
 from tracex_api.views import as_uuid, page_slice
 from tracex_engine.matching import ThresholdsError
-from tracex_engine.scoring import RULESET_VERSION
+from tracex_engine.scoring import RULESET_VERSION, Thresholds
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -275,12 +278,11 @@ def start_run(ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]:
         if not isinstance(ids, list) or not all(isinstance(i, str) and as_uuid(i) for i in ids):
             raise invalid("batch_ids", "invalid_uuid")
         batch_ids = ids
-    if run_in_progress(ctx.conn):
-        raise ApiError("RUN_IN_PROGRESS")
     if outbox_pending(ctx.conn):
-        replay_outbox(ctx.state, ctx.conn)
-        if outbox_pending(ctx.conn):
-            raise ApiError("RUN_IN_PROGRESS")
+        replay_outbox(ctx.state, ctx.conn)  # commits, so it runs before the admission lock
+    lock_admission(ctx.conn)
+    if run_in_progress(ctx.conn) or outbox_pending(ctx.conn):
+        raise ApiError("RUN_IN_PROGRESS")
     try:
         limits = validate_thresholds(ctx.conn)
     except ThresholdsError:
@@ -298,15 +300,20 @@ def start_run(ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]:
             ctx.conn,
             "SELECT * FROM upload_batches WHERE status = 'DONE' AND matched_run_id IS NULL",
         )
-    case_ids = sorted({str(b["case_id"]) for b in rows if b["case_id"]})
-    engine_ids = [
-        c["engine_case_id"]
-        for c in many(
-            ctx.conn,
-            "SELECT engine_case_id FROM cases WHERE id = ANY(%s)",
-            ([uuid.UUID(c) for c in case_ids],),
-        )
-    ]
+    all_cases = not rows  # no batch to match: the engine re-evaluates every stored case
+    if all_cases:
+        case_ids = [str(c["id"]) for c in many(ctx.conn, "SELECT id FROM cases ORDER BY id")]
+        engine_ids: list[str] = []  # an empty scope is the engine's way to say "every case"
+    else:
+        case_ids = sorted({str(b["case_id"]) for b in rows if b["case_id"]})
+        engine_ids = [
+            c["engine_case_id"]
+            for c in many(
+                ctx.conn,
+                "SELECT engine_case_id FROM cases WHERE id = ANY(%s)",
+                ([uuid.UUID(c) for c in case_ids],),
+            )
+        ]
     run_id = str(uuid.uuid4())
     now = ctx.now()
     ctx.conn.execute(
@@ -325,13 +332,23 @@ def start_run(ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]:
         target_id=run_id,
         detail={"thresholds_version": limits.version},
     )
+    own_run(ctx.conn, run_id)
     ctx.commit()
+    try:
+        return _run_and_record(ctx, run_id, limits, engine_ids, rows)
+    finally:
+        release_run(ctx.conn, run_id)
+
+
+def _run_and_record(
+    ctx: Ctx, run_id: str, limits: Thresholds, engine_ids: list[str], rows: list[Row]
+) -> dict[str, Any]:
     try:
         result = ctx.state.engine.matcher(run_id).run_matching(
             engine_ids,
             ctx.me.user_id,
             limits.version,
-            {"high_min": int(limits.high_min), "medium_min": int(limits.medium_min)},
+            {"high_min": limits.high_min, "medium_min": limits.medium_min},
         )
     except Exception:
         _fail_run(ctx, run_id, "ENGINE_ERROR")
