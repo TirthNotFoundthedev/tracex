@@ -15,7 +15,7 @@ from tracex_api import audit, context
 from tracex_api.config import ConfigError, Settings
 from tracex_api.context import AppState, Ctx, RouteSpec, utc_now
 from tracex_api.db import connect
-from tracex_api.engine_bridge import EngineGateway, reconcile
+from tracex_api.engine_bridge import EngineGateway, outbox_pending, reconcile, replay_outbox
 from tracex_api.errors import ApiError
 from tracex_api.explanation_check import load_schema
 from tracex_api.routers import (
@@ -35,6 +35,7 @@ ANCHOR_INTERVAL_SECONDS = 60
 CHAIN_RECHECK_SECONDS = 60
 GATE_EXEMPT = {("GET", "/health"), ("GET", "/ready"), ("POST", "/audit/verify")}
 RECONCILE_RETRY_SECONDS = 5
+OUTBOX_RETRY_SECONDS = 15
 
 
 def _engine_for(settings: Settings) -> EngineGateway:
@@ -139,6 +140,21 @@ def _reconcile_loop(state: AppState, stop: threading.Event) -> None:
             stop.wait(RECONCILE_RETRY_SECONDS)
 
 
+def _outbox_loop(state: AppState, stop: threading.Event) -> None:
+    """For the life of the API, deliver committed decisions the engine has not acknowledged (a
+    graph outage ended, or a worker died mid-delivery), link by link in history order. Starts
+    after the startup sweep, which owns the first delivery attempt."""
+    while not stop.wait(OUTBOX_RETRY_SECONDS):
+        if not state.reconciled.is_set():
+            continue
+        try:
+            with connect(state.settings.database_url) as conn:
+                if outbox_pending(conn):
+                    replay_outbox(state, conn)
+        except Exception:
+            logger.exception("outbox retry failed; trying again")
+
+
 def _anchor_loop(state: AppState, stop: threading.Event) -> None:
     while not stop.wait(ANCHOR_INTERVAL_SECONDS):
         check_chain(state, anchor=True)
@@ -174,6 +190,8 @@ def create_app(
         thread.start()
         sweeper = threading.Thread(target=_reconcile_loop, args=(state, stop), daemon=True)
         sweeper.start()
+        retrier = threading.Thread(target=_outbox_loop, args=(state, stop), daemon=True)
+        retrier.start()
         try:
             yield
         finally:
