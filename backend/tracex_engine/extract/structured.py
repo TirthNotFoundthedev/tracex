@@ -6,9 +6,9 @@ The structured sources state their facts plainly, so they carry CONFIDENCE_CLEAR
 - a subscriber row (`sdr.csv`) is the only source of REGISTERED_TO, and never of OWNS.
 """
 
-import re
 from dataclasses import dataclass
 
+from tracex_engine.extract.entity_type import is_org_name, strip_org_marker
 from tracex_engine.extract.records import (
     CONFIDENCE_CLEAR,
     Attribution,
@@ -21,7 +21,6 @@ from tracex_engine.extract.records import (
 )
 from tracex_engine.ingest import BankRow, CdrRow, SdrRow, SourceRef
 from tracex_engine.normalize import (
-    ORG_SUFFIXES,
     Value,
     normalize_name,
     normalize_org_name,
@@ -55,10 +54,9 @@ class StructuredRecords:
     attributions: tuple[Attribution, ...] = ()
 
 
-def looks_like_org(name: str) -> bool:
-    """True for a name written `M/s ...` or containing a legal or generic suffix word."""
-    lowered = name.lower().strip()
-    return lowered.startswith("m/s") or bool(set(re.findall(r"[a-z]+", lowered)) & ORG_SUFFIXES)
+def is_usable_name(text: str) -> bool:
+    """False for a blank cell, a placeholder (`-`, `unknown`) or text with no name in it."""
+    return bool(normalize_name(text)) and " ".join(text.lower().split()) not in PLACEHOLDER_HOLDERS
 
 
 def extract_cdr(row: CdrRow) -> StructuredRecords:
@@ -90,16 +88,13 @@ def extract_bank(row: BankRow) -> StructuredRecords:
                 confidence=CONFIDENCE_CLEAR,
             )
         )
-    if (
-        not normalize_name(row.holder)
-        or " ".join(row.holder.lower().split()) in PLACEHOLDER_HOLDERS
-    ):
+    if not is_usable_name(row.holder):
         return StructuredRecords(identifiers=tuple(identifiers))
-    org_name = normalize_org_name(row.holder)
+    org_name = normalize_org_name(strip_org_marker(row.holder)[0])
     persons: tuple[PersonMention, ...] = ()
     orgs: tuple[OrgMention, ...] = ()
     holder: PersonMention | OrgMention
-    if looks_like_org(row.holder) and org_name:
+    if is_org_name(row.holder) and org_name:
         holder = OrgMention(row.holder, org_name, row.source, CONFIDENCE_CLEAR)
         orgs = (holder,)
     else:
@@ -110,7 +105,13 @@ def extract_bank(row: BankRow) -> StructuredRecords:
 
 
 def extract_sdr(row: SdrRow) -> StructuredRecords:
-    """The subscriber (REGISTERED_TO the number) with relative, locality and district if given."""
+    """The subscriber (REGISTERED_TO the number) with relative, locality and district if given.
+
+    A placeholder subscriber (`-`) is no person: the phone is kept, nobody is registered to it.
+    """
+    phone = _phone(row.source, row.msisdn)
+    if not is_usable_name(row.subscriber_name):
+        return StructuredRecords(identifiers=(phone,))
     relative_name = normalize_name(row.relative_name)
     subscriber = PersonMention(
         raw_text=row.subscriber_name,
@@ -124,7 +125,6 @@ def extract_sdr(row: SdrRow) -> StructuredRecords:
         locality=_optional(row.locality),
         district=_optional(row.district),
     )
-    phone = _phone(row.source, row.msisdn)
     registered = Attribution(
         subscriber, phone, AttributionCode.REGISTERED_TO, False, row.source, row.raw_line
     )
