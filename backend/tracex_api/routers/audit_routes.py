@@ -55,6 +55,23 @@ def _user_in_coverage(ctx: Ctx, user: Row) -> bool:
     return me.coverage_all
 
 
+def _coverage_districts(ctx: Ctx, coverage: dict[str, Any]) -> set[str]:
+    """Every district a coverage object in a change's old or new value reaches: the listed
+    districts and all districts of the listed states."""
+    out: set[str] = set()
+    for value in coverage.get("district_ids") or []:
+        if isinstance(value, str):
+            out.add(value.lower())
+    states = [as_uuid(v) for v in coverage.get("state_ids") or [] if isinstance(v, str)]
+    states = [v for v in states if v is not None]
+    if states:
+        out.update(
+            str(r["id"])
+            for r in many(ctx.conn, "SELECT id FROM districts WHERE state_id = ANY(%s)", (states,))
+        )
+    return out
+
+
 def _named_inside_coverage(ctx: Ctx, row: Row) -> bool:
     """Rule (d) for a SENIOR: every user and district the row names lies inside coverage."""
     me = ctx.me
@@ -78,8 +95,15 @@ def _named_inside_coverage(ctx: Ctx, row: Row) -> bool:
             users.add(str(found["id"]))
     for key in ("old_value", "new_value"):
         value = detail.get(key)
-        if isinstance(value, dict) and value.get("district_id"):
+        if not isinstance(value, dict):
+            continue
+        if value.get("district_id"):
             districts.add(str(value["district_id"]))
+        coverage = value.get("coverage")
+        if isinstance(coverage, dict):
+            if coverage.get("all_states") is True:
+                return False  # naming every state is inside no one's coverage but all-states
+            districts.update(_coverage_districts(ctx, coverage))
     if row["event_type"] == "ACCESS_DENIED" or row["target_type"] == "UNRESOLVED":
         return False
     for u in users:
@@ -300,9 +324,8 @@ def verify_chain(ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]:
         except Exception:
             logger.exception("audit verify failed; treating the chain as BROKEN")
             result = None
-        ok = result is not None and result.ok
-        record_chain(ctx.state, ok)
-        if result is not None and result.ok:
+        ok = record_chain(ctx.state, result is not None and result.ok, result)
+        if ok and result is not None:
             audit.anchor_checked(path, result)
     bad = result.first_bad_seq if result is not None else None
     head = one(ctx.conn, "SELECT max(seq) AS m FROM audit_log")

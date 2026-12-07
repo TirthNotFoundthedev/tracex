@@ -30,6 +30,7 @@ from datakit.scoreinput import (
     gate_key,
     parse_result,
     ref_of,
+    validate_document,
 )
 from datakit.scoremap import GroundTruthIndex
 
@@ -126,11 +127,26 @@ class _Scorer:
 
     # --- S1, S2, S5 on expected links --------------------------------------------------------
 
+    def _confirm_target(self, link: dict[str, Any]) -> bool:
+        """Does this link's own harness scenario confirm it? Such a link has two phases."""
+        return link["id"] in self.confirm_targets.get(link["harness"], set())
+
+    def _confirmed_phase(self, link: dict[str, Any]) -> bool:
+        return self._confirm_target(link) and link["harness"] in self.result.harness_applied
+
+    def _phase_applies(self, link: dict[str, Any]) -> bool:
+        """A harness link is scored before its harness (as expected) and after it (CONFIRMED)."""
+        return (
+            not link["harness"]
+            or link["harness"] in self.result.harness_applied
+            or self._confirm_target(link)
+        )
+
     def _applicable_links(self) -> list[dict[str, Any]]:
         loaded = self.result.batches_loaded
         latest: dict[tuple[str, str], str] = {}
         for link in self.gt["expected_links"]:
-            applied = not link["harness"] or link["harness"] in self.result.harness_applied
+            applied = self._phase_applies(link)
             if BATCH_ORDER[link["batch_min"]] <= loaded and applied:
                 key = (link["a"], link["b"])
                 latest[key] = max(latest.get(key, "b01"), link["batch_min"])
@@ -141,7 +157,7 @@ class _Scorer:
                 reason = f"batch {link['batch_min']} not loaded"
             elif link["batch_min"] < latest.get((link["a"], link["b"]), "b01"):
                 reason = "superseded by a later batch for the same pair"
-            elif link["harness"] and link["harness"] not in self.result.harness_applied:
+            elif not self._phase_applies(link):
                 reason = f"harness {link['harness']} not applied"
             if reason:
                 self.skipped.append({"id": link["id"], "reason": reason})
@@ -165,14 +181,9 @@ class _Scorer:
                 }
             )
 
-        confirmed_by_harness = (
-            link["harness"] in self.result.harness_applied
-            and link["id"] in self.confirm_targets.get(link["harness"], set())
-            and edge.state == "CONFIRMED"
-        )
-        state_ok = edge.state == link["state"] or confirmed_by_harness
-        if not state_ok:
-            fail("state", link["state"], edge.state)
+        expected_state = "CONFIRMED" if self._confirmed_phase(link) else link["state"]
+        if edge.state != expected_state:
+            fail("state", expected_state, edge.state)
         if edge.band != link["band"]:
             fail("band", link["band"], edge.band)
         expected_gates = frozenset(gate_key(g) for g in link["gates_failed"])
@@ -302,12 +313,16 @@ class _Scorer:
         """The structural defect of an edge, if any (matching spec 1 and 6)."""
         if edge.a == edge.b:
             return "self_loop"
+        if self.result.entities[edge.a]["type"] != self.result.entities[edge.b]["type"]:
+            return "type_mismatch"
         if self._cases(edge.a) & self._cases(edge.b):
             return "same_case"
         if edge.state in ("AUTO", "SUGGESTED") and edge.band == "LOW":
             return "low_stored"
         if edge.state == "AUTO" and edge.band != "HIGH":
             return "auto_band"
+        if edge.state == "AUTO" and edge.gates:
+            return "auto_gate_failed"
         if edge.state in _HUMAN_ACTIONS and edge.index not in self.human_ok:
             return "human_state"
         return None
@@ -479,6 +494,7 @@ def score(
         raise ScoreInputError(
             f"ground truth schema_version must be 'data-kit-gt/1', got {gt.get('schema_version')!r}"
         )
+    validate_document(gt, "ground_truth.schema.json", "ground truth")
     known = {link["id"] for link in gt["expected_links"]}
     unknown = sorted(set(defer) - known)
     if unknown:
@@ -521,6 +537,8 @@ _INTEGRITY_RULES = {
     "human_state": "an edge is CONFIRMED, REJECTED or UNDONE only after an applied harness step",
     "self_loop": "an edge joins two different entities",
     "same_case": "an edge joins entities of two different cases",
+    "type_mismatch": "an edge joins two entities of the same type",
+    "auto_gate_failed": "an AUTO edge has no failed gate",
     "duplicate_edge": "at most one edge per pair of entities",
     "low_stored": "a Low pair is never stored as AUTO or SUGGESTED",
     "auto_band": "an AUTO edge is band HIGH",
