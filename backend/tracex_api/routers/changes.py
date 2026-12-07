@@ -6,6 +6,7 @@ import re
 import unicodedata
 import uuid
 from datetime import timedelta
+from decimal import Decimal
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query
@@ -22,6 +23,7 @@ from tracex_api.context import (
     authed_ctx,
     endpoint,
     iso,
+    load_principal,
 )
 from tracex_api.db import Row, many, need, one
 from tracex_api.errors import ApiError, invalid
@@ -33,6 +35,7 @@ from tracex_api.security import (
     setup_digest,
 )
 from tracex_api.views import as_uuid, page_slice
+from tracex_engine.scoring import Thresholds, ThresholdsError
 
 router = APIRouter()
 KINDS = (
@@ -47,6 +50,7 @@ KINDS = (
     "SETUP_REISSUE",
 )
 INTERNAL_KEYS = ("coverage_rows", "case_id")
+APPROVAL_LOCK_KEY = 0x74726163655F6368  # one advisory lock key for every change approval
 DISTRICT_ROLES = ("JUNIOR", "INVESTIGATOR", "SUPERVISOR")
 
 # Closed allow-lists (D51, D35): the stored, shown and applied value is built only from these keys.
@@ -527,17 +531,7 @@ def propose_change(ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]:
         districts = sorted({str(d) for d in (subject["district_id"], case["district_id"]) if d})
         needs_all = subject["role"] in ("ADMIN",) or _user_all_states(ctx, subject)
     else:
-        high, medium = new.get("high_min"), new.get("medium_min")
-        if (
-            not isinstance(high, int | float)
-            or not isinstance(medium, int | float)
-            or isinstance(high, bool)
-            or isinstance(medium, bool)
-            or not 70 <= high <= 100
-            or not 30 <= medium <= high - 10
-        ):
-            raise invalid("new_value", "out_of_range")
-        new = {"high_min": float(high), "medium_min": float(medium)}
+        new = _threshold_values(new)
         needs_all = True
     old = _current_value(ctx, kind, subject, new)
     _one_waiting(ctx, kind, subject, new)
@@ -622,6 +616,35 @@ def get_change(change_id: str, ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]
     return change_out(ctx, c)
 
 
+def _take_approval_turn(ctx: Ctx) -> None:
+    """Approvals take turns: the lock is held until this request commits, so the approver's own
+    standing, the subject's current scope, `old_value` and the remaining coverage are all checked
+    against what the previous approval left. Without it two seniors could each approve the
+    disabling of the other, both seeing the other as still active."""
+    ctx.conn.execute("SELECT pg_advisory_xact_lock(%s)", (APPROVAL_LOCK_KEY,))
+    me = one(ctx.conn, "SELECT * FROM users WHERE id = %s", (uuid.UUID(ctx.me.user_id),))
+    if me is None or not me["active"] or me["role"] != "SENIOR":
+        raise ctx.forbidden(None, None)
+    ctx.principal = load_principal(ctx, me, ctx.me.sid)
+
+
+def _threshold_values(new: dict[str, Any]) -> dict[str, float]:
+    high, medium = new.get("high_min"), new.get("medium_min")
+    if type(high) not in (int, float) or type(medium) not in (int, float):
+        raise invalid("new_value", "out_of_range")
+    high, medium = Decimal(str(high)), Decimal(str(medium))
+    if not high.is_finite() or not medium.is_finite():
+        raise invalid("new_value", "out_of_range")
+    try:
+        limits = Thresholds.validated(high, medium, 1)
+    except ThresholdsError:
+        raise invalid("new_value", "out_of_range") from None
+    tenth = Decimal("0.1")
+    if high != high.quantize(tenth) or medium != medium.quantize(tenth):
+        raise invalid("new_value", "out_of_range")
+    return {"high_min": float(limits.high_min), "medium_min": float(limits.medium_min)}
+
+
 def _decidable(ctx: Ctx, change_id: str) -> Row:
     c = _change(ctx, change_id)
     if c is None or not approver_sees(ctx, c):
@@ -700,6 +723,7 @@ def _close_holder_grants(ctx: Ctx, user_id: Any) -> None:
     audit_event="CHANGE_APPROVED",
 )
 def approve_change(change_id: str, ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]:
+    _take_approval_turn(ctx)
     c = _decidable(ctx, change_id)
     if c["state"] != "PENDING":
         raise ApiError("NOT_PENDING")
@@ -712,6 +736,8 @@ def approve_change(change_id: str, ctx: Ctx = Depends(authed_ctx)) -> dict[str, 
         raise invalid("change_hash", "invalid")
     if presented != bytes(c["change_hash"]).hex():
         raise ApiError("CHANGE_HASH_STALE")
+    if c["kind"] == "THRESHOLDS":
+        _threshold_values(c["new_value"])
     subject = (
         one(ctx.conn, "SELECT * FROM users WHERE id = %s", (c["subject_user_id"],))
         if c["subject_user_id"]
