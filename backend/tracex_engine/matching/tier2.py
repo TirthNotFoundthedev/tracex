@@ -21,20 +21,20 @@ Gaps the data allows no answer to yet (they only ever make a link be missed, nev
   is read as "ages as written"; cases are normally written close together.
 - A person's district is the stated one, else the district the case's FIR header states
   (`Corpus.effective_districts`); PER_LOCALITY then cites that FIR line.
-- `oversized_block` for B2, B4, B5 and B7 is not counted in the run record: a provider returns
-  pairs only. Blocks over the size limit are skipped as for the other keys.
+- Blocks over the size limit are skipped as for the other keys; the provider reports how many
+  in `skipped_blocks`, which the run adds to `oversized_block`.
 """
 
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from datetime import date
 from decimal import Decimal
-from math import ceil
 
 from tracex_engine.graph import Entity, EntityType
 from tracex_engine.matching.blocking import Candidates, Pair
 from tracex_engine.matching.corpus import Corpus, source_of
 from tracex_engine.matching.evidence import Context
+from tracex_engine.matching.flags import frequent_keys as frequent_keys
 from tracex_engine.matching.names import is_placeholder
 from tracex_engine.matching.owners import owner_match
 from tracex_engine.normalize.facts import (
@@ -75,24 +75,7 @@ ORG_SIM_MIN = Decimal("0.85")
 DISTRICT_ONLY = Decimal("0.4")
 AGE_TWO_YEARS = Decimal("0.5")
 AGE_HARD_WEIGHT = Decimal(40)
-# A name token is corpus-frequent when at least this many person entities, and at least
-# FREQUENT_SHARE of all of them, have a name with the same sound (spec section 2).
-FREQUENT_MIN_ENTITIES = 20
-FREQUENT_SHARE = Decimal("0.01")
 UNKNOWN_RELATION = "relative"
-
-
-def frequent_keys(corpus: Corpus) -> frozenset[str]:
-    """Phonetic keys that sound like a name in at least 1% of person entities (and 20 of them)."""
-    persons = [p for p in corpus.of_type(EntityType.PERSON) if _linkable(corpus, p.entity_id)]
-    counts: dict[str, int] = defaultdict(int)
-    for person in persons:
-        keys = {phonetic_key(t) for n in _names(corpus, person.entity_id) for t in name_tokens(n)}
-        for key in keys:
-            if len(key) >= 2:
-                counts[key] += 1
-    needed = max(FREQUENT_MIN_ENTITIES, ceil(Decimal(len(persons)) * FREQUENT_SHARE))
-    return frozenset(k for k, n in counts.items() if n >= needed)
 
 
 def _names(corpus: Corpus, entity_id: str) -> list[str]:
@@ -112,12 +95,20 @@ def _name_source(corpus: Corpus, entity_id: str, name: str) -> Source:
     return corpus.first_source(entity_id)
 
 
-def _fact_source(corpus: Corpus, entity_id: str, key: str) -> Source:
-    """The first line (in load order) that states the fact `key` for the entity."""
+def _fact_source(
+    corpus: Corpus, entity_id: str, key: str, wanted: Callable[[str], bool] = lambda v: True
+) -> Source:
+    """The first line (in load order) that states the fact `key` with a value `wanted` accepts.
+
+    Callers pass the value the comparator chose, so the cited line is the one that says it."""
     for mention in corpus.mentions[entity_id]:
-        if any(k == key for k, _ in mention.attributes):
+        if any(k == key and isinstance(v, str) and wanted(v) for k, v in mention.attributes):
             return source_of(mention.case_id, mention.file, mention.line)
     return corpus.first_source(entity_id)
+
+
+def _equals(value: str) -> Callable[[str], bool]:
+    return lambda v: v == value
 
 
 def _cited(*sources: Source) -> tuple[Source, ...]:
@@ -129,6 +120,7 @@ class Tier2Provider:
 
     def __init__(self) -> None:
         self._frequent: tuple[Corpus, frozenset[str]] | None = None
+        self.skipped_blocks = 0
 
     @property
     def name(self) -> str:
@@ -157,6 +149,7 @@ class Tier2Provider:
         scope = frozenset(corpus.case_ids)
         for block_key in sorted(blocks):
             found.add_block(corpus, blocks[block_key], scope)
+        self.skipped_blocks = found.oversized_block
         return sorted(found.pairs)
 
     def _person_blocks(
@@ -203,7 +196,7 @@ class Tier2Provider:
         if a.normalized != b.normalized:
             return []
         corpus = ctx.corpus
-        match = owner_match(corpus, a, b, self._frequent_keys(corpus))
+        match = owner_match(corpus, a, b, ctx.frequent)
         if match is None:
             return []
         codes = sorted(ctx.flags.get((a.type, a.normalized), frozenset()))
@@ -222,14 +215,18 @@ class Tier2Provider:
                 "ID_SAME_OWNER",
                 match.name_strength * match.factor * trap,
                 params,
-                _cited(match.tie_a.source, match.tie_b.source),
+                _cited(
+                    match.tie_a.source,
+                    match.tie_b.source,
+                    _name_source(corpus, match.tie_a.party_id, match.name_a),
+                    _name_source(corpus, match.tie_b.party_id, match.name_b),
+                ),
                 modifiers=tuple(Modifier(c) for c in codes),
             )
         ]
 
     def _person_items(self, ctx: Context, a: Entity, b: Entity) -> list[EvidenceItem]:
-        corpus = ctx.corpus
-        frequent = self._frequent_keys(corpus)
+        corpus, frequent = ctx.corpus, ctx.frequent
         items: list[EvidenceItem] = []
         items += _name_item(corpus, a, b, frequent)
         relative, relative_conflict = _relative_items(corpus, a, b, frequent)
@@ -350,8 +347,10 @@ def _dob_item(corpus: Corpus, a: Entity, b: Entity) -> list[EvidenceItem]:
     common = sorted(dobs_a & dobs_b)
     if not common:
         return []
+    same = common[0]
     sources = _cited(
-        _fact_source(corpus, a.entity_id, "dob"), _fact_source(corpus, b.entity_id, "dob")
+        _fact_source(corpus, a.entity_id, "dob", lambda v: parse_iso_date(v) == same),
+        _fact_source(corpus, b.entity_id, "dob", lambda v: parse_iso_date(v) == same),
     )
     return [EvidenceItem("PER_DOB_MATCH", ONE, {"dob": common[0].isoformat()}, sources)]
 
@@ -375,7 +374,8 @@ def _age_items(
     age_a, age_b = closest
     gap = abs(age_a - age_b)
     sources = _cited(
-        _fact_source(corpus, a.entity_id, "age"), _fact_source(corpus, b.entity_id, "age")
+        _fact_source(corpus, a.entity_id, "age", lambda v: parse_age(v) == age_a),
+        _fact_source(corpus, b.entity_id, "age", lambda v: parse_age(v) == age_b),
     )
     params = {"age_a": age_a, "age_b": age_b}
     both_dob = bool(_dobs(corpus, a)) and bool(_dobs(corpus, b))
@@ -404,8 +404,8 @@ def _locality_item(corpus: Corpus, a: Entity, b: Entity, with_district: bool) ->
         for place_b in sorted(corpus.attribute(b.entity_id, "locality")):
             if same_place(place_a, place_b):
                 sources = _cited(
-                    _fact_source(corpus, a.entity_id, "locality"),
-                    _fact_source(corpus, b.entity_id, "locality"),
+                    _fact_source(corpus, a.entity_id, "locality", _equals(place_a)),
+                    _fact_source(corpus, b.entity_id, "locality", _equals(place_b)),
                 )
                 return [EvidenceItem("PER_LOCALITY", ONE, {"place": place_a}, sources)]
     if not with_district:
@@ -413,14 +413,16 @@ def _locality_item(corpus: Corpus, a: Entity, b: Entity, with_district: bool) ->
     for place_a in sorted(corpus.effective_districts(a.entity_id)):
         for place_b in sorted(corpus.effective_districts(b.entity_id)):
             if same_place(place_a, place_b):
-                sources = _cited(_district_source(corpus, a), _district_source(corpus, b))
+                sources = _cited(
+                    _district_source(corpus, a, place_a), _district_source(corpus, b, place_b)
+                )
                 return [EvidenceItem("PER_LOCALITY", DISTRICT_ONLY, {"place": place_a}, sources)]
     return []
 
 
-def _district_source(corpus: Corpus, person: Entity) -> Source:
-    """The line a person's district comes from: a stated district, else the FIR header line."""
+def _district_source(corpus: Corpus, person: Entity, place: str) -> Source:
+    """The line the compared district comes from: a stated district, else the FIR header line."""
     if corpus.attribute(person.entity_id, "district"):
-        return _fact_source(corpus, person.entity_id, "district")
+        return _fact_source(corpus, person.entity_id, "district", _equals(place))
     found = corpus.districts[person.case_id]
     return source_of(person.case_id, found.file, found.line)
