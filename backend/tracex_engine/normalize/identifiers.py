@@ -22,7 +22,8 @@ def normalize_phone(text: str) -> str | None:
     compact = _PHONE_SEPARATORS.sub("", text.strip())
     if compact.startswith("+"):
         compact = compact[1:]
-        if not compact.startswith("91"):
+        # An explicit country code must be +91 followed by the whole ten-digit number.
+        if not (compact.startswith("91") and len(compact) == 12):
             return None
     if not compact.isascii() or not compact.isdigit():
         return None
