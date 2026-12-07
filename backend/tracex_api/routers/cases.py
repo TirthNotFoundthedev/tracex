@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Query
 from tracex_api.context import OFFICER, Ctx, authed_ctx, endpoint, iso
 from tracex_api.db import Row, many, need, one
 from tracex_api.errors import invalid
-from tracex_api.policy import MASKED_TYPES, LinkAccess
+from tracex_api.policy import MASKED_TYPES, VISIBLE_LINK_STATES, LinkAccess
 from tracex_api.views import (
     as_uuid,
     case_ref,
@@ -386,10 +386,17 @@ def _grants_for_document(ctx: Ctx, doc: Row) -> list[Row]:
     """Every live grant of the caller on a link that cites this document in its far case."""
     return many(
         ctx.conn,
-        "SELECT DISTINCT g.* FROM access_grants g JOIN link_cited_lines c ON c.link_id = g.link_id "
+        "SELECT DISTINCT g.* FROM access_grants g JOIN links l ON l.link_id = g.link_id "
+        "JOIN link_cited_lines c ON c.link_id = g.link_id "
         "WHERE g.holder_id = %s AND g.state = 'ACTIVE' AND g.expires_at > %s "
-        "AND g.far_case_id = %s AND c.document_id = %s",
-        (uuid.UUID(ctx.me.user_id), ctx.now(), doc["case_id"], doc["id"]),
+        "AND l.state = ANY(%s) AND g.far_case_id = %s AND c.document_id = %s",
+        (
+            uuid.UUID(ctx.me.user_id),
+            ctx.now(),
+            sorted(VISIBLE_LINK_STATES),
+            doc["case_id"],
+            doc["id"],
+        ),
     )
 
 
