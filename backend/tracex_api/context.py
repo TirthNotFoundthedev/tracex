@@ -90,7 +90,8 @@ class AppState:
     reconciled: threading.Event = field(default_factory=threading.Event)
     store_lost: bool = False
     withdrawals_deferred: bool = False  # a match run was RUNNING during the sweep
-    stale_runs_handled: bool = False  # interrupt_stale_runs ran once in this process
+    stale_runs_handled: bool = False  # interrupt_stale_runs ran and skipped no live run
+    live_runs_skipped: int = 0  # RUNNING runs the last interrupt_stale_runs left to their owner
     chain_ok: bool | None = None  # latest audit verify; None until the first one ran
     chain_checked_at: float = 0.0
     chain_lock: threading.Lock = field(default_factory=threading.Lock)
