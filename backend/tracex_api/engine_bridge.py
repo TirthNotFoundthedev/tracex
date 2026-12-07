@@ -386,9 +386,17 @@ class LinkMaps:
         return cls(entities, cases, documents)
 
 
-def cited_ranges(payload: dict[str, Any], maps: LinkMaps) -> list[tuple[str, str, int, int]]:
+class UnresolvedCitation(Exception):
+    """An explanation cites a case, file or line that Postgres does not hold. Saving the link
+    would narrow what an access grant can read, so the link is not saved."""
+
+
+def cited_ranges(
+    payload: dict[str, Any], maps: LinkMaps, conn: Conn
+) -> list[tuple[str, str, int, int]]:
     """(document id, case id, line_from, line_to) for every line the payload cites, with
-    consecutive lines merged. The engine names a document by its file name inside the case."""
+    consecutive lines merged. The engine names a document by its file name inside the case.
+    Every cited case, file and line must resolve, else `UnresolvedCitation`."""
     lines: dict[tuple[str, str], set[int]] = defaultdict(set)
     sources: list[dict[str, Any]] = [r["source"] for r in payload.get("records", [])]
     for tier in payload.get("support", []):
@@ -398,8 +406,20 @@ def cited_ranges(payload: dict[str, Any], maps: LinkMaps) -> list[tuple[str, str
         sources.extend(item.get("sources", []))
     for source in sources:
         doc = maps.documents.get((source["case_id"], source["document_id"]))
-        if doc is not None:
-            lines[(doc, source["case_id"])].add(int(source["line"]))
+        if doc is None or source["case_id"] not in maps.cases:
+            raise UnresolvedCitation(f"{source['case_id']}/{source['document_id']}")
+        lines[(doc, source["case_id"])].add(int(source["line"]))
+    for (doc, engine_case), numbers in lines.items():
+        held = {
+            r["line_no"]
+            for r in many(
+                conn,
+                "SELECT line_no FROM document_lines WHERE document_id = %s AND line_no = ANY(%s)",
+                (uuid.UUID(doc), sorted(numbers)),
+            )
+        }
+        if held != numbers:
+            raise UnresolvedCitation(f"{engine_case}/{doc} lines {sorted(numbers - held)}")
     ranges = []
     for (doc, engine_case), numbers in lines.items():
         ordered = sorted(numbers)
@@ -417,13 +437,16 @@ def _dec(value: Any) -> Decimal:
     return Decimal(str(value))
 
 
-def persist_result(ctx: "Ctx", result: RunResult, run_id: str) -> None:
-    """Write what a run returned, in the caller's transaction (architecture section 6).
+def persist_result(ctx: "Ctx", result: RunResult, run_id: str) -> int:
+    """Write what a run returned, in the caller's transaction (architecture section 6). Returns
+    how many links were skipped because a citation did not resolve (D104).
 
     The links to refresh are every transition's link plus `updated_link_ids`; an edge is read
     back from the engine for each, so Postgres never lags it. A transition whose `from` state is
     not the Postgres state is rejected: nothing is written, the edge is reverted, the system
-    event ENGINE_DIVERGENCE_REVERTED is audited and an alert is raised."""
+    event ENGINE_DIVERGENCE_REVERTED is audited and an alert is raised. A link whose citations do
+    not resolve is skipped (nothing is written for it) and the rest go on: one bad file must not
+    stop all matching."""
     engine = ctx.state.engine
     matcher = engine.matcher()
     ids = list(
@@ -436,6 +459,7 @@ def persist_result(ctx: "Ctx", result: RunResult, run_id: str) -> None:
     transitions: dict[str, list[TransitionRecord]] = defaultdict(list)
     for t in result.transitions:
         transitions[t.link_id].append(t)
+    unresolved = 0
     for link_id in ids:
         edge = edges[link_id]
         row = one(ctx.conn, "SELECT * FROM links WHERE link_id = %s", (uuid.UUID(link_id),))
@@ -444,7 +468,14 @@ def persist_result(ctx: "Ctx", result: RunResult, run_id: str) -> None:
         if broken is not None:
             _reject_record(ctx, row, broken)
         else:
-            _apply_link(ctx, matcher, edge, row, records, maps, run_id)
+            try:
+                _apply_link(ctx, matcher, edge, row, records, maps, run_id)
+            except UnresolvedCitation as exc:
+                # `_apply_link` resolves every citation before its first write, so nothing of
+                # this link was written.
+                unresolved += 1
+                ctx.state.alert(f"link {link_id} not saved: its citations do not resolve ({exc})")
+    return unresolved
 
 
 def _broken_record(row: Row | None, records: Sequence[TransitionRecord]) -> TransitionRecord | None:
@@ -531,6 +562,7 @@ def _apply_link(
         return
     payload = matcher.explanation(edge.link_id)
     payload = need(payload)
+    ranges = cited_ranges(payload, maps, ctx.conn)  # every citation resolves before any write
     a, b = maps.entities[edge.entity_a_id], maps.entities[edge.entity_b_id]
     swapped = str(a["id"]) > str(b["id"])
     if swapped:
@@ -578,7 +610,7 @@ def _apply_link(
         _audit_record(
             ctx, record, edge, case_a, case_b, a, b, previous_version, record.match_run_id
         )
-    refresh_cited_lines(ctx, edge.link_id, payload, maps)
+    refresh_cited_lines(ctx, edge.link_id, ranges)
     close_grants_if_needed(ctx, edge.link_id, edge.state.value, case_a, case_b)
 
 
@@ -727,9 +759,9 @@ def mark_withdrawn(ctx: "Ctx", row: Row, run_id: str | None, at: datetime) -> No
     )
 
 
-def refresh_cited_lines(ctx: "Ctx", link_id: str, payload: dict[str, Any], maps: LinkMaps) -> None:
+def refresh_cited_lines(ctx: "Ctx", link_id: str, ranges: list[tuple[str, str, int, int]]) -> None:
     ctx.conn.execute("DELETE FROM link_cited_lines WHERE link_id = %s", (uuid.UUID(link_id),))
-    for doc, _case, line_from, line_to in cited_ranges(payload, maps):
+    for doc, _case, line_from, line_to in ranges:
         ctx.conn.execute(
             "INSERT INTO link_cited_lines (link_id, document_id, line_from, line_to) "
             "VALUES (%s, %s, %s, %s) ON CONFLICT DO NOTHING",
@@ -947,6 +979,7 @@ def reconcile(ctx: "Ctx") -> dict[str, int]:
         "imported": 0,
         "recovered": 0,
         "interrupted": 0,
+        "unresolved_citations": 0,
     }
     if not ctx.state.stale_runs_handled:
         # Only the first sweep after process start: a RUNNING run seen later is a live one.
@@ -975,7 +1008,9 @@ def reconcile(ctx: "Ctx") -> dict[str, int]:
                 ctx.state.alert(f"edge {edge.link_id} carries a forged decision and no row")
                 counts["reverted"] += 1
             else:
-                counts["imported"] += import_edge(ctx, edge)
+                imported, unresolved = import_edge(ctx, edge)
+                counts["imported"] += imported
+                counts["unresolved_citations"] += unresolved
             continue
         if forged:
             revert_edge(ctx, row)
@@ -990,7 +1025,9 @@ def reconcile(ctx: "Ctx") -> dict[str, int]:
             ctx.state.alert(f"edge {edge.link_id} carried a decision that is not in the outbox")
             counts["reverted"] += 1
         elif not live_run:
-            counts["recovered"] += recover_edge(ctx, edge, row)
+            recovered, unresolved = recover_edge(ctx, edge, row)
+            counts["recovered"] += recovered
+            counts["unresolved_citations"] += unresolved
     live = many(conn, "SELECT * FROM links WHERE state <> 'WITHDRAWN'")
     if live and not seen_ids:
         # An empty store beside live links means the store was lost, not that every link is
@@ -1018,13 +1055,13 @@ def reconcile(ctx: "Ctx") -> dict[str, int]:
     return counts
 
 
-def recover_edge(ctx: "Ctx", edge: Any, row: Row) -> int:
+def recover_edge(ctx: "Ctx", edge: Any, row: Row) -> tuple[int, int]:
     """Engine changes to a link Postgres already has that never reached Postgres (the process
     died, or persisting failed, after the run wrote the edge). Missing engine steps and a stale
     score or run id are written through the normal persist path, with history, audit, cited
     lines and grant closure. A step that does not follow the stored state is a human decision the
     engine has not seen: Postgres wins and the edge is put back, then the score and run id are
-    brought up to date in a second pass. Returns 1 when it acted."""
+    brought up to date in a second pass. Returns (recovered, unresolved)."""
     acted = 0
     for _ in range(2):
         missing, stale = _unpersisted(ctx, edge, row)
@@ -1032,14 +1069,17 @@ def recover_edge(ctx: "Ctx", edge: Any, row: Row) -> int:
             break
         _ensure_run_row(ctx.conn, edge)
         result = RunResult(run=None, transitions=missing, updated_link_ids=(edge.link_id,))  # type: ignore[arg-type]
-        persist_result(ctx, result, edge.match_run_id)
+        unresolved = persist_result(ctx, result, edge.match_run_id)
+        if unresolved:
+            add_unresolved_count(ctx, uuid.UUID(edge.match_run_id), unresolved)
+            return acted, unresolved
         acted = 1
         fresh = one(ctx.conn, "SELECT * FROM links WHERE link_id = %s", (row["link_id"],))
         current = ctx.state.engine.links.get(edge.link_id)
         if fresh is None or current is None:
             break
         row, edge = fresh, current
-    return acted
+    return acted, 0
 
 
 def _unpersisted(ctx: "Ctx", edge: Any, row: Row) -> tuple[tuple[TransitionRecord, ...], bool]:
@@ -1126,21 +1166,34 @@ def _ensure_run_row(conn: Conn, edge: Any) -> None:
         )
 
 
-def import_edge(ctx: "Ctx", edge: Any) -> int:
+def import_edge(ctx: "Ctx", edge: Any) -> tuple[int, int]:
     """An edge written by a run whose records never reached Postgres: stub the run row if it is
-    missing and write the link, history and audit row from the engine's edge."""
+    missing and write the link, history and audit row from the engine's edge. Returns (imported,
+    unresolved): an edge whose citations do not resolve is skipped and counted in its run row."""
     conn = ctx.conn
     _ensure_run_row(conn, edge)
     maps = LinkMaps.load(conn, set(edge.pair), {edge.case_a, edge.case_b})
     if edge.entity_a_id not in maps.entities or edge.entity_b_id not in maps.entities:
         ctx.state.alert(f"edge {edge.link_id} names an entity the API does not know")
-        return 0
+        return 0, 0
     created = TransitionRecord(
         edge.link_id, None, edge.state, "engine", edge.match_run_id, None, None, edge.created_at
     )
     result = RunResult(run=None, transitions=(created,))  # type: ignore[arg-type]
-    persist_result(ctx, result, edge.match_run_id)
-    return 1
+    unresolved = persist_result(ctx, result, edge.match_run_id)
+    if unresolved:
+        add_unresolved_count(ctx, uuid.UUID(edge.match_run_id), unresolved)
+    return 1 - unresolved, unresolved
+
+
+def add_unresolved_count(ctx: "Ctx", run_id: uuid.UUID, number: int) -> None:
+    """Add skipped links to the run record's `unresolved_citations` count (D104)."""
+    ctx.conn.execute(
+        "UPDATE match_runs SET counts = COALESCE(counts, '{}'::jsonb) || jsonb_build_object("
+        "'unresolved_citations', COALESCE((counts ->> 'unresolved_citations')::int, 0) + %s) "
+        "WHERE id = %s",
+        (number, run_id),
+    )
 
 
 def thresholds_error_to_fields(exc: ThresholdsError) -> list[dict[str, str]]:

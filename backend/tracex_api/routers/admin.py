@@ -419,7 +419,7 @@ def _run_and_record(
         _fail_run(ctx, run_id, "ENGINE_ERROR")
         raise
     try:
-        persist_result(ctx, result, run_id)
+        unresolved = persist_result(ctx, result, run_id)
     except Exception:
         _fail_run(ctx, run_id, "PERSIST_ERROR")
         raise
@@ -436,7 +436,8 @@ def _run_and_record(
                     "created_by_state": {
                         "AUTO": created.get("AUTO", 0),
                         "SUGGESTED": created.get("SUGGESTED", 0),
-                    }
+                    },
+                    "unresolved_citations": unresolved,
                 }
             ),
             record.oversized_block, record.error_code, uuid.UUID(run_id),
