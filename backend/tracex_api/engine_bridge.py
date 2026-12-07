@@ -779,8 +779,9 @@ def close_grant(
     event: str,
 ) -> None:
     ctx.conn.execute(
-        "UPDATE access_grants SET state = %s, closed_at = %s, close_cause = %s WHERE id = %s",
-        ("REVOKED" if event == "ACCESS_GRANT_REVOKED" else "REVOKED", ctx.now(), cause, grant_id),
+        "UPDATE access_grants SET state = %s, closed_at = %s, close_cause = %s "
+        "WHERE id = %s AND state = 'ACTIVE'",
+        ("REVOKED", ctx.now(), cause, grant_id),
     )
     ctx.audit(
         event,
