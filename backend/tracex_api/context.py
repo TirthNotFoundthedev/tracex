@@ -30,7 +30,7 @@ from tracex_api.audit import Actor, AuditEvent
 from tracex_api.config import Settings
 from tracex_api.db import Conn, Row, connect, many, need, one
 from tracex_api.errors import ApiError
-from tracex_api.policy import CaseFact, Principal
+from tracex_api.policy import VISIBLE_LINK_STATES, CaseFact, Principal
 from tracex_api.security import TokenError, decode_token, keyed_hash, well_formed_uuid
 
 if TYPE_CHECKING:
@@ -313,9 +313,10 @@ def load_principal(ctx: Ctx, user: Row, sid: str) -> Principal:
         str(r["link_id"]): str(r["id"])
         for r in many(
             ctx.conn,
-            "SELECT id, link_id FROM access_grants "
-            "WHERE holder_id = %s AND state = 'ACTIVE' AND expires_at > %s",
-            (uid, now),
+            "SELECT g.id, g.link_id FROM access_grants g JOIN links l USING (link_id) "
+            "WHERE g.holder_id = %s AND g.state = 'ACTIVE' AND g.expires_at > %s "
+            "AND l.state = ANY(%s)",
+            (uid, now, sorted(VISIBLE_LINK_STATES)),
         )
     }
     return Principal(
@@ -385,11 +386,13 @@ def expire_stale(ctx: Ctx) -> None:
         (now,),
     )
     for g in due:
-        ctx.conn.execute(
+        moved = ctx.conn.execute(
             "UPDATE access_grants SET state = 'EXPIRED', closed_at = %s, close_cause = 'TIME' "
-            "WHERE id = %s",
+            "WHERE id = %s AND state = 'ACTIVE'",
             (now, g["id"]),
         )
+        if moved.rowcount != 1:
+            continue
         ctx.audit(
             "ACCESS_GRANT_EXPIRED",
             actor=audit.SYSTEM,
@@ -405,7 +408,12 @@ def expire_stale(ctx: Ctx) -> None:
         (now,),
     )
     for r in stale:
-        ctx.conn.execute("UPDATE access_requests SET state = 'EXPIRED' WHERE id = %s", (r["id"],))
+        moved = ctx.conn.execute(
+            "UPDATE access_requests SET state = 'EXPIRED' WHERE id = %s AND state = 'PENDING'",
+            (r["id"],),
+        )
+        if moved.rowcount != 1:
+            continue
         ctx.audit(
             "ACCESS_REQUEST_EXPIRED",
             actor=audit.SYSTEM,
