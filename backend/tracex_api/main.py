@@ -15,7 +15,7 @@ from tracex_api import audit, context
 from tracex_api.config import ConfigError, Settings
 from tracex_api.context import AppState, Ctx, RouteSpec, utc_now
 from tracex_api.db import connect
-from tracex_api.engine_bridge import EngineGateway, reconcile
+from tracex_api.engine_bridge import EngineGateway, outbox_pending, reconcile, replay_outbox
 from tracex_api.errors import ApiError
 from tracex_api.explanation_check import load_schema
 from tracex_api.routers import (
@@ -45,6 +45,7 @@ GATE_EXEMPT = {
     ("POST", "/auth/logout"),
 }
 RECONCILE_RETRY_SECONDS = 5
+OUTBOX_RETRY_SECONDS = 15
 
 
 def _engine_for(settings: Settings) -> EngineGateway:
@@ -55,35 +56,49 @@ def _engine_for(settings: Settings) -> EngineGateway:
     return EngineGateway.in_memory()
 
 
-def record_chain(state: AppState, ok: bool) -> None:
-    """Keep the latest verify result. The API serves only while the latest result is OK; the first
-    result that is not OK raises the alert once, and a later OK clears it."""
+def record_chain(state: AppState, ok: bool, result: audit.VerifyResult | None = None) -> bool:
+    """Keep the latest verify result and return whether the chain counts as OK. The API serves
+    only while it does; the first result that is not OK raises the alert once. A failure at a
+    known row is kept: a later pass clears it only when that pass walked the row, so a tail check
+    cannot reopen the API over a break earlier in the log."""
+    if not ok and result is not None and result.first_bad_seq is not None:
+        known = state.chain_break_seq
+        state.chain_break_seq = (
+            result.first_bad_seq if known is None else min(known, result.first_bad_seq)
+        )
+    elif ok and state.chain_break_seq is not None:
+        if result is None or result.scope_from <= state.chain_break_seq:
+            state.chain_break_seq = None
+        else:
+            ok = False
     was = state.chain_ok
     state.chain_ok = ok
     state.chain_checked_at = monotonic()
     if not ok and was is not False:
         state.alert("audit chain verify is BROKEN; the API answers 503 until a verify passes")
+    return ok
 
 
 def check_chain(state: AppState, *, anchor: bool = False) -> bool:
     """A fresh check now: the last 1000 rows plus the anchor must verify. Any exception counts as
     not OK. With `anchor`, a passing check also anchors the row it checked, under the same lock;
-    a failing or raising check never writes an anchor."""
+    a failing or raising check, or a pass that leaves an earlier break unresolved, never writes
+    an anchor."""
     with state.chain_lock:
         try:
             with connect(state.settings.database_url) as conn:
                 result = audit.verify_checked(conn, state.settings.audit_anchor_path, tail=1000)
-            record_chain(state, result.ok)
+            ok = record_chain(state, result.ok, result)
         except Exception:
             logger.exception("audit verify failed; treating the chain as BROKEN")
             record_chain(state, False)
             return False
-        if result.ok and anchor:
+        if ok and anchor:
             try:
                 audit.anchor_checked(state.settings.audit_anchor_path, result)
             except OSError:
                 logger.exception("anchor write failed")
-    return result.ok
+    return ok
 
 
 def chain_status(state: AppState) -> bool:
@@ -135,6 +150,21 @@ def _reconcile_loop(state: AppState, stop: threading.Event) -> None:
             stop.wait(RECONCILE_RETRY_SECONDS)
 
 
+def _outbox_loop(state: AppState, stop: threading.Event) -> None:
+    """For the life of the API, deliver committed decisions the engine has not acknowledged (a
+    graph outage ended, or a worker died mid-delivery), link by link in history order. Starts
+    after the startup sweep, which owns the first delivery attempt."""
+    while not stop.wait(OUTBOX_RETRY_SECONDS):
+        if not state.reconciled.is_set():
+            continue
+        try:
+            with connect(state.settings.database_url) as conn:
+                if outbox_pending(conn):
+                    replay_outbox(state, conn)
+        except Exception:
+            logger.exception("outbox retry failed; trying again")
+
+
 def _anchor_loop(state: AppState, stop: threading.Event) -> None:
     while not stop.wait(ANCHOR_INTERVAL_SECONDS):
         check_chain(state, anchor=True)
@@ -170,6 +200,8 @@ def create_app(
         thread.start()
         sweeper = threading.Thread(target=_reconcile_loop, args=(state, stop), daemon=True)
         sweeper.start()
+        retrier = threading.Thread(target=_outbox_loop, args=(state, stop), daemon=True)
+        retrier.start()
         try:
             yield
         finally:
