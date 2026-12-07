@@ -530,13 +530,42 @@
   cursor: pointer;
 }
 
+.tx-table__sort:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
 @media (max-width: 40em) {
-  .tx-table thead {
+  /* The header becomes a row of sort buttons, so sorting stays visible and reachable. */
+  .tx-table thead,
+  .tx-table thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    inline-size: 100%;
+  }
+
+  .tx-table thead tr {
+    padding-block: var(--space-2);
+  }
+
+  .tx-table th[data-sortable="true"] {
+    display: block;
+    inline-size: auto;
+    padding: 0;
+  }
+
+  .tx-table th:not([data-sortable="true"]) {
     position: absolute;
     inline-size: 0.0625rem;
     block-size: 0.0625rem;
     overflow: hidden;
     clip-path: inset(50%);
+  }
+
+  .tx-table .tx-mono {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .tx-table,

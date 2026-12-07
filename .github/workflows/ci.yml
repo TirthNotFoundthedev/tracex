@@ -127,7 +127,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run test --workspace e2e -- --project=officer --project=admin
+      - name: Browser walks
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ github.workspace }}/e2e/results.json
+          PLAYWRIGHT_HTML_OPEN: never
+        run: npm run test --workspace e2e -- --project=officer --project=admin --reporter=list,html,json
+      - name: A walk must not skip
+        run: |
+          node -e 'const s=require("./e2e/results.json").stats; console.log(s); if (s.skipped>0 || s.unexpected>0 || s.flaky>0 || s.expected===0) process.exit(1)'
       - name: Upload Playwright artifacts
         if: failure()
         uses: actions/upload-artifact@v4

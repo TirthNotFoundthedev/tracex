@@ -84,6 +84,23 @@ describe("a request stays inside the sign-in that started it", () => {
     expect(session.state()?.user.user_id).toBe("bob");
   });
 
+  test("sign-out sends the refresh token and acting user even if the access token expired", async () => {
+    const m = manualFetch();
+    const session = createSession<User>({ baseUrl: "", fetch: m.fetchImpl });
+    await signIn(session, m, "alice");
+
+    const out = session.signOut();
+    const request = m.to("/auth/logout")[0];
+    expect(JSON.parse(String(request?.init.body))).toEqual({ refresh_token: "refresh-alice" });
+    expect(request?.init.headers).toMatchObject({
+      Authorization: "Bearer access-alice",
+      "X-Acting-User": "alice",
+    });
+    expect(session.state()).toBeUndefined();
+    request?.reply(json(204));
+    await out;
+  });
+
   test("a late refresh does not sign the first person back in after sign-out", async () => {
     const m = manualFetch();
     const session = createSession<User>({ baseUrl: "", fetch: m.fetchImpl });

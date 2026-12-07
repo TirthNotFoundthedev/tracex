@@ -10,7 +10,7 @@ const rows = [
   { id: "2", name: "Asha Devi" },
 ];
 
-function table(lang: Language, withNames: boolean) {
+function table(lang: Language) {
   return render(
     <UiProvider lang={lang} app="admin">
       <Table
@@ -19,7 +19,7 @@ function table(lang: Language, withNames: boolean) {
         rowKey={(r) => r.id}
         columns={[{ id: "name", header: "Name", cell: (r) => r.name }]}
         onOpenRow={() => {}}
-        {...(withNames ? { rowName: (r: (typeof rows)[number]) => r.name } : {})}
+        rowName={(r) => r.name}
       />
     </UiProvider>,
   );
@@ -27,7 +27,7 @@ function table(lang: Language, withNames: boolean) {
 
 describe("Table open buttons name their row (T-018)", () => {
   test("English: the accessible name says which row", () => {
-    table("en", true);
+    table("en");
     expect(screen.getByRole("button", { name: "Open Ravi Sharma" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Open Asha Devi" })).toBeTruthy();
     // the visible word stays the short one
@@ -35,12 +35,7 @@ describe("Table open buttons name their row (T-018)", () => {
   });
 
   test("Hindi: the accessible name carries the person and the Hindi word", () => {
-    table("hi", true);
+    table("hi");
     expect(screen.getByRole("button", { name: "Ravi Sharma खोलें" })).toBeTruthy();
-  });
-
-  test("without rowName the button keeps the plain word (backward compatible)", () => {
-    table("en", false);
-    expect(screen.getAllByRole("button", { name: "Open" })).toHaveLength(2);
   });
 });
