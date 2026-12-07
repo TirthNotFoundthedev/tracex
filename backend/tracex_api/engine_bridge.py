@@ -204,9 +204,7 @@ def _facts(attributes: Sequence[tuple[str, Any]]) -> list[dict[str, str]]:
 def current_thresholds(conn: Conn) -> Thresholds:
     row = one(conn, "SELECT * FROM threshold_versions ORDER BY thresholds_version DESC LIMIT 1")
     row = need(row)
-    return Thresholds.validated(
-        int(row["high_min"]), int(row["medium_min"]), int(row["thresholds_version"])
-    )
+    return Thresholds.validated(row["high_min"], row["medium_min"], int(row["thresholds_version"]))
 
 
 def validate_thresholds(conn: Conn) -> Thresholds:
