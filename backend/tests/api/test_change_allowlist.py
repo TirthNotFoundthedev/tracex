@@ -149,8 +149,8 @@ def test_a_clean_proposal_is_stored_with_only_allowed_keys(world: World, name: s
         "USER_CREATE": {"username", "display_name", "role", "district_id", "coverage"},
         "USER_ROLE": {"role"},
         "USER_JURISDICTION": {"district_id", "coverage"},
-        "ASSIGNMENT_ADD": {"case_number"},
-        "ASSIGNMENT_REMOVE": {"case_number"},
+        "ASSIGNMENT_ADD": {"case_number", "case_district_id"},
+        "ASSIGNMENT_REMOVE": {"case_number", "case_district_id"},
         "THRESHOLDS": {"high_min", "medium_min"},
     }.get(kind, set())
     assert set(response.json()["new_value"]) <= allowed

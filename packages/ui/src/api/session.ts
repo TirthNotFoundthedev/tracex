@@ -185,12 +185,16 @@ export function createSession<U extends SessionUserBase>(options: SessionOptions
 
     async signOut() {
       const token = tokens?.access;
+      const refreshToken = tokens?.refresh;
+      const userId = current?.user.user_id;
       clear();
-      if (token) {
+      if (token && refreshToken) {
         await send<undefined>(fetchImpl, {
           method: "POST",
           url: buildUrl(options.baseUrl, "/auth/logout"),
           accessToken: token,
+          actingUser: userId,
+          body: { refresh_token: refreshToken },
         });
       }
     },

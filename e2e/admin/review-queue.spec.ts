@@ -5,8 +5,7 @@ import { getReviewQueue } from "../lib/data";
 import { en } from "../../apps/admin/src/i18n/en";
 import { en as uiEn } from "../../packages/ui/src/i18n/en";
 import { hi } from "../../apps/admin/src/i18n/hi";
-
-const adminURL = process.env.E2E_ADMIN_URL ?? "http://localhost:4174";
+import { adminOrigin } from "../lib/origins";
 
 async function openReviewQueue(
   page: Page,
@@ -26,8 +25,8 @@ test("T-010: the desktop review queue is compact and prioritized", async ({
   await openReviewQueue(page, { width: 1280, height: 800 });
   await expect(page.getByTestId("sort-line")).toHaveText(en["queue.sorted.strength.down"]);
 
-  const token = await getToken(request, baseURL ?? adminURL, "meena");
-  const queue = await getReviewQueue(request, baseURL ?? adminURL, token);
+  const token = await getToken(request, baseURL ?? adminOrigin, "meena");
+  const queue = await getReviewQueue(request, baseURL ?? adminOrigin, token);
   expect(queue.total).toBeGreaterThanOrEqual(6);
   expect(queue.items.length).toBeGreaterThanOrEqual(6);
   let previousScore = Number.POSITIVE_INFINITY;
@@ -201,16 +200,10 @@ test("T-007: confirming a link has a check step and can be undone with a reason"
   await signInAdmin(page, "meena");
   await expect(page.getByRole("heading", { name: en["queue.title"] })).toBeVisible();
 
-  const token = await getToken(request, baseURL ?? adminURL, "meena");
-  const queue = await getReviewQueue(request, baseURL ?? adminURL, token);
+  const token = await getToken(request, baseURL ?? adminOrigin, "meena");
+  const queue = await getReviewQueue(request, baseURL ?? adminOrigin, token);
   const link = queue.items.slice(0, 10).find((item) => item.allowed_actions.includes("CONFIRM"));
-  if (!link) {
-    test.fixme(
-      true,
-      "T-007 needs a seeded waiting link with a Confirm action; none was available.",
-    );
-    return;
-  }
+  if (!link) throw new Error("T-007 needs a seeded waiting link with a Confirm action");
 
   let confirmsSent = 0;
   page.on("request", (browserRequest) => {
@@ -234,7 +227,7 @@ test("T-007: confirming a link has a check step and can be undone with a reason"
   await page.getByRole("button", { name: uiEn["confirm.no"] }).click();
   await expect(page.getByRole("heading", { name: en["queue.confirm.title"] })).toHaveCount(0);
   expect(confirmsSent).toBe(0);
-  expect((await getReviewQueue(request, baseURL ?? adminURL, token)).items).toEqual(
+  expect((await getReviewQueue(request, baseURL ?? adminOrigin, token)).items).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ link_id: link.link_id, state: "SUGGESTED" }),
     ]),
@@ -249,7 +242,7 @@ test("T-007: confirming a link has a check step and can be undone with a reason"
   await page.getByRole("button", { name: en["queue.undo.yes"] }).click();
   await expect(page.getByText(en["queue.decided.undone"])).toBeVisible();
 
-  const undone = await getReviewQueue(request, baseURL ?? adminURL, token, "UNDONE");
+  const undone = await getReviewQueue(request, baseURL ?? adminOrigin, token, "UNDONE");
   expect(undone.items).toEqual(
     expect.arrayContaining([expect.objectContaining({ link_id: link.link_id, state: "UNDONE" })]),
   );

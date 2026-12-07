@@ -119,7 +119,7 @@ def test_after_b01_only_links_from_b02_are_skipped_and_the_b01_suggestion_is_sco
     b02 = {link["id"] for link in gt["expected_links"] if link["batch_min"] == "b02"}
     assert b02 <= set(reasons)
     assert all("b02" in reasons[i] for i in b02)
-    assert reasons["EL-FX13-Q1Q2"].startswith("harness HS-AC13")
+    assert "EL-FX13-Q1Q2" not in reasons  # scored as AUTO before its harness confirms it
     assert "EL-SF07-PER-B01" not in reasons
 
 
@@ -140,16 +140,15 @@ def test_harness_link_is_scored_once_the_harness_is_declared_applied(
     broken = copy.deepcopy(perfect)
     edge_of_link(broken, gt, "EL-FX13-Q1Q2")["band"] = "MEDIUM"
     report = score(gt, broken)
-    assert _wrong_kinds(report) == ["auto_band", "band"]
+    assert _wrong_kinds(report) == ["band"]  # the edge is CONFIRMED, so it is not an AUTO edge
     assert _failing_acs(report) == {"AC-13"}
 
 
-def test_confirmed_state_satisfies_an_auto_link_whose_harness_confirms_it(
+def test_a_link_its_harness_confirms_must_be_confirmed_once_the_harness_is_applied(
     gt: dict[str, Any], perfect: dict[str, Any]
 ) -> None:
-    result = copy.deepcopy(perfect)
-    edge_of_link(result, gt, "EL-FX13-Q1Q2")["state"] = "CONFIRMED"
-    assert score(gt, result)["ok"] is True
+    assert edge_of_link(perfect, gt, "EL-FX13-Q1Q2")["state"] == "CONFIRMED"
+    assert score(gt, perfect)["ok"] is True
     other = copy.deepcopy(perfect)
     edge_of_link(other, gt, "EL-FX01-PER")["state"] = "CONFIRMED"
     assert _wrong_kinds(score(gt, other)) == ["human_state", "state"]
@@ -164,7 +163,6 @@ def test_confirmed_state_is_accepted_only_when_the_applied_harness_confirms_that
         if step["action"] == "CONFIRM":
             step["action"] = "RERUN"
     result = copy.deepcopy(perfect)
-    edge_of_link(result, gt, "EL-FX13-Q1Q2")["state"] = "CONFIRMED"
     assert _wrong_kinds(score(changed, result)) == ["human_state", "state"]
     retargeted = copy.deepcopy(gt)
     for step in next(s for s in retargeted["scenarios"] if s["id"] == "HS-AC13")["steps"]:
