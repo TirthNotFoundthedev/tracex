@@ -6,6 +6,7 @@ import re
 import unicodedata
 import uuid
 from datetime import timedelta
+from decimal import Decimal
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query
@@ -22,6 +23,7 @@ from tracex_api.context import (
     authed_ctx,
     endpoint,
     iso,
+    load_principal,
 )
 from tracex_api.db import Row, many, need, one
 from tracex_api.errors import ApiError, invalid
@@ -33,6 +35,7 @@ from tracex_api.security import (
     setup_digest,
 )
 from tracex_api.views import as_uuid, page_slice
+from tracex_engine.scoring import Thresholds, ThresholdsError
 
 router = APIRouter()
 KINDS = (
@@ -47,6 +50,7 @@ KINDS = (
     "SETUP_REISSUE",
 )
 INTERNAL_KEYS = ("coverage_rows", "case_id")
+APPROVAL_LOCK_KEY = 0x74726163655F6368  # one advisory lock key for every change approval
 DISTRICT_ROLES = ("JUNIOR", "INVESTIGATOR", "SUPERVISOR")
 
 # Closed allow-lists (D51, D35): the stored, shown and applied value is built only from these keys.
@@ -69,8 +73,8 @@ NEW_VALUE_KEYS_BY_KIND: dict[str, frozenset[str]] = {
     # district role), and only there: see the boundary branch in propose_change.
     "USER_ROLE": frozenset({"role", "district_id", "coverage"}),
     "USER_JURISDICTION": frozenset({"district_id", "coverage"}),
-    "ASSIGNMENT_ADD": frozenset({"case_number"}),
-    "ASSIGNMENT_REMOVE": frozenset({"case_number"}),
+    "ASSIGNMENT_ADD": frozenset({"case_number", "district_id"}),
+    "ASSIGNMENT_REMOVE": frozenset({"case_number", "district_id"}),
     "THRESHOLDS": frozenset({"high_min", "medium_min"}),
     "SETUP_REISSUE": frozenset(),
 }
@@ -275,6 +279,32 @@ def change_out(ctx: Ctx, c: Row) -> dict[str, Any]:
         "proposed_at": iso(c["proposed_at"]),
         "decided_at": iso(c["decided_at"]),
     }
+
+
+def _assignment_case(ctx: Ctx, number: str, district: Any, subject: Row) -> Row:
+    """The one case an assignment names. A number is unique only within a district, so it must
+    resolve to exactly one case: by the named district, else the subject's own district, else
+    the only case with that number. More than one candidate is refused, never picked."""
+    if not number:
+        raise invalid("case_number", "invalid")
+    if district is not None:
+        named = as_uuid(str(district))
+        if named is None:
+            raise invalid("district_id", "invalid_uuid")
+        found = many(
+            ctx.conn,
+            "SELECT * FROM cases WHERE case_number = %s AND district_id = %s",
+            (number, named),
+        )
+    else:
+        found = many(ctx.conn, "SELECT * FROM cases WHERE case_number = %s", (number,))
+        own = [c for c in found if c["district_id"] == subject["district_id"]]
+        found = own or found
+    if not found:
+        raise invalid("case_number", "invalid")
+    if len(found) > 1:
+        raise invalid("case_number", "ambiguous")
+    return found[0]
 
 
 def _case_of(c: Row) -> str | None:
@@ -485,13 +515,7 @@ def propose_change(ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]:
         number = new.get("case_number")
         if not isinstance(number, str):
             raise invalid("case_number", "invalid")
-        case = one(
-            ctx.conn,
-            "SELECT * FROM cases WHERE case_number = %s ORDER BY (district_id = %s) DESC LIMIT 1",
-            (number, subject["district_id"]),
-        )
-        if not number or case is None:
-            raise invalid("case_number", "invalid")
+        case = _assignment_case(ctx, number, new.get("district_id"), subject)
         held = one(
             ctx.conn,
             "SELECT active FROM case_assignments WHERE case_id = %s AND user_id = %s",
@@ -499,21 +523,15 @@ def propose_change(ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]:
         )
         if (kind == "ASSIGNMENT_ADD") == bool(held and held["active"]):
             raise invalid("kind", "no_change")  # already assigned (ADD) or not assigned (REMOVE)
-        new = {"case_number": number, "case_id": str(case["id"])}
+        new = {
+            "case_number": number,
+            "case_id": str(case["id"]),
+            "case_district_id": str(case["district_id"]),
+        }
         districts = sorted({str(d) for d in (subject["district_id"], case["district_id"]) if d})
         needs_all = subject["role"] in ("ADMIN",) or _user_all_states(ctx, subject)
     else:
-        high, medium = new.get("high_min"), new.get("medium_min")
-        if (
-            not isinstance(high, int | float)
-            or not isinstance(medium, int | float)
-            or isinstance(high, bool)
-            or isinstance(medium, bool)
-            or not 70 <= high <= 100
-            or not 30 <= medium <= high - 10
-        ):
-            raise invalid("new_value", "out_of_range")
-        new = {"high_min": float(high), "medium_min": float(medium)}
+        new = _threshold_values(new)
         needs_all = True
     old = _current_value(ctx, kind, subject, new)
     _one_waiting(ctx, kind, subject, new)
@@ -598,6 +616,35 @@ def get_change(change_id: str, ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]
     return change_out(ctx, c)
 
 
+def _take_approval_turn(ctx: Ctx) -> None:
+    """Approvals take turns: the lock is held until this request commits, so the approver's own
+    standing, the subject's current scope, `old_value` and the remaining coverage are all checked
+    against what the previous approval left. Without it two seniors could each approve the
+    disabling of the other, both seeing the other as still active."""
+    ctx.conn.execute("SELECT pg_advisory_xact_lock(%s)", (APPROVAL_LOCK_KEY,))
+    me = one(ctx.conn, "SELECT * FROM users WHERE id = %s", (uuid.UUID(ctx.me.user_id),))
+    if me is None or not me["active"] or me["role"] != "SENIOR":
+        raise ctx.forbidden(None, None)
+    ctx.principal = load_principal(ctx, me, ctx.me.sid)
+
+
+def _threshold_values(new: dict[str, Any]) -> dict[str, float]:
+    high, medium = new.get("high_min"), new.get("medium_min")
+    if type(high) not in (int, float) or type(medium) not in (int, float):
+        raise invalid("new_value", "out_of_range")
+    high, medium = Decimal(str(high)), Decimal(str(medium))
+    if not high.is_finite() or not medium.is_finite():
+        raise invalid("new_value", "out_of_range")
+    try:
+        limits = Thresholds.validated(high, medium, 1)
+    except ThresholdsError:
+        raise invalid("new_value", "out_of_range") from None
+    tenth = Decimal("0.1")
+    if high != high.quantize(tenth) or medium != medium.quantize(tenth):
+        raise invalid("new_value", "out_of_range")
+    return {"high_min": float(limits.high_min), "medium_min": float(limits.medium_min)}
+
+
 def _decidable(ctx: Ctx, change_id: str) -> Row:
     c = _change(ctx, change_id)
     if c is None or not approver_sees(ctx, c):
@@ -676,6 +723,7 @@ def _close_holder_grants(ctx: Ctx, user_id: Any) -> None:
     audit_event="CHANGE_APPROVED",
 )
 def approve_change(change_id: str, ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]:
+    _take_approval_turn(ctx)
     c = _decidable(ctx, change_id)
     if c["state"] != "PENDING":
         raise ApiError("NOT_PENDING")
@@ -688,6 +736,8 @@ def approve_change(change_id: str, ctx: Ctx = Depends(authed_ctx)) -> dict[str, 
         raise invalid("change_hash", "invalid")
     if presented != bytes(c["change_hash"]).hex():
         raise ApiError("CHANGE_HASH_STALE")
+    if c["kind"] == "THRESHOLDS":
+        _threshold_values(c["new_value"])
     subject = (
         one(ctx.conn, "SELECT * FROM users WHERE id = %s", (c["subject_user_id"],))
         if c["subject_user_id"]
