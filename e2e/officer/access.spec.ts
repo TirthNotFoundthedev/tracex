@@ -3,10 +3,11 @@ import { expect, test } from "@playwright/test";
 import { signInAdmin, signInOfficer, getToken } from "../lib/auth";
 import { getCases } from "../lib/data";
 import { en as adminEn } from "../../apps/admin/src/i18n/en";
+import { adminOrigin, officerOrigin } from "../lib/origins";
 
 test("T-016: a cross-district case is not disclosed", async ({ page, request, baseURL }) => {
-  const jatinToken = await getToken(request, baseURL ?? "http://localhost:4173", "jatin");
-  const jatinCases = await getCases(request, baseURL ?? "http://localhost:4173", jatinToken);
+  const jatinToken = await getToken(request, baseURL ?? officerOrigin, "jatin");
+  const jatinCases = await getCases(request, baseURL ?? officerOrigin, jatinToken);
   const case201 = jatinCases.find((item) => item.case_number === "C-201");
   if (!case201) throw new Error("Seed case C-201 was not found");
   await page.goto(`/cases/${case201.case_id}`);
@@ -20,7 +21,7 @@ test("T-016: a cross-district case is not disclosed", async ({ page, request, ba
 });
 
 test("T-017: a junior officer is refused the admin app", async ({ page }) => {
-  await page.goto("http://localhost:4174");
+  await page.goto(adminOrigin);
   await signInAdmin(page, "asha");
   await expect(page.getByText(adminEn["shell.notForRole"])).toBeVisible();
 });

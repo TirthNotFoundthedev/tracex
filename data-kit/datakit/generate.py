@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
+import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -36,6 +38,15 @@ def prune_orphans(world: World) -> None:
     world.by_id = {e.gt_id: e for e in keep}
 
 
+def check_groups(world: World) -> None:
+    """Every group member must be a kept entity with at least one mention."""
+    for group in world.groups:
+        for member in group["members"]:
+            entity = world.by_id.get(member)
+            if entity is None or not entity.mentions:
+                raise ValueError(f"group {group['group_id']} names unresolved entity {member}")
+
+
 def build_world(tier: str, seed: int) -> World:
     if tier not in TIERS:
         raise ValueError(f"unknown tier {tier!r}")
@@ -46,6 +57,7 @@ def build_world(tier: str, seed: int) -> World:
     prune_orphans(world)
     build_noise(world, tier, seed, alloc)
     prune_orphans(world)
+    check_groups(world)
     return world
 
 
@@ -170,15 +182,43 @@ def _cases_csv(world: World, cases: list[Case]) -> str:
     return "\n".join(rows) + "\n"
 
 
+def _publish(staged: Path, out: Path) -> None:
+    """Replace `out` with the finished tree. An existing `out` must be empty or a tree this kit
+    wrote (it holds `manifest.json` and `SYNTHETIC.txt`): files of an earlier run never survive
+    beside a new manifest, and nothing else is ever deleted."""
+    if out.exists():
+        if not out.is_dir():
+            raise ValueError(f"{out} exists and is not a directory")
+        managed = (out / "manifest.json").is_file() and (out / "SYNTHETIC.txt").is_file()
+        if any(out.iterdir()) and not managed:
+            raise ValueError(f"{out} is not empty and is not a data-kit output tree")
+        shutil.rmtree(out)
+    staged.replace(out)
+
+
 def generate_kit(
     tier: str,
     seed: int,
     out: Path,
     batches: Sequence[str] = BATCH_ORDER,
 ) -> Path:
-    """Write one tier into `out`. Returns the path of manifest.json."""
+    """Write one tier into `out`. Returns the path of manifest.json.
+
+    The tree is built in a fresh directory next to `out` and published only when complete, so a
+    failed run leaves the old tree as it was and a rerun never mixes two datasets."""
     world = build_world(tier, seed)
-    out.mkdir(parents=True, exist_ok=True)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    staged = Path(tempfile.mkdtemp(prefix=f".{out.name}.", suffix=".tmp", dir=out.parent))
+    try:
+        _render_tree(world, tier, seed, staged, batches)
+        _publish(staged, out)
+    except BaseException:
+        shutil.rmtree(staged, ignore_errors=True)
+        raise
+    return out / "manifest.json"
+
+
+def _render_tree(world: World, tier: str, seed: int, out: Path, batches: Sequence[str]) -> None:
     cases = sorted(world.cases.values(), key=lambda c: case_sort_key(c.case_id))
     written: dict[str, bytes] = {}
     for case in cases:
@@ -206,9 +246,7 @@ def generate_kit(
             for rel, data in sorted(written.items())
         ],
     }
-    path = out / "manifest.json"
-    path.write_bytes(_dump(manifest).encode("utf-8"))
-    return path
+    (out / "manifest.json").write_bytes(_dump(manifest).encode("utf-8"))
 
 
 def seed_assignments(seed: int = DEFAULT_SEED) -> str:

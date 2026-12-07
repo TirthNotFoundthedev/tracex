@@ -104,7 +104,7 @@ def test_admin_and_senior_views_match_the_contract(world: World) -> None:
             f"/pending-changes/{proposed['change_id']}/approve",
             {"change_hash": proposed["change_hash"]},
         ),
-        "PendingChange",
+        "ApprovedChange",
     )
     assert approved["state"] == "APPROVED"
     _ok(api.get("meena", "/audit"), "AuditPage")

@@ -1,5 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
+import { adminOrigin, officerOrigin } from "./lib/origins";
+
 export default defineConfig({
   testDir: ".",
   fullyParallel: false,
@@ -20,7 +22,7 @@ export default defineConfig({
       testMatch: "officer/**/*.spec.ts",
       use: {
         ...devices["Desktop Chrome"],
-        baseURL: process.env.E2E_OFFICER_URL ?? "http://localhost:4173",
+        baseURL: officerOrigin,
       },
     },
     {
@@ -28,7 +30,7 @@ export default defineConfig({
       testMatch: "admin/**/*.spec.ts",
       use: {
         ...devices["Desktop Chrome"],
-        baseURL: process.env.E2E_ADMIN_URL ?? "http://localhost:4174",
+        baseURL: adminOrigin,
       },
     },
   ],

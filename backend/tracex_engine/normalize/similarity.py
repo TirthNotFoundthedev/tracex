@@ -2,7 +2,7 @@
 
     name_sim     = (mean ratio of matched token pairs) x |matched| / |tokens of the shorter name|
     completeness = 0.75 if the shorter name has one token, else 1.0
-    rarity       = 1.0 if any matched token is non-common, else 0.4
+    rarity       = 1.0 if any matched pair has two non-common tokens, else 0.4
 
 Two tokens match when they are equal, their phonetic keys are equal, or their ratio is at
 least 0.85. Names are the normalized (romanised, lowercase, honorifics dropped) forms produced
@@ -107,33 +107,37 @@ def _tokens_similarity(
 ) -> NameSimilarity:
     if not left or not right:
         return NO_SIMILARITY
-    options = []
+    options: list[tuple[Fraction, str, str, int, int]] = []
     for i, x in enumerate(left):
         for j, y in enumerate(right):
             score = token_match(x, y)
             if score is not None:
-                options.append((-score, x, y, i, j))
+                low, high = sorted((x, y))
+                options.append((-score, low, high, i, j))
     used_left: set[int] = set()
     used_right: set[int] = set()
-    matched: list[tuple[Fraction, str]] = []
-    for negative, x, _, i, j in sorted(options):
+    matched: list[tuple[Fraction, str, str]] = []
+    for negative, _, _, i, j in sorted(options):
         if i not in used_left and j not in used_right:
             used_left.add(i)
             used_right.add(j)
-            matched.append((-negative, x))
+            matched.append((-negative, left[i], right[j]))
     if not matched:
         return NO_SIMILARITY
     shorter = min(len(left), len(right))
-    mean = sum((score for score, _ in matched), Fraction(0)) / len(matched)
+    mean = sum((score for score, _, _ in matched), Fraction(0)) / len(matched)
     sim = mean * len(matched) / shorter
     name_sim = (Decimal(sim.numerator) / Decimal(sim.denominator)).quantize(
         TWO_PLACES, rounding=ROUND_HALF_UP
     )
     completeness = COMPLETENESS_ONE_TOKEN if shorter == 1 else Decimal(1)
-    # Rarity needs a non-common token matched by spelling, never one matched only by sound.
+    # Rarity needs a pair matched by spelling in which neither token is common: `sharma` matched
+    # to `sharman` is a common name, whichever record is on the left.
     rare = any(
-        score >= MATCH_RATIO and not token_is_common(token, frequent_keys)
-        for score, token in matched
+        score >= MATCH_RATIO
+        and not token_is_common(x, frequent_keys)
+        and not token_is_common(y, frequent_keys)
+        for score, x, y in matched
     )
     return NameSimilarity(name_sim, completeness, Decimal(1) if rare else RARITY_COMMON)
 
