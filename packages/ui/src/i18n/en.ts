@@ -184,7 +184,10 @@ export const en = {
   "graph.canvasLabel":
     "Network picture: {nodes} items and {links} links. Use Tab to move between items. Choose Show as list for a text version.",
   "graph.empty": "Nothing to show yet. Search for a person, phone number, account or vehicle.",
-  "graph.truncated": "Showing the 150 closest. Narrow the search to see others.",
+  "graph.truncated":
+    "There are more connections than can be shown. Narrow the search to see others.",
+  "graph.pictureCapped":
+    "The picture shows {shown} of {total} items. Choose Show as list to see all of them.",
   "graph.labelsHidden":
     "Some names are hidden so the picture stays readable ({count} hidden). Select a node to see its name, or show the list.",
   "graph.showList": "Show as list",

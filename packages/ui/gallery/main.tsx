@@ -554,6 +554,7 @@ function Gallery({
                       }))
                     }
                     onOpenRow={noop}
+                    rowName={(row) => row.a}
                     columns={[
                       { id: "case", header: c.cols[0], sortable: true, cell: (row) => row.a },
                       { id: "phone", header: c.cols[1], numeric: true, cell: (row) => row.b },
