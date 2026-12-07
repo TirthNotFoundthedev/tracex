@@ -349,18 +349,24 @@ def persist_result(ctx: "Ctx", result: RunResult, run_id: str) -> None:
         edge = edges[link_id]
         row = one(ctx.conn, "SELECT * FROM links WHERE link_id = %s", (uuid.UUID(link_id),))
         records = transitions.get(link_id, [])
-        for record in records:
-            if not _from_matches(row, record):
-                _reject_record(ctx, row, record)
-                break
+        broken = _broken_record(row, records)
+        if broken is not None:
+            _reject_record(ctx, row, broken)
         else:
             _apply_link(ctx, matcher, edge, row, records, maps, run_id)
 
 
-def _from_matches(row: Row | None, record: TransitionRecord) -> bool:
-    if record.from_state is None:
-        return row is None or row["state"] == "WITHDRAWN"
-    return row is not None and row["state"] == record.from_state.value
+def _broken_record(row: Row | None, records: Sequence[TransitionRecord]) -> TransitionRecord | None:
+    """The first record whose `from` state is not the state the one before it left: the stored
+    state for the first record, then each record's `to` state. One run can move a link twice
+    (AUTO to SUGGESTED, then withdrawn), so every record is checked against the one before it,
+    never all against the stored state."""
+    state = None if row is None or row["state"] == "WITHDRAWN" else row["state"]
+    for record in records:
+        if (record.from_state.value if record.from_state else None) != state:
+            return record
+        state = record.to_state.value if record.to_state else None
+    return None
 
 
 def _reject_record(ctx: "Ctx", row: Row | None, record: TransitionRecord) -> None:
@@ -428,7 +434,7 @@ def _apply_link(
     link_id = (records[0].link_id) if records else edge.link_id
     withdrawn = bool(records) and records[-1].to_state is None
     if withdrawn:
-        _withdraw(ctx, row, records[-1], run_id)
+        _withdraw(ctx, row, records, run_id)
         return
     if edge is None:
         return
@@ -477,19 +483,10 @@ def _apply_link(
             (*values, uuid.UUID(edge.link_id)),
         )
     for record in records:
-        ctx.conn.execute(
-            "INSERT INTO link_history (link_id, from_state, to_state, actor_kind, at, reason_code, "
-            "match_run_id) VALUES (%s, %s, %s, 'ENGINE', %s, %s, %s)",
-            (
-                uuid.UUID(link_id),
-                record.from_state.value if record.from_state else None,
-                record.to_state.value if record.to_state else None,
-                engine_time(record.at),
-                record.reason_code,
-                uuid.UUID(run_id),
-            ),
+        _insert_engine_history(ctx, uuid.UUID(link_id), record)
+        _audit_record(
+            ctx, record, edge, case_a, case_b, a, b, previous_version, record.match_run_id
         )
-        _audit_record(ctx, record, edge, case_a, case_b, a, b, previous_version, run_id)
     refresh_cited_lines(ctx, edge.link_id, payload, maps)
     close_grants_if_needed(ctx, edge.link_id, edge.state.value, case_a, case_b)
 
@@ -503,7 +500,7 @@ def _audit_record(
     a: Row,
     b: Row,
     previous_version: int | None,
-    run_id: str,
+    run_id: str | None,
 ) -> None:
     to, frm = record.to_state, record.from_state
     base: dict[str, Any] = {
@@ -524,10 +521,34 @@ def _audit_record(
             },
             **base,
         )
-    elif record.reason_code == "DEMOTED" and frm and to:
+    else:
+        _audit_step(
+            ctx, record, [case_a, case_b], previous_version, edge.thresholds_version, run_id
+        )
+
+
+def _audit_step(
+    ctx: "Ctx",
+    record: TransitionRecord,
+    refs: list[str],
+    previous_version: int | None,
+    version: int | None,
+    run_id: str | None,
+) -> None:
+    """LINK_DEMOTED or LINK_PROMOTED for one step, visible to the two cases in `refs`."""
+    to, frm = record.to_state, record.from_state
+    if not (frm and to):
+        return
+    base: dict[str, Any] = {
+        "actor": audit.SYSTEM,
+        "refs": refs,
+        "target_type": "LINK",
+        "target_id": record.link_id,
+    }
+    if record.reason_code == "DEMOTED":
         cause = (
             "THRESHOLDS_CHANGED"
-            if previous_version is not None and previous_version != edge.thresholds_version
+            if previous_version is not None and version is not None and previous_version != version
             else "EVIDENCE_LOST"
         )
         ctx.audit(
@@ -540,7 +561,7 @@ def _audit_record(
             },
             **base,
         )
-    elif record.reason_code == "PROMOTED" and frm and to:
+    elif record.reason_code == "PROMOTED":
         ctx.audit(
             "LINK_PROMOTED",
             detail={"run_id": run_id, "previous_state": frm.value, "new_state": to.value},
@@ -548,10 +569,45 @@ def _audit_record(
         )
 
 
-def _withdraw(ctx: "Ctx", row: Row | None, record: TransitionRecord, run_id: str) -> None:
+def _withdraw(ctx: "Ctx", row: Row | None, records: list[TransitionRecord], run_id: str) -> None:
+    """A link the run ended by withdrawing. Steps before the withdrawal (AUTO to SUGGESTED, then
+    gone) are written and audited too, so the history shows why it fell; the grants close once,
+    at the withdrawal."""
     if row is None or row["state"] == "WITHDRAWN":
         return
-    mark_withdrawn(ctx, row, run_id, engine_time(record.at))
+    run = one(ctx.conn, "SELECT thresholds_version FROM match_runs WHERE id = %s", (run_id,))
+    version = run["thresholds_version"] if run else None
+    for record in records[:-1]:
+        _insert_engine_history(ctx, row["link_id"], record)
+        _audit_step(
+            ctx,
+            record,
+            [str(row["case_a_id"]), str(row["case_b_id"])],
+            row["thresholds_version"],
+            version,
+            record.match_run_id,
+        )
+    last = records[-1]
+    before = {**row, "state": last.from_state.value if last.from_state else row["state"]}
+    mark_withdrawn(ctx, before, last.match_run_id, engine_time(last.at))
+
+
+def _insert_engine_history(ctx: "Ctx", link_id: uuid.UUID, record: TransitionRecord) -> None:
+    """The step is attributed to the run named on the record, or to none when that is unknown:
+    the audit log is append-only, so a guess would stay wrong for good."""
+    run_id = record.match_run_id
+    ctx.conn.execute(
+        "INSERT INTO link_history (link_id, from_state, to_state, actor_kind, at, reason_code, "
+        "match_run_id) VALUES (%s, %s, %s, 'ENGINE', %s, %s, %s)",
+        (
+            link_id,
+            record.from_state.value if record.from_state else None,
+            record.to_state.value if record.to_state else None,
+            engine_time(record.at),
+            record.reason_code,
+            uuid.UUID(run_id) if run_id else None,
+        ),
+    )
 
 
 def mark_withdrawn(ctx: "Ctx", row: Row, run_id: str | None, at: datetime) -> None:
@@ -792,7 +848,14 @@ def reconcile(ctx: "Ctx") -> dict[str, int]:
     """Startup sweep (architecture section 2, Reconciliation). Returns counts for the log."""
     engine = ctx.state.engine
     conn = ctx.conn
-    counts = {"reverted": 0, "withdrawn": 0, "replayed": 0, "imported": 0, "interrupted": 0}
+    counts = {
+        "reverted": 0,
+        "withdrawn": 0,
+        "replayed": 0,
+        "imported": 0,
+        "recovered": 0,
+        "interrupted": 0,
+    }
     if not ctx.state.stale_runs_handled:
         # Only the first sweep after process start: a RUNNING run seen later is a live one.
         counts["interrupted"] = interrupt_stale_runs(ctx)
@@ -805,6 +868,7 @@ def reconcile(ctx: "Ctx") -> dict[str, int]:
         str(r["decision_id"]) for r in many(conn, "SELECT decision_id FROM decision_outbox")
     }
     seen_ids: set[str] = set()
+    live_run = run_in_progress(conn)  # a live run is writing edges: recovery must not touch them
     for edge in engine.links.edges():
         seen_ids.add(edge.link_id)
         row = one(conn, "SELECT * FROM links WHERE link_id = %s", (uuid.UUID(edge.link_id),))
@@ -833,6 +897,8 @@ def reconcile(ctx: "Ctx") -> dict[str, int]:
             )
             ctx.state.alert(f"edge {edge.link_id} carried a decision that is not in the outbox")
             counts["reverted"] += 1
+        elif not live_run:
+            counts["recovered"] += recover_edge(ctx, edge, row)
     live = many(conn, "SELECT * FROM links WHERE state <> 'WITHDRAWN'")
     if live and not seen_ids:
         # An empty store beside live links means the store was lost, not that every link is
@@ -860,10 +926,98 @@ def reconcile(ctx: "Ctx") -> dict[str, int]:
     return counts
 
 
-def import_edge(ctx: "Ctx", edge: Any) -> int:
-    """An edge written by a run whose records never reached Postgres: stub the run row if it is
-    missing and write the link, history and audit row from the engine's edge."""
-    conn = ctx.conn
+def recover_edge(ctx: "Ctx", edge: Any, row: Row) -> int:
+    """Engine changes to a link Postgres already has that never reached Postgres (the process
+    died, or persisting failed, after the run wrote the edge). Missing engine steps and a stale
+    score or run id are written through the normal persist path, with history, audit, cited
+    lines and grant closure. A step that does not follow the stored state is a human decision the
+    engine has not seen: Postgres wins and the edge is put back, then the score and run id are
+    brought up to date in a second pass. Returns 1 when it acted."""
+    acted = 0
+    for _ in range(2):
+        missing, stale = _unpersisted(ctx, edge, row)
+        if not missing and not stale:
+            break
+        _ensure_run_row(ctx.conn, edge)
+        result = RunResult(run=None, transitions=missing, updated_link_ids=(edge.link_id,))  # type: ignore[arg-type]
+        persist_result(ctx, result, edge.match_run_id)
+        acted = 1
+        fresh = one(ctx.conn, "SELECT * FROM links WHERE link_id = %s", (row["link_id"],))
+        current = ctx.state.engine.links.get(edge.link_id)
+        if fresh is None or current is None:
+            break
+        row, edge = fresh, current
+    return acted
+
+
+def _unpersisted(ctx: "Ctx", edge: Any, row: Row) -> tuple[tuple[TransitionRecord, ...], bool]:
+    """The engine steps Postgres lacks, and whether its score, thresholds or run id lag."""
+    stored = {
+        (h["from_state"], h["to_state"], engine_iso(h["at"]))
+        for h in many(
+            ctx.conn,
+            "SELECT from_state, to_state, at FROM link_history "
+            "WHERE link_id = %s AND actor_kind = 'ENGINE'",
+            (row["link_id"],),
+        )
+    }
+    steps = [
+        h
+        for h in edge.history
+        if h.actor == "engine"
+        and (
+            h.from_state.value if h.from_state else None,
+            h.to_state.value if h.to_state else None,
+            engine_iso(engine_time(h.at)),
+        )
+        not in stored
+    ]
+    # Postgres has no engine history for this link at all (a seed, an import, a link from before
+    # history was kept): its creation step and old steps are not "lost", Postgres simply never
+    # recorded them. Writing them back would look like a divergence and revert a good edge, so
+    # only the score and run id are brought up to date. Otherwise the link row already exists,
+    # so its creation step is never missing.
+    steps = [h for h in steps if h.from_state is not None] if stored else []
+    missing = tuple(
+        TransitionRecord(
+            edge.link_id,
+            h.from_state,
+            h.to_state,
+            "engine",
+            _run_of_step(ctx, edge, h),
+            None,
+            h.reason_code,
+            h.at,
+        )  # fmt: skip
+        for h in steps
+    )
+    stale = edge.state.value == row["state"] and (
+        str(row["match_run_id"]) != edge.match_run_id
+        or _dec(row["score"]) != _dec(edge.score)
+        or row["thresholds_version"] != edge.thresholds_version
+    )
+    return missing, stale
+
+
+def _run_of_step(ctx: "Ctx", edge: Any, step: Any) -> str | None:
+    """The run that made one engine step, for the history and audit rows of a recovered link.
+    The engine keeps no run id per step, so: the step made at the edge's last update belongs to
+    the edge's run; any other step belongs to the one finished run whose time span holds it; if
+    that is not exactly one run, none (a null is honest, a wrong run id would stay in an
+    append-only log)."""
+    if step.at == edge.updated_at:
+        return str(edge.match_run_id)
+    at = engine_time(step.at)
+    runs = many(
+        ctx.conn,
+        "SELECT id FROM match_runs WHERE error_code IS DISTINCT FROM 'RECONCILED' "
+        "AND started_at <= %s AND finished_at >= %s",
+        (at, at),
+    )
+    return str(runs[0]["id"]) if len(runs) == 1 else None
+
+
+def _ensure_run_row(conn: Conn, edge: Any) -> None:
     run_id = uuid.UUID(edge.match_run_id)
     if one(conn, "SELECT 1 AS x FROM match_runs WHERE id = %s", (run_id,)) is None:
         conn.execute(
@@ -878,6 +1032,13 @@ def import_edge(ctx: "Ctx", edge: Any) -> int:
                 edge.thresholds_version,
             ),
         )
+
+
+def import_edge(ctx: "Ctx", edge: Any) -> int:
+    """An edge written by a run whose records never reached Postgres: stub the run row if it is
+    missing and write the link, history and audit row from the engine's edge."""
+    conn = ctx.conn
+    _ensure_run_row(conn, edge)
     maps = LinkMaps.load(conn, set(edge.pair), {edge.case_a, edge.case_b})
     if edge.entity_a_id not in maps.entities or edge.entity_b_id not in maps.entities:
         ctx.state.alert(f"edge {edge.link_id} names an entity the API does not know")
