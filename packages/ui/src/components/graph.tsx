@@ -7,6 +7,7 @@ import { useUi } from "./context";
 import { Message } from "./feedback";
 import { Icon, type IconName } from "./Icon";
 import {
+  DENSE_NODE_COUNT,
   labelBox,
   labelHalfWidth,
   placeEdgeWords,
@@ -16,6 +17,7 @@ import {
 import {
   GRAPH_NODE_TYPES,
   layoutGraph,
+  settledHeight,
   type GraphEdge,
   type GraphNode,
   type GraphNodeType,
@@ -166,12 +168,19 @@ function GraphCanvasInner({
     onViewChange?.(next);
   };
 
+  // The picture holds at most GRAPH_NODE_CAP nodes. The list always holds every node and link
+  // that was supplied, so nothing the caller sent is lost from the text view.
   const capped = allNodes.length > GRAPH_NODE_CAP;
   const nodes = useMemo(() => allNodes.slice(0, GRAPH_NODE_CAP), [allNodes]);
   const edges = useMemo(() => {
     const ids = new Set(nodes.map((n) => n.id));
     return allEdges.filter((e) => ids.has(e.from) && ids.has(e.to));
   }, [allEdges, nodes]);
+  const allById = useMemo(() => new Map(allNodes.map((n) => [n.id, n])), [allNodes]);
+  const listEdges = useMemo(
+    () => allEdges.filter((e) => allById.has(e.from) && allById.has(e.to)),
+    [allEdges, allById],
+  );
 
   const wrapRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(DEFAULT_WIDTH);
@@ -186,24 +195,26 @@ function GraphCanvasInner({
     return () => observer.disconnect();
   }, [view]);
 
-  const height = pictureHeight(width, nodes.length);
-  const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
+  const roomyHeight = pictureHeight(width, nodes.length);
+  const byId = allById;
+  /** The one label the viewer sees: width, collision and drawing all use it. */
   const labelText = (node: GraphNode): string =>
     node.restricted === true ? t("restricted.title") : node.label;
   const positions = useMemo(
     () =>
-      layoutGraph(nodes, edges, width, height, (id) => {
+      layoutGraph(nodes, edges, width, roomyHeight, (id) => {
         const node = byId.get(id);
-        return node
-          ? labelHalfWidth(node.restricted === true ? t("restricted.title") : node.label)
-          : 0;
+        return node ? labelHalfWidth(labelText(node)) : 0;
       }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- t only changes with the language
-    [nodes, edges, width, height, byId, lang],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- labelText only changes with the language
+    [nodes, edges, width, roomyHeight, byId, lang],
   );
+  // A crowded picture is sized from where its nodes settled; a small one keeps its fixed height.
+  const height = nodes.length > DENSE_NODE_COUNT ? settledHeight(positions) : roomyHeight;
   const shownLabels = useMemo(
-    () => visibleLabels(nodes, edges, positions, selectedId),
-    [nodes, edges, positions, selectedId],
+    () => visibleLabels(nodes, edges, positions, selectedId, labelText),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- labelText only changes with the language
+    [nodes, edges, positions, selectedId, lang],
   );
   const [focusedId, setFocusedId] = useState<string | undefined>();
   const edgeWordOf = (edge: GraphEdge): string =>
@@ -211,8 +222,8 @@ function GraphCanvasInner({
       ? ""
       : t(edge.strength === "strong" ? "graph.edge.strongShort" : "graph.edge.possibleShort");
   const edgeWords = useMemo(
-    () => placeEdgeWords(edges, nodes, positions, shownLabels, edgeWordOf),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- edgeWordOf depends only on the language
+    () => placeEdgeWords(edges, nodes, positions, shownLabels, edgeWordOf, labelText),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- edgeWordOf and labelText depend only on the language
     [edges, nodes, positions, shownLabels, lang],
   );
   const hiddenLabelCount = nodes.length - shownLabels.size;
@@ -273,6 +284,12 @@ function GraphCanvasInner({
 
   const nameOf = (node: GraphNode | undefined): string =>
     !node || node.restricted === true ? t("restricted.title") : node.label;
+  const isIdentifier = (node: GraphNode): boolean =>
+    node.restricted !== true && node.type !== "person" && node.type !== "org";
+  const pictureNotice =
+    capped && view === "picture"
+      ? t("graph.pictureCapped", { shown: nodes.length, total: allNodes.length })
+      : null;
   const typeWordOf = (node: GraphNode | undefined): string =>
     !node || node.restricted === true ? t("restricted.title") : t(`item.${node.type}`);
   const strengthWords = (s: Strength) =>
@@ -331,7 +348,8 @@ function GraphCanvasInner({
         ) : null}
       </div>
 
-      {truncated || capped ? <Message kind="info">{t("graph.truncated")}</Message> : null}
+      {truncated ? <Message kind="info">{t("graph.truncated")}</Message> : null}
+      {pictureNotice ? <Message kind="info">{pictureNotice}</Message> : null}
 
       {view === "picture" && hiddenLabelCount > 0 ? (
         <Message kind="info">{t("graph.labelsHidden", { count: hiddenLabelCount })}</Message>
@@ -343,22 +361,23 @@ function GraphCanvasInner({
         <div className="tx-graph__lists">
           <Table
             caption={t("graph.nodesCaption")}
-            rows={nodes}
+            rows={allNodes}
             rowKey={(n) => n.id}
             onOpenRow={(n) => onSelect(n.id)}
+            rowName={(n) => nameOf(n)}
             columns={[
               { id: "type", header: t("graph.col.type"), cell: (n) => typeWordOf(n) },
               {
                 id: "name",
                 header: t("graph.col.name"),
                 cell: (n) =>
-                  n.restricted === true ? nameOf(n) : <span className="tx-mono">{n.label}</span>,
+                  isIdentifier(n) ? <span className="tx-mono">{nameOf(n)}</span> : nameOf(n),
               },
             ]}
           />
           <Table
             caption={t("graph.linksCaption")}
-            rows={edges}
+            rows={listEdges}
             rowKey={(e) => e.id}
             columns={[
               { id: "from", header: t("graph.col.from"), cell: (e) => nameOf(byId.get(e.from)) },
