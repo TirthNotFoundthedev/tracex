@@ -24,20 +24,24 @@ from tracex_api.engine_bridge import (
     DOC_TYPES,
     current_thresholds,
     doc_type_of,
+    hold_published_graphs,
     ingest_case,
     lock_admission,
     outbox_pending,
     own_run,
     persist_result,
+    publishing,
     release_run,
     replay_outbox,
     run_in_progress,
+    unreadable_files,
     validate_thresholds,
 )
 from tracex_api.errors import ApiError, invalid
 from tracex_api.policy import ROLES, can_read_user
 from tracex_api.routers.auth import user_out
 from tracex_api.views import as_uuid, page_slice
+from tracex_engine.graph import EntityIdConflict
 from tracex_engine.matching import ThresholdsError
 from tracex_engine.scoring import RULESET_VERSION, Thresholds
 
@@ -69,41 +73,94 @@ def _engine_case_id(code: int, serial: int) -> str:
 
 
 def _process_batches(state: AppState, case_id: str, payloads: list[tuple[str, str, bytes]]) -> None:
-    """After the response: read each file into documents and lines, then ingest the case."""
+    """After the response: read each file into documents and lines, then publish the case.
+
+    A batch is DONE only once its case graph and entity mirror are published together, so
+    nothing that looks ready can be missing from the graph.
+    """
     with connect(state.settings.database_url) as conn:
-        done = 0
+        stored: list[tuple[uuid.UUID, str]] = []
         for batch_id, file_name, data in payloads:
             key = uuid.UUID(batch_id)
             conn.execute("UPDATE upload_batches SET status = 'READING' WHERE id = %s", (key,))
             conn.commit()
             code = _store_document(state, conn, case_id, key, file_name, data)
             if code is None:
-                conn.execute(
-                    "UPDATE upload_batches SET status = 'DONE', document_count = 1 WHERE id = %s",
-                    (key,),
-                )
-                done += 1
+                stored.append((key, file_name))
             else:
                 conn.execute(
                     "UPDATE upload_batches SET status = 'FAILED', error_code = %s WHERE id = %s",
                     (code, key),
                 )
             conn.commit()
-        if done:
-            case = one(conn, "SELECT * FROM cases WHERE id = %s", (uuid.UUID(case_id),))
-            case = need(case)
-            try:
-                ingest_case(conn, state.engine, case)
-                conn.commit()
-            except Exception:
-                conn.rollback()
-                logger.exception("case ingest failed")
-                conn.execute(
-                    "UPDATE upload_batches SET status = 'FAILED', error_code = 'INGEST_ERROR' "
-                    "WHERE case_id = %s AND status = 'DONE'",
-                    (uuid.UUID(case_id),),
-                )
-                conn.commit()
+        if stored:
+            _publish_case(state, conn, case_id, stored)
+
+
+def _publish_case(
+    state: AppState, conn: Any, case_id: str, stored: list[tuple[uuid.UUID, str]]
+) -> None:
+    """Publish the case under the publish lock: mirror commit, graph write, then DONE.
+
+    The case is built from every READING batch that has a document, not only this upload's:
+    one left READING by an earlier failure after the mirror commit is finished here. A failure
+    before the mirror commit fails only this upload's batches (`stored`); a stale READING
+    batch keeps its document, so the graph never loses a mention it holds. After the commit
+    nothing is failed: the batches stay READING and the next upload repeats the write.
+    """
+    case = need(one(conn, "SELECT * FROM cases WHERE id = %s", (uuid.UUID(case_id),)))
+    mirrored = False
+
+    def committed() -> None:
+        nonlocal mirrored
+        mirrored = True
+
+    with publishing(conn):
+        try:
+            pending = _reading_batches(conn, case_id)
+            records = ingest_case(conn, state.engine, case, committed)
+            names = {name for _, name in pending}
+            unreadable = unreadable_files(records) & names
+            readable = [key for key, name in pending if name not in unreadable]
+            conn.execute(
+                "UPDATE upload_batches SET status = 'DONE', document_count = 1 WHERE id = ANY(%s)",
+                (readable,),
+            )
+            _fail_batches(
+                conn, [key for key, name in pending if name in unreadable], "UNREADABLE_FILE"
+            )
+            conn.commit()
+        except Exception as error:
+            conn.rollback()
+            logger.exception("case ingest failed")
+            if mirrored:
+                return
+            code = "ENTITY_ID_CONFLICT" if isinstance(error, EntityIdConflict) else "INGEST_ERROR"
+            _fail_batches(conn, [key for key, _ in stored], code)
+            conn.commit()
+
+
+def _reading_batches(conn: Any, case_id: str) -> list[tuple[uuid.UUID, str]]:
+    rows = many(
+        conn,
+        "SELECT b.id, d.file_name FROM upload_batches b JOIN documents d ON d.batch_id = b.id "
+        "WHERE d.case_id = %s AND b.status = 'READING'",
+        (uuid.UUID(case_id),),
+    )
+    return [(r["id"], r["file_name"]) for r in rows]
+
+
+def _fail_batches(conn: Any, keys: list[uuid.UUID], error_code: str) -> None:
+    """Mark these batches FAILED; `case_files` then leaves their documents out of the case.
+
+    Only the batches named here change: earlier DONE batches of the case stay DONE.
+    """
+    if not keys:
+        return
+    conn.execute(
+        "UPDATE upload_batches SET status = 'FAILED', error_code = %s WHERE id = ANY(%s)",
+        (error_code, keys),
+    )
 
 
 def _store_document(
@@ -117,9 +174,12 @@ def _store_document(
         text = data.decode("utf-8")
     except UnicodeDecodeError:
         return "NOT_UTF8"
+    # Held until the caller's commit, so two uploads of one name cannot both pass the check.
+    conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"documents:{case_id}",))
     existing = one(
         conn,
-        "SELECT 1 AS x FROM documents WHERE case_id = %s AND file_name = %s",
+        "SELECT 1 AS x FROM documents d JOIN upload_batches b ON b.id = d.batch_id "
+        "WHERE d.case_id = %s AND d.file_name = %s AND b.status <> 'FAILED'",
         (uuid.UUID(case_id), file_name),
     )
     if existing:
@@ -278,6 +338,9 @@ def start_run(ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]:
         if not isinstance(ids, list) or not all(isinstance(i, str) and as_uuid(i) for i in ids):
             raise invalid("batch_ids", "invalid_uuid")
         batch_ids = ids
+    hold_published_graphs(ctx.conn)
+    if run_in_progress(ctx.conn):
+        raise ApiError("RUN_IN_PROGRESS")
     if outbox_pending(ctx.conn):
         replay_outbox(ctx.state, ctx.conn)  # commits, so it runs before the admission lock
     lock_admission(ctx.conn)
@@ -295,6 +358,8 @@ def start_run(ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]:
         )
         if len(rows) != len(set(batch_ids)):
             raise invalid("batch_ids", "unknown_batch")
+        if any(b["status"] != "DONE" for b in rows):
+            raise invalid("batch_ids", "not_ready")
     else:
         rows = many(
             ctx.conn,

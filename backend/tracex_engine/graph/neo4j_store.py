@@ -12,6 +12,7 @@ from typing import LiteralString
 
 from neo4j import Driver, GraphDatabase, ManagedTransaction
 
+from tracex_engine.graph.identity import PublishedIds
 from tracex_engine.graph.model import (
     AttrValue,
     CaseDistrict,
@@ -138,8 +139,26 @@ class Neo4jCaseGraphStore:
         return tuple(sorted(found, key=lambda e: entity_sort_key(e.entity_id)))
 
 
+def _published(tx: ManagedTransaction, case_id: str) -> PublishedIds:
+    owner: dict[str, str] = {}
+    names: dict[str, tuple[str, str]] = {}
+    rows = tx.run(
+        "MATCH (e:Entity {case_id: $case_id}) OPTIONAL MATCH (e)-[:HAS_MENTION]->(m:Mention) "
+        "RETURN e.entity_id AS entity_id, e.type AS type, e.normalized AS normalized, "
+        "m.mention_id AS mention_id",
+        case_id=case_id,
+    )
+    for row in rows:
+        names[row["entity_id"]] = (row["type"], row["normalized"])
+        if row["mention_id"] is not None:
+            owner[row["mention_id"]] = row["entity_id"]
+    return PublishedIds(owner, names)
+
+
 def _write(tx: ManagedTransaction, graph: CaseGraph) -> None:
     district = graph.district
+    # The MERGE takes the case node's write lock, so two writers of one case take turns
+    # and the check below reads what the previous writer left.
     tx.run(
         "MERGE (c:Case {case_id: $case_id}) SET c.district = $normalized, "
         "c.district_display = $display, c.district_file = $file, c.district_line = $line",
@@ -149,6 +168,7 @@ def _write(tx: ManagedTransaction, graph: CaseGraph) -> None:
         file=district.file if district else None,
         line=district.line if district else None,
     ).consume()
+    _published(tx, graph.case_id).check_append(graph)
     for type_ in EntityType:
         rows = [
             {"entity_id": e.entity_id, "props": _entity_props(e)}
