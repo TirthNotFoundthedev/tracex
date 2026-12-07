@@ -15,11 +15,12 @@ family phone flagged in one case counts for less in every case.
 
 from collections import defaultdict
 from decimal import Decimal
+from math import ceil
 
 from tracex_engine.graph import EntityType
 from tracex_engine.matching.corpus import Corpus
 from tracex_engine.matching.names import is_placeholder
-from tracex_engine.normalize.phonetic import ratio
+from tracex_engine.normalize.phonetic import phonetic_key, ratio
 from tracex_engine.normalize.similarity import (
     MATCH_RATIO,
     name_similarity,
@@ -34,9 +35,37 @@ SHARING_CODES = frozenset({"OWNS", "REGISTERED_TO"})
 
 ValueKey = tuple[EntityType, str]
 
+# A name token is corpus-frequent when at least this many person entities, and at least
+# FREQUENT_SHARE of all of them, have a name with the same sound (spec section 2).
+FREQUENT_MIN_ENTITIES = 20
+FREQUENT_SHARE = Decimal("0.01")
+
+
+def _person_names(corpus: Corpus, entity_id: str) -> list[str]:
+    return sorted(n for n in corpus.names(entity_id) if not is_placeholder(n))
+
+
+def frequent_keys(corpus: Corpus) -> frozenset[str]:
+    """Phonetic keys that sound like a name in at least 1% of person entities (and 20 of them).
+
+    Computed once per run and handed to every name comparison (blocking, similarity, the
+    MULTI_USER flag, owner agreement), so all of them call the same tokens common."""
+    persons = [p for p in corpus.of_type(EntityType.PERSON) if _person_names(corpus, p.entity_id)]
+    counts: dict[str, int] = defaultdict(int)
+    for person in persons:
+        keys = {
+            phonetic_key(t) for n in _person_names(corpus, person.entity_id) for t in name_tokens(n)
+        }
+        for key in keys:
+            if len(key) >= 2:
+                counts[key] += 1
+    needed = max(FREQUENT_MIN_ENTITIES, ceil(Decimal(len(persons)) * FREQUENT_SHARE))
+    return frozenset(k for k, n in counts.items() if n >= needed)
+
 
 def identifier_flags(
-    corpus: Corpus, confirmed_person_pairs: frozenset[frozenset[str]] = frozenset()
+    corpus: Corpus,
+    confirmed_person_pairs: frozenset[frozenset[str]] = frozenset(),
 ) -> dict[ValueKey, frozenset[str]]:
     """Flags per identifier value; values without a flag are absent."""
     flags: dict[ValueKey, set[str]] = defaultdict(set)
