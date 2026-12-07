@@ -94,6 +94,8 @@ class AppState:
     live_runs_skipped: int = 0  # RUNNING runs the last interrupt_stale_runs left to their owner
     chain_ok: bool | None = None  # latest audit verify; None until the first one ran
     chain_checked_at: float = 0.0
+    # First bad row of a failure not yet cleared: only a passing verify that covers it clears it.
+    chain_break_seq: int | None = None
     chain_lock: threading.Lock = field(default_factory=threading.Lock)
 
     def now(self) -> datetime:
