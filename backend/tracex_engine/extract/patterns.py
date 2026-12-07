@@ -165,7 +165,7 @@ AGE = re.compile(
 )
 DOB = re.compile(
     r"(?:(?i:(?<![A-Za-z])(?:dob|d\.o\.b\.?|date\s+of\s+birth|born\s+on|janm\s+tithi))|जन्म\s+तिथि)"
-    rf"\s*:?\s*(?P<date>{DATE_PATTERN})"
+    rf"\s*:?\s*(?P<date>{DATE_PATTERN})(?![A-Za-z0-9])"
 )
 GENDER = re.compile(
     r"(?i:(?<![A-Za-z])(?P<en>male|female)(?![A-Za-z]))|(?P<hi>पुरुष|महिला)"
@@ -187,7 +187,7 @@ ACCOUNT = re.compile(
     r"(?P<acc>\d{4,}(?:[ -]\d{2,}){0,4})(?!\d)"
 )
 IFSC_AFTER = re.compile(
-    r"\s*[,(]?\s*(?i:ifsc)\s*[:-]?\s*(?P<code>[A-Za-z]{4}0[A-Za-z0-9]{6})(?:\s*\))?"
+    r"\s*[,(]?\s*(?i:ifsc)\s*[:-]?\s*(?P<code>[A-Za-z]{4}0[A-Za-z0-9]{6})(?![A-Za-z0-9])(?:\s*\))?"
 )
 PHONE = re.compile(r"(?<![\d@.\w])(?:\+?91[ -]?|0)?[6-9]\d{4}[ -]?\d{5}(?![\d\w@])")
 VEHICLE = re.compile(
@@ -267,6 +267,18 @@ APPOSITION_GAP = re.compile(
     + r")*\s*$",
     re.IGNORECASE,
 )
+# What may sit between a person phrase and a fact about them (age, DOB, gender, locality), the
+# identifiers and the person's earlier facts cut out: separators, `is`, and ownership cues.
+FACT_GAP = re.compile(
+    r"^(?:[\s,;:()\-]+|"
+    + _WORD_EDGE_LEFT
+    + r"(?:is|are|was|his|her|है)"
+    + _WORD_EDGE_RIGHT
+    + "|"
+    + _CUE_PHRASE
+    + r")*$",
+    re.IGNORECASE,
+)
 # Pattern D: `His number is <identifier>` from the start of the sentence.
 HIS_GAP = re.compile(
     r"^\s*(?:his|her)\s+(?:" + _CUE_PHRASE + r")+(?:(?:is|are|was)\s+)?$", re.IGNORECASE
@@ -284,7 +296,7 @@ KA_TAIL = re.compile(
 USED_GAP = re.compile(
     r"^\s*,?\s*(?:(?:is|are|was|being|is\s+being|are\s+being)\s*)?$", re.IGNORECASE
 )
-USED_TAIL = re.compile(r"^\s*$|^\s*,?\s*(?:and|aur|&|or)(?![A-Za-z]).*$", re.IGNORECASE | re.DOTALL)
+USED_TAIL = re.compile(r"^\s*$")
 DEV_USED_TAIL = re.compile(r"^\s*(?:(?:किया\s+(?:जाता|जाती|गया)|होता|होती)\s*)?(?:है|हैं)?\s*$")
 # Two people count as one listed group when only connectors and role words separate them.
 CONNECTOR_GAP = re.compile(

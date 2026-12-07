@@ -14,6 +14,7 @@ import logging
 import uuid
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Any
 
 from tracex_engine.graph import CaseGraphStore
@@ -66,7 +67,7 @@ class Matcher:
         input_case_ids: Sequence[str] = (),
         triggered_by: str = "",
         thresholds_version: int = DEFAULT_THRESHOLDS.version,
-        thresholds: Mapping[str, int] | None = None,
+        thresholds: Mapping[str, int | Decimal] | None = None,
     ) -> RunResult:
         """Match `input_case_ids` (empty: every loaded case) against every loaded case.
 

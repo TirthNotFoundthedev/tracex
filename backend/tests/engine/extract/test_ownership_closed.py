@@ -47,10 +47,17 @@ def test_a_possessive_is_never_part_of_a_name() -> None:
     assert all("'" not in p.raw_text for p in records.persons)
 
 
-def test_a_dangling_connector_after_a_clean_list_still_gives_owns() -> None:
+def test_a_dangling_connector_after_a_list_leaves_it_unresolved_so_no_owns() -> None:
+    # P5 review D1 F1: `and their son` names another user the extractor cannot read. The list is
+    # then not closed, so the named people are mentioned with the number, never owners.
     records = in_note(f"Number {FAMILY} is used by Ramesh Yadav, Sunita Yadav and their son.")
 
-    assert owners(records, FAMILY) == {"ramesh yadav", "sunita yadav"}
+    assert owners(records, FAMILY) == set()
+    assert {a.holder.normalized for a in attributions_of(records, FAMILY)} == {
+        "ramesh yadav",
+        "sunita yadav",
+    }
+    assert all(a.hedged for a in attributions_of(records, FAMILY))
 
 
 # --- blocker 2: connectors and role words in Hindi ---------------------------------------------

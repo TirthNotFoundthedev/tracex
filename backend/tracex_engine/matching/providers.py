@@ -28,7 +28,11 @@ class EvidenceProvider(Protocol):
     def name(self) -> str: ...
 
     def candidates(self, corpus: Corpus) -> Iterable[Pair]:
-        """Extra pairs to compare (any order; the matcher canonicalises and scopes them)."""
+        """Extra pairs to compare (any order; the matcher canonicalises and scopes them).
+
+        A provider that skips an oversized block sets `skipped_blocks` (an int, read after the
+        iterable is consumed); the run adds it to `oversized_block`. Providers without the
+        attribute skip nothing."""
         ...
 
     def items(self, ctx: Context, a: Entity, b: Entity) -> Sequence[EvidenceItem]:
