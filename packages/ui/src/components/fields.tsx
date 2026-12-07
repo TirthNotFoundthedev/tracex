@@ -1,4 +1,11 @@
-import { useId, useState, type ChangeEvent, type InputHTMLAttributes, type ReactNode } from "react";
+import {
+  useId,
+  useState,
+  type ChangeEvent,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type TextareaHTMLAttributes,
+} from "react";
 
 import { Button } from "./Button";
 import { useUi } from "./context";
@@ -43,52 +50,51 @@ function describedBy(id: string, hint?: string, error?: string) {
   return ids.length > 0 ? ids.join(" ") : undefined;
 }
 
-export interface TextFieldProps extends Omit<
-  InputHTMLAttributes<HTMLInputElement>,
-  "className" | "id" | "size" | "onChange"
-> {
+interface TextFieldBaseProps {
   label: string;
   hint?: string;
   /** Full sentence in words, e.g. "Please fill in: Reason." */
   error?: string;
-  /** Use for the access reason field only (a single, longer text). */
-  multiline?: boolean;
   onChange?: (value: string) => void;
 }
 
-export function TextField({
-  label,
-  hint,
-  error,
-  required,
-  multiline = false,
-  onChange,
-  ...rest
-}: TextFieldProps) {
+type OwnAttributes = "className" | "id" | "size" | "onChange";
+
+/** A single line: every native input attribute works. */
+export interface SingleLineTextFieldProps
+  extends TextFieldBaseProps, Omit<InputHTMLAttributes<HTMLInputElement>, OwnAttributes> {
+  multiline?: false;
+}
+
+/** Use for the access reason field only (a single, longer text). Takes the textarea's own attributes. */
+export interface MultilineTextFieldProps
+  extends TextFieldBaseProps, Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, OwnAttributes> {
+  multiline: true;
+}
+
+export type TextFieldProps = SingleLineTextFieldProps | MultilineTextFieldProps;
+
+export function TextField(props: TextFieldProps) {
   const id = useId();
+  const { label, hint, error, onChange, multiline, ...rest } = props;
   const common = {
     id,
     className: "tx-input",
-    required,
     "aria-invalid": error ? true : undefined,
     "aria-describedby": describedBy(id, hint, error),
   } as const;
   return (
-    <FieldShell id={id} label={label} hint={hint} error={error} required={required}>
+    <FieldShell id={id} label={label} hint={hint} error={error} required={rest.required}>
       {multiline ? (
         <textarea
-          {...common}
           rows={4}
-          maxLength={rest.maxLength}
-          minLength={rest.minLength}
-          name={rest.name}
-          value={rest.value as string | undefined}
-          defaultValue={rest.defaultValue as string | undefined}
+          {...(rest as Omit<MultilineTextFieldProps, keyof TextFieldBaseProps | "multiline">)}
+          {...common}
           onChange={(event) => onChange?.(event.target.value)}
         />
       ) : (
         <input
-          {...rest}
+          {...(rest as Omit<SingleLineTextFieldProps, keyof TextFieldBaseProps | "multiline">)}
           {...common}
           onChange={(event: ChangeEvent<HTMLInputElement>) => onChange?.(event.target.value)}
         />
@@ -240,6 +246,8 @@ export function FileDrop({ label, accept, fileName, onFile }: FileDropProps) {
         accept={accept}
         onChange={(event) => {
           const file = event.target.files?.[0];
+          // Clear the picker so choosing the same file again (after a rejected upload) fires a change.
+          event.target.value = "";
           if (file) onFile(file);
         }}
       />

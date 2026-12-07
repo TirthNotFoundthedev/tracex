@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { signInOfficer, getToken } from "../lib/auth";
 import { getCases, getCaseEntities } from "../lib/data";
 import { en } from "../lib/i18n";
+import { officerOrigin } from "../lib/origins";
 
 test("T-017: request access to a hidden case explains what happens next", async ({
   page,
@@ -11,60 +12,35 @@ test("T-017: request access to a hidden case explains what happens next", async 
 }) => {
   await page.goto("/");
   await signInOfficer(page, "asha");
-  const token = await getToken(request, baseURL ?? "http://localhost:4173", "asha");
-  const cases = await getCases(request, baseURL ?? "http://localhost:4173", token);
+  const token = await getToken(request, baseURL ?? officerOrigin, "asha");
+  const cases = await getCases(request, baseURL ?? officerOrigin, token);
   const case101 = cases.find((item) => item.case_number === "C-101");
   if (!case101) throw new Error("Seed case C-101 was not found");
-  const entities = await getCaseEntities(
-    request,
-    baseURL ?? "http://localhost:4173",
-    token,
-    case101.case_id,
-  );
+  const entities = await getCaseEntities(request, baseURL ?? officerOrigin, token, case101.case_id);
   const hidden = entities.find((entity) => entity.has_hidden_connection);
-  if (!hidden) {
-    test.skip(true, "T-017: no seeded hidden connection is available.");
-    return;
-  }
+  if (!hidden) throw new Error("Seed C-101 has no item with a hidden connection (T-017 setup)");
 
   const hiddenDetailResponse = await request.get(
-    `${baseURL ?? "http://localhost:4173"}/api/entities/${hidden.entity_id}`,
+    `${baseURL ?? officerOrigin}/api/entities/${hidden.entity_id}`,
     { headers: { Authorization: `Bearer ${token}` } },
   );
-  if (!hiddenDetailResponse.ok()) {
-    test.skip(true, "T-017: hidden entity detail is unavailable for setup.");
-    return;
-  }
+  expect(hiddenDetailResponse.ok(), "hidden entity detail must load").toBe(true);
   const hiddenDetail = (await hiddenDetailResponse.json()) as {
     stubs: { stub_id: string; access_request: { status: string } }[];
   };
   const stub = hiddenDetail.stubs.find(
     (item) => item.access_request.status === "NONE" || item.access_request.status === "EXPIRED",
   );
-  if (!stub) {
-    test.skip(true, "T-017: seed has no hidden stub available for a new request.");
-    return;
-  }
-  const setupResponse = await request.post(
-    `${baseURL ?? "http://localhost:4173"}/api/access-requests`,
-    {
-      headers: { Authorization: `Bearer ${token}` },
-      data: {
-        stub_id: stub.stub_id,
-        reason: "Synthetic browser test request for access.",
-      },
-    },
-  );
-  if (!setupResponse.ok()) {
-    test.skip(
-      true,
-      `T-017: API could not create the hidden-case access state (${setupResponse.status()}).`,
-    );
-    return;
-  }
+  if (!stub) throw new Error("Seed has no hidden stub without an open request (T-017 setup)");
 
-  await page.goto(`/stubs/${stub.stub_id}/sent?from=${hidden.entity_id}`);
+  // The request is sent through the form, so a broken POST /access-requests fails this walk.
+  await page.goto(`/stubs/${stub.stub_id}/ask?from=${hidden.entity_id}`);
   await signInOfficer(page, "asha");
+  await page
+    .getByLabel(en["access.reasonLabel"])
+    .fill("Synthetic browser test request for access.");
+  await page.getByRole("button", { name: en["access.send"] }).click();
+  await expect(page).toHaveURL(/\/stubs\/[^/]+\/sent/);
   await expect(page.getByText(en["sent.message"])).toBeVisible();
   await expect(page.getByText(en["sent.who"])).toBeVisible();
   await expect(page.getByText(en["sent.where"])).toBeVisible();
@@ -78,21 +54,13 @@ test("T-008: junior link page says who decides instead of offering a choice", as
 }) => {
   await page.goto("/");
   await signInOfficer(page, "asha");
-  const token = await getToken(request, baseURL ?? "http://localhost:4173", "asha");
-  const cases = await getCases(request, baseURL ?? "http://localhost:4173", token);
+  const token = await getToken(request, baseURL ?? officerOrigin, "asha");
+  const cases = await getCases(request, baseURL ?? officerOrigin, token);
   const case101 = cases.find((item) => item.case_number === "C-101");
   if (!case101) throw new Error("Seed case C-101 was not found");
-  const entities = await getCaseEntities(
-    request,
-    baseURL ?? "http://localhost:4173",
-    token,
-    case101.case_id,
-  );
+  const entities = await getCaseEntities(request, baseURL ?? officerOrigin, token, case101.case_id);
   const linked = entities.find((entity) => entity.link_count > 0);
-  if (!linked) {
-    test.fixme(true, "T-008: seed has no visible link to open.");
-    return;
-  }
+  if (!linked) throw new Error("Seed C-101 has no item with a visible link (T-008 junior)");
 
   await page.getByRole("button", { name: new RegExp(`Case C-101`) }).click();
   await page.locator("button.tx-listrow").filter({ hasText: linked.display_value }).click();
@@ -113,21 +81,13 @@ test("T-008: investigator link page offers not-the-same choice", async ({
 }) => {
   await page.goto("/");
   await signInOfficer(page, "bharat");
-  const token = await getToken(request, baseURL ?? "http://localhost:4173", "bharat");
-  const cases = await getCases(request, baseURL ?? "http://localhost:4173", token);
+  const token = await getToken(request, baseURL ?? officerOrigin, "bharat");
+  const cases = await getCases(request, baseURL ?? officerOrigin, token);
   const case101 = cases.find((item) => item.case_number === "C-101");
   if (!case101) throw new Error("Seed case C-101 was not found");
-  const entities = await getCaseEntities(
-    request,
-    baseURL ?? "http://localhost:4173",
-    token,
-    case101.case_id,
-  );
+  const entities = await getCaseEntities(request, baseURL ?? officerOrigin, token, case101.case_id);
   const linked = entities.find((entity) => entity.link_count > 0);
-  if (!linked) {
-    test.skip(true, "T-008: Bharat seed has no visible link to open.");
-    return;
-  }
+  if (!linked) throw new Error("Seed C-101 has no item with a visible link (T-008 investigator)");
 
   await page.getByRole("button", { name: new RegExp(`Case C-101`) }).click();
   await page.locator("button.tx-listrow").filter({ hasText: linked.display_value }).click();

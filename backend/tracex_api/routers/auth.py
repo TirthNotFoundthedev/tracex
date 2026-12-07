@@ -12,10 +12,12 @@ from tracex_api.audit import Actor
 from tracex_api.context import (
     ANY_USER,
     PUBLIC,
+    SENIOR_ONLY,
     Ctx,
     authed_ctx,
     endpoint,
     iso,
+    logout_ctx,
     public_ctx,
 )
 from tracex_api.db import Row, many, need, one
@@ -35,6 +37,7 @@ from tracex_api.security import (
 
 router = APIRouter()
 
+VERIFY_ROLES = SENIOR_ONLY.allow  # who may run POST /audit/verify
 THROTTLE_FAILURES = 5
 THROTTLE_WINDOW = timedelta(minutes=15)
 
@@ -226,7 +229,12 @@ def login(ctx: Ctx = Depends(public_ctx)) -> dict[str, Any]:
     key, throttled = _throttle(ctx, username, ip)
     user = one(ctx.conn, "SELECT * FROM users WHERE username = %s", (username,))
     ok = verify_password(body.password, user["password_hash"] if user else None)
-    if throttled or not ok or user is None or not user["active"]:
+    paused_out = ctx.state.chain_ok is not True and (
+        user is None or user["role"] not in VERIFY_ROLES
+    )
+    if throttled or not ok or user is None or not user["active"] or paused_out:
+        # Safety pause (D103): only an account that may run POST /audit/verify can sign in; any
+        # other account gets the same answer, row and throttle count as a wrong password.
         raise _sign_in_failure(ctx, key, body.username, user, throttled)
     sid = str(uuid.uuid4())
     expires = now + timedelta(hours=settings.session_hours)
@@ -266,7 +274,9 @@ def refresh_token(ctx: Ctx = Depends(public_ctx)) -> dict[str, Any]:
             actor=audit.ANONYMOUS,
         )
         raise ApiError("UNAUTHENTICATED", audits=[rejected]) from exc
-    session = one(ctx.conn, "SELECT * FROM sessions WHERE sid = %s", (uuid.UUID(sid),))
+    session = one(  # locked: a sign-out and a rotation of the same session take turns
+        ctx.conn, "SELECT * FROM sessions WHERE sid = %s FOR UPDATE", (uuid.UUID(sid),)
+    )
     token = one(ctx.conn, "SELECT * FROM refresh_tokens WHERE jti = %s", (uuid.UUID(jti),))
     user = (
         one(ctx.conn, "SELECT * FROM users WHERE id = %s", (session["user_id"],))
@@ -335,7 +345,7 @@ def refresh_token(ctx: Ctx = Depends(public_ctx)) -> dict[str, Any]:
 @endpoint(
     router, "POST", "/auth/logout", policy=ANY_USER, audit_event="AUTH_LOGOUT", status_code=204
 )
-def logout(ctx: Ctx = Depends(authed_ctx)) -> Response:
+def logout(ctx: Ctx = Depends(logout_ctx)) -> Response:
     ctx.conn.execute(
         "UPDATE sessions SET revoked_at = %s, revoke_reason = 'LOGOUT' WHERE sid = %s",
         (ctx.now(), uuid.UUID(ctx.me.sid)),
