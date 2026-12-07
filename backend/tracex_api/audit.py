@@ -319,6 +319,7 @@ class VerifyResult:
     first_bad_seq: int | None
     head_seq: int
     head_hash: bytes
+    scope_from: int = 1  # the first row the walk covered; a tail verify starts later than 1
 
 
 def anchor_checked(path: Path, result: VerifyResult) -> None:
@@ -352,7 +353,7 @@ def verify_checked(conn: Conn, anchor_path: Path, tail: int | None = None) -> Ve
         if start > 1:
             before = one(conn, "SELECT row_hash FROM audit_log WHERE seq = %s", (start - 1,))
             if before is None:
-                return VerifyResult(False, start - 1, 0, ZERO_HASH)
+                return VerifyResult(False, start - 1, 0, ZERO_HASH, scope_from=start)
             expected_prev = bytes(before["row_hash"])
     expected_seq = start
     last_seq = start - 1
@@ -362,17 +363,17 @@ def verify_checked(conn: Conn, anchor_path: Path, tail: int | None = None) -> Ve
         for row in cursor:
             seq = int(row["seq"])
             if seq != expected_seq:
-                return VerifyResult(False, expected_seq, last_seq, last_hash)
+                return VerifyResult(False, expected_seq, last_seq, last_hash, scope_from=start)
             if bytes(row["prev_hash"]) != last_hash:
-                return VerifyResult(False, seq, last_seq, last_hash)
+                return VerifyResult(False, seq, last_seq, last_hash, scope_from=start)
             if row_hash(last_hash, _row_columns(row)) != bytes(row["row_hash"]):
-                return VerifyResult(False, seq, last_seq, last_hash)
+                return VerifyResult(False, seq, last_seq, last_hash, scope_from=start)
             last_hash = bytes(row["row_hash"])
             last_seq = seq
             expected_seq += 1
 
     def broken(at: int) -> VerifyResult:
-        return VerifyResult(False, at, last_seq, last_hash)
+        return VerifyResult(False, at, last_seq, last_hash, scope_from=start)
 
     if last_seq < 1:
         return broken(1)
@@ -387,4 +388,4 @@ def verify_checked(conn: Conn, anchor_path: Path, tail: int | None = None) -> Ve
             anchored = one(conn, "SELECT row_hash FROM audit_log WHERE seq = %s", (anchor["seq"],))
             if anchored is None or bytes(anchored["row_hash"]).hex() != anchor["row_hash"]:
                 return broken(int(anchor["seq"]))
-    return VerifyResult(True, None, last_seq, last_hash)
+    return VerifyResult(True, None, last_seq, last_hash, scope_from=start)
