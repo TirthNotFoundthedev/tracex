@@ -1,13 +1,15 @@
-import { Button, EmptyState, RestrictedCard, StrengthBadge, useUi } from "@tracex/ui";
+import { Button, EmptyState, Loading, RestrictedCard, StrengthBadge, useUi } from "@tracex/ui";
 import { useEffect, useState } from "react";
 
 import type { components } from "../api/schema";
 import { useApp } from "../app-context";
 import { Await, Screen } from "../components/Screen";
+import { FailureView } from "../components/FailureView";
 import { restrictedType } from "../lib/entity";
 import { formatDate } from "../lib/format";
 import { renderTemplate } from "../lib/explain";
 import { displayValue } from "../lib/value";
+import { useEntityLinks } from "../lib/useEntityLinks";
 import { useLoad } from "../lib/useLoad";
 import { paths, useNav } from "../router";
 
@@ -113,6 +115,58 @@ function StubCard({
   );
 }
 
+type EntityDetail = components["schemas"]["EntityDetail"];
+
+/** The cards of one entity read: the links of every page it has, then the restricted markers. */
+function Connections({ entity, notes }: { entity: EntityDetail; notes: Record<string, string> }) {
+  const { client, tt } = useApp();
+  const paged = useEntityLinks(client, entity);
+  const links = visibleLinks(paged.links);
+  // One primary button on the page (DESIGN_RULES section 5): the first card that has a button.
+  const firstAsk = entity.stubs.find((stub) => stub.access_request.status !== "PENDING");
+  return (
+    <>
+      <p className="tx-body">
+        {tt("also.intro", { value: displayValue(entity.type, entity.display_value) })}
+      </p>
+      {links.length === 0 && entity.stubs.length === 0 && !paged.loading && !paged.failure ? (
+        <EmptyState title={tt("also.empty")} hint={tt("also.emptyHint")} />
+      ) : null}
+      {links.map((link, index) => (
+        <CaseCard
+          key={link.link_id}
+          link={link}
+          entityId={entity.entity_id}
+          primary={index === 0}
+        />
+      ))}
+      {paged.loading ? <Loading label={tt("also.loadingMore")} /> : null}
+      {paged.failure ? <FailureView result={paged.failure} onRetry={paged.loadMore} /> : null}
+      {paged.hasMore && !paged.loading && !paged.failure ? (
+        <Button variant="secondary" onClick={paged.loadMore}>
+          {tt("also.showMore")}
+        </Button>
+      ) : null}
+      <HiddenMatchNote stubs={entity.stubs} />
+      {entity.stubs.map((stub) => (
+        <StubCard
+          key={stub.stub_id}
+          stub={stub}
+          emphasis={
+            links.length === 0 && stub.stub_id === firstAsk?.stub_id ? "primary" : "secondary"
+          }
+          entity={{
+            type: entity.type,
+            value: displayValue(entity.type, entity.display_value),
+            id: entity.entity_id,
+          }}
+          note={notes[stub.stub_id]}
+        />
+      ))}
+    </>
+  );
+}
+
 /** O5, with the O9 card for every hidden connection (stubs come from the API; nothing else makes the card). */
 export function AlsoAppears({ entityId }: { entityId: string }) {
   const { client, tt } = useApp();
@@ -159,47 +213,7 @@ export function AlsoAppears({ entityId }: { entityId: string }) {
       }
     >
       <Await loaded={loaded} onRetry={() => setEpoch((n) => n + 1)}>
-        {(entity) => {
-          const links = visibleLinks(entity.links);
-          // One primary button on the page (DESIGN_RULES section 5): the first card that has a button.
-          const firstAsk = entity.stubs.find((stub) => stub.access_request.status !== "PENDING");
-          return (
-            <>
-              <p className="tx-body">
-                {tt("also.intro", { value: displayValue(entity.type, entity.display_value) })}
-              </p>
-              {links.length === 0 && entity.stubs.length === 0 ? (
-                <EmptyState title={tt("also.empty")} hint={tt("also.emptyHint")} />
-              ) : null}
-              {links.map((link, index) => (
-                <CaseCard
-                  key={link.link_id}
-                  link={link}
-                  entityId={entity.entity_id}
-                  primary={index === 0}
-                />
-              ))}
-              <HiddenMatchNote stubs={entity.stubs} />
-              {entity.stubs.map((stub) => (
-                <StubCard
-                  key={stub.stub_id}
-                  stub={stub}
-                  emphasis={
-                    links.length === 0 && stub.stub_id === firstAsk?.stub_id
-                      ? "primary"
-                      : "secondary"
-                  }
-                  entity={{
-                    type: entity.type,
-                    value: displayValue(entity.type, entity.display_value),
-                    id: entity.entity_id,
-                  }}
-                  note={notes[stub.stub_id]}
-                />
-              ))}
-            </>
-          );
-        }}
+        {(entity) => <Connections entity={entity} notes={notes} />}
       </Await>
     </Screen>
   );

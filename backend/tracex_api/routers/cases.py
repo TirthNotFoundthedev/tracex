@@ -22,6 +22,7 @@ from tracex_api.views import (
     entity_summary,
     facts_for_links_of,
     grant_far_entity,
+    granted_link_facts,
     has_full_values,
     link_cases,
     link_summaries,
@@ -32,6 +33,8 @@ from tracex_api.views import (
 router = APIRouter()
 MAX_AUDITED_IDS = 500
 MAX_LINES = 200
+# The entity read shows this many links; `link_count` says how many exist, `GET /links` pages them.
+ENTITY_LINK_CAP = 50
 
 
 def visible_case_rows(ctx: Ctx) -> list[Row]:
@@ -205,7 +208,7 @@ def get_entity(entity_id: str, ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]
     case = case_row(ctx, case_id)
     case = need(case)
     if grant is not None:
-        granted = link_summaries(ctx, [_granted_facts(ctx, grant)])
+        granted = link_summaries(ctx, [granted_link_facts(ctx, grant)])
         detail = {
             **summary,
             "case": case_ref(case, with_title=False),
@@ -215,7 +218,7 @@ def get_entity(entity_id: str, ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]
             "stubs": [],
             "via_grant": True,
         }
-        link = _granted_facts(ctx, grant)
+        link = granted_link_facts(ctx, grant)
         ctx.audit(
             "ENTITY_VIEWED",
             refs=[case_id, *link_cases(link)],
@@ -227,8 +230,10 @@ def get_entity(entity_id: str, ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]
         return detail
     facts_all = facts_for_links_of(ctx, [entity_id])
     allowed = [
-        f for f in facts_all if f.access is LinkAccess.ALLOW and f.row["state"] != "WITHDRAWN"
-    ][:50]
+        f
+        for f in facts_all
+        if f.access is LinkAccess.ALLOW and f.row["state"] in VISIBLE_LINK_STATES
+    ][:ENTITY_LINK_CAP]
     stubs = stubs_for(ctx, facts_all)
     shown_stub_links = collapse_hidden(ctx, facts_all)
     cases_in_play = [case_id] + [c for f in allowed + shown_stub_links for c in link_cases(f)]
@@ -262,14 +267,6 @@ def get_entity(entity_id: str, ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]
         "stubs": stubs,
         "via_grant": False,
     }
-
-
-def _granted_facts(ctx: Ctx, grant: Row) -> Any:
-    from tracex_api.views import link_facts, link_row
-
-    row = link_row(ctx, str(grant["link_id"]))
-    row = need(row)
-    return link_facts(ctx, [row])[0]
 
 
 @endpoint(router, "GET", "/search/entities", policy=OFFICER, audit_event="SEARCH_RUN")

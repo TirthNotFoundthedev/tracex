@@ -9,7 +9,7 @@ never reach a serializer: a redacted link becomes a stub, a hidden one does not 
 import copy
 import re
 import uuid
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -92,6 +92,51 @@ def page_slice[T](
         seal_cursor(ctx.state.settings.cursor_key, {"b": bound, "o": offset + limit}, ctx.now())
         if more
         else None
+    )
+    return chunk, token
+
+
+def page_after[T](
+    ctx: Ctx,
+    items: Sequence[T],
+    limit: int,
+    cursor: str | None,
+    filters: dict[str, Any],
+    route: str,
+    position: Callable[[T], tuple[datetime, str]],
+) -> tuple[Sequence[T], str | None]:
+    """Paging for a list ordered by `(updated_at desc, id)`. The cursor holds the position of the
+    last row shown, not a count of rows, so a row decided or withdrawn between two pages never
+    makes the next page skip one that was not shown yet."""
+    ordered = sorted(items, key=lambda item: position(item)[1])
+    ordered.sort(key=lambda item: position(item)[0], reverse=True)
+    bound = f"{ctx.me.user_id}|{route}|{canonical_filters(filters)}"
+    if cursor is not None:
+        invalid_cursor = ApiError(
+            "VALIDATION_FAILED", [{"field": "cursor", "code": "invalid_cursor"}]
+        )
+        try:
+            payload = open_cursor(ctx.state.settings.cursor_key, cursor, ctx.now())
+            if payload.get("b") != bound:
+                raise invalid_cursor
+            last_at = datetime.fromisoformat(str(payload["t"]))
+            last_id = str(payload["i"])
+        except (CursorError, KeyError, ValueError) as exc:
+            raise invalid_cursor from exc
+        ordered = [
+            item
+            for item in ordered
+            if position(item)[0] < last_at
+            or (position(item)[0] == last_at and position(item)[1] > last_id)
+        ]
+    chunk = ordered[:limit]
+    if len(ordered) <= limit:
+        return chunk, None
+    last_at, last_id = position(chunk[-1])
+    token = seal_cursor(
+        ctx.state.settings.cursor_key,
+        {"b": bound, "t": last_at.isoformat(), "i": last_id},
+        ctx.now(),
     )
     return chunk, token
 
@@ -214,6 +259,12 @@ def facts_for_links_of(ctx: Ctx, entity_ids: Sequence[str]) -> list[LinkFacts]:
         (keys, keys),
     )
     return link_facts(ctx, rows)
+
+
+def granted_link_facts(ctx: Ctx, grant: Row) -> LinkFacts:
+    """The one link a grant opens, as the entity read and the link list both show it."""
+    row = need(link_row(ctx, str(grant["link_id"])))
+    return link_facts(ctx, [row])[0]
 
 
 def counts_as_connection(f: LinkFacts) -> bool:
