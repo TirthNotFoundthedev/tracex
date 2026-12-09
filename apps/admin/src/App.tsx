@@ -8,6 +8,7 @@ import { Shell } from "./Shell";
 import { safeTarget } from "./router";
 import { t, type Language } from "./i18n";
 import type { SessionState } from "./api/session";
+import { setupHandoffFor } from "./api/setupHandoff";
 
 interface AppProps {
   /** Tests pass a session over a fake `fetch`; the real app builds its own from `VITE_API_URL`. */
@@ -26,6 +27,11 @@ export function App({ api: given, lang: initialLang = "en" }: AppProps) {
   const choseSignOut = useRef(false);
 
   useEffect(() => api.session.subscribe(setState), [api]);
+
+  // A setup code held in memory goes with the session that made it.
+  useEffect(() => {
+    if (!state) setupHandoffFor(api).clear();
+  }, [api, state]);
 
   useEffect(() => {
     if (state) {

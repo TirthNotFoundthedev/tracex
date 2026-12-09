@@ -302,6 +302,7 @@ export const en = {
   "approvals.setup.once": "This code will not be shown again. Copy it and send it to {name} now.",
   "approvals.setup.valid": "Valid until {date}.",
   "approvals.setup.reissueNote": "The old code no longer works.",
+  "approvals.setup.dismiss": "I have sent the code",
   "approvals.setup.copy": "Copy the code",
   "approvals.setup.copied": "Copied. Send it to the user now.",
   "approvals.setup.copyFailed": "The code could not be copied. Select it and copy it by hand.",

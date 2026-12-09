@@ -305,6 +305,7 @@ export const hi: Record<keyof typeof en, string> = {
   "approvals.setup.once": "यह कोड दोबारा नहीं दिखाया जाएगा। इसे कॉपी करें और अभी {name} को भेजें।",
   "approvals.setup.valid": "{date} तक मान्य।",
   "approvals.setup.reissueNote": "पुराना कोड अब काम नहीं करेगा।",
+  "approvals.setup.dismiss": "मैंने कोड भेज दिया है",
   "approvals.setup.copy": "कोड कॉपी करें",
   "approvals.setup.copied": "कॉपी हो गया। इसे अभी उपयोगकर्ता को भेजें।",
   "approvals.setup.copyFailed": "कोड कॉपी नहीं हो सका। उसे चुनकर हाथ से कॉपी करें।",

@@ -1166,3 +1166,32 @@ test.each(["approve", "deny"])("checks the saved change after an ambiguous %s", 
   expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
   expect(reads).toBe(2);
 });
+
+test("an approval that answers after the officer left the detail still shows its setup code", async () => {
+  let answer: (response: Response) => void = () => {};
+  setup("SENIOR", {
+    "GET /pending-changes": page([createChange()]),
+    "GET /jurisdictions": districtList,
+    [`POST /pending-changes/${CHG}/approve`]: () =>
+      new Promise<Response>((resolve) => {
+        answer = resolve;
+      }) as unknown as Response,
+  });
+  await openChanges();
+  await approveFirst("Add user Sunil Rao");
+  fireEvent.click(screen.getByRole("button", { name: "Back to the list" }));
+  await act(async () => answer(withSetup(createChange())));
+  expect(await screen.findByText(CODE)).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Setup code for Sunil Rao" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "I have sent the code" }));
+  expect(document.body.textContent).not.toContain("K7QM");
+});
+
+test("after approving, the status row agrees with the success message", async () => {
+  seniorWith([createChange()], withSetup(createChange()));
+  await openChanges();
+  await approveFirst("Add user Sunil Rao");
+  await screen.findByText("You approved this change. It is now in effect.");
+  expect(screen.queryByText("Waiting for a senior officer")).toBeNull();
+  expect(screen.getByText("Approved")).toBeTruthy();
+});
