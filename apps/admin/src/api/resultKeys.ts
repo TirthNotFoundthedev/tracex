@@ -1,5 +1,6 @@
+import { conflictReason, type ApiResult } from "@tracex/ui";
+
 import type { AnyMessageKey } from "../i18n";
-import type { ApiResult } from "@tracex/ui";
 
 export type FailureResult = Exclude<ApiResult<unknown>, { kind: "ok" }>;
 type FailureKind = FailureResult["kind"];
@@ -14,6 +15,7 @@ export const failureKeys: Record<FailureKind, AnyMessageKey> = {
   sessionExpired: "state.sessionEnded",
   signedInElsewhere: "error.signedElsewhere",
   busy: "state.tooManyRequests",
+  outcomeUnknown: "error.outcomeUnknown",
   notFound: "state.notFound",
   notAllowed: "state.notAllowed",
   tryAgainShortly: "error.runInProgress",
@@ -26,6 +28,12 @@ export const failureKeys: Record<FailureKind, AnyMessageKey> = {
 };
 
 export function messageKeyFor(result: FailureResult): AnyMessageKey {
+  if (result.kind === "conflict" && result.code === "INVALID_TRANSITION") {
+    return "error.noLongerEligible";
+  }
+  if (result.kind === "conflict" && conflictReason(result.code) === "alreadyDone") {
+    return "error.alreadyDone";
+  }
   return failureKeys[result.kind];
 }
 

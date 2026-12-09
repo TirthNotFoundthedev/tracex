@@ -55,7 +55,7 @@ export function createClient(options: ClientOptions) {
   async function call<T>(
     method: "GET" | "POST",
     path: string,
-    extra: { query?: object; body?: unknown } = {},
+    extra: { query?: object; body?: unknown; write?: boolean } = {},
   ): Promise<ApiResult<T>> {
     const url = buildUrl(options.baseUrl, path, extra.query as Record<string, string | undefined>);
     return callWithSession(session, (auth) =>
@@ -64,6 +64,7 @@ export function createClient(options: ClientOptions) {
         url,
         accessToken: auth.accessToken,
         actingUser: auth.actingUser,
+        write: extra.write ?? method === "POST",
         body: extra.body,
       }),
     );
@@ -182,7 +183,8 @@ export function createClient(options: ClientOptions) {
     // A6 Activity log
     listAudit: (query: QueryOf<"listAudit"> = {}) =>
       call<Success<"listAudit">>("GET", "/audit", { query }),
-    verifyAuditChain: () => call<Success<"verifyAuditChain">>("POST", "/audit/verify"),
+    verifyAuditChain: () =>
+      call<Success<"verifyAuditChain">>("POST", "/audit/verify", { write: false }),
 
     // A8 Network graph
     searchEntities: (query: QueryOf<"searchEntities">) =>

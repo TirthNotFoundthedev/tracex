@@ -6,6 +6,7 @@ import { failureKeys, messageKeyFor } from "./resultKeys";
 const kinds = [
   "sessionExpired",
   "signedInElsewhere",
+  "outcomeUnknown",
   "notFound",
   "notAllowed",
   "tryAgainShortly",
@@ -44,10 +45,24 @@ describe("result kinds to i18n keys", () => {
   });
 
   test("a changed-meanwhile conflict is not the busy-system message", () => {
-    expect(messageKeyFor({ kind: "conflict", code: "NOT_PENDING" })).toBe("state.changedMeanwhile");
+    expect(messageKeyFor({ kind: "conflict", code: "STATE_MISMATCH" })).toBe(
+      "state.changedMeanwhile",
+    );
+  });
+
+  test("an action that was already taken says so, and a lost write answer says unknown", () => {
+    expect(messageKeyFor({ kind: "conflict", code: "NOT_PENDING" })).toBe("error.alreadyDone");
+    expect(messageKeyFor({ kind: "outcomeUnknown" })).toBe("error.outcomeUnknown");
+    expect(t("error.outcomeUnknown", "en")).not.toMatch(/nothing was changed/i);
+    expect(t("error.outcomeUnknown", "hi")).not.toMatch(/कुछ नहीं बदला/);
   });
 
   test("safetyPause has its own key, not the server-problem key", () => {
     expect(messageKeyFor({ kind: "safetyPause" })).not.toBe(messageKeyFor({ kind: "serverError" }));
   });
+});
+test("an invalid transition can mean the action is no longer eligible", () => {
+  expect(messageKeyFor({ kind: "conflict", code: "INVALID_TRANSITION" })).toBe(
+    "error.noLongerEligible",
+  );
 });

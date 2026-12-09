@@ -192,3 +192,42 @@ test("a field error named new_value.high_min marks the strong field", async () =
   expect(strong().getAttribute("aria-invalid")).toBe("true");
   expect(possible().getAttribute("aria-invalid")).not.toBe("true");
 });
+test.each(["clear", "pending", "applied"])(
+  "checks current and pending thresholds after a lost save response (%s)",
+  async (state) => {
+    let reads = 0;
+    const { calls } = await admin({
+      "GET /thresholds": () =>
+        reads >= 2 && state === "applied"
+          ? json(200, { high_min: 85, medium_min: 50, thresholds_version: 4 })
+          : current.clone(),
+      "GET /pending-changes": () => {
+        reads++;
+        if (reads === 2) return json(503);
+        return state === "pending" && reads > 2
+          ? json(200, { items: [change()], next_cursor: null })
+          : none.clone();
+      },
+      "POST /pending-changes": json(500),
+    });
+    fireEvent.change(strong(), { target: { value: "85" } });
+    fireEvent.change(possible(), { target: { value: "50" } });
+    fireEvent.click(save());
+    const check = await screen.findByRole("button", { name: "Check what is saved" });
+    expect((save() as HTMLButtonElement).disabled).toBe(true);
+    const form = save().closest("form");
+    if (!form) throw new Error("Missing form");
+    fireEvent.submit(form);
+    expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
+    fireEvent.click(check);
+    await screen.findByText(/paused for a safety check/);
+    expect((save() as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Check what is saved" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Check what is saved" })).toBeNull(),
+    );
+    expect((save() as HTMLButtonElement).disabled).toBe(state !== "clear");
+    expect(strong().value).toBe("85");
+    expect(calls.filter((call) => call.path === "/thresholds")).toHaveLength(3);
+  },
+);

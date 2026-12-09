@@ -1,4 +1,4 @@
-import { Button, Message } from "@tracex/ui";
+import { Button, format, Message, tShared } from "@tracex/ui";
 
 import { messageKeyFor, textForKey, type FailureResult } from "../api/resultKeys";
 import { useApp } from "../app-context";
@@ -22,13 +22,16 @@ export function FailureView({ result, onRetry }: { result: FailureResult; onRetr
     result.kind === "busy" ||
     result.kind === "tooManyAttempts" ||
     result.kind === "safetyPause" ||
-    result.kind === "conflict";
+    result.kind === "conflict" ||
+    result.kind === "outcomeUnknown";
 
   let action = null;
   if (retryable && onRetry) {
     action = (
       <Button variant="primary" onClick={onRetry}>
-        {tt("state.tryAgain")}
+        {result.kind === "outcomeUnknown"
+          ? textForKey("error.checkAgain", lang)
+          : tt("state.tryAgain")}
       </Button>
     );
   } else if (result.kind === "signedInElsewhere") {
@@ -50,6 +53,11 @@ export function FailureView({ result, onRetry }: { result: FailureResult; onRetr
       <Message kind="error" action={action}>
         {textForKey(messageKeyFor(result), lang)}
       </Message>
+      {result.kind === "busy" && result.retryAfterSeconds ? (
+        <p className="tx-body">
+          {format(tShared("error.retryIn", lang), { seconds: result.retryAfterSeconds })}
+        </p>
+      ) : null}
       {result.kind === "serverError" ? <p className="tx-body">{tt("state.serverHelp")}</p> : null}
     </>
   );

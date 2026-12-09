@@ -1,4 +1,5 @@
 export { callWithSession, type Auth } from "./call";
+export { conflictReason } from "./outcome";
 export { ACTING_USER_HEADER, ERROR_ACTOR_MISMATCH } from "./contract";
 export {
   buildUrl,
