@@ -62,6 +62,7 @@ export function createClient(options: ClientOptions) {
         url,
         accessToken: auth.accessToken,
         actingUser: auth.actingUser,
+        write: method === "POST",
         body: extra.body,
       }),
     );

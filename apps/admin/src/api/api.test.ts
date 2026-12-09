@@ -565,3 +565,27 @@ describe("run in progress on decisions and runs", () => {
     expect(await call(client)).toEqual({ kind: "tryAgainShortly" });
   });
 });
+test("audit verification keeps its POST and reports a lost reply as a read failure", async () => {
+  const { client, fetchImpl } = await signedIn(() => {
+    throw new Error("connection lost");
+  });
+  expect(await client.verifyAuditChain()).toEqual({ kind: "networkError" });
+  expect(lastCall(fetchImpl)).toMatchObject({
+    url: `${BASE}/audit/verify`,
+    init: { method: "POST" },
+  });
+  expect(await client.startMatchingRun()).toEqual({ kind: "outcomeUnknown" });
+});
+
+test("audit verification preserves BUSY and server-error classification", async () => {
+  const { client } = await signedIn(
+    () =>
+      new Response(JSON.stringify({ code: "BUSY" }), {
+        status: 409,
+        headers: { "Retry-After": "4" },
+      }),
+  );
+  expect(await client.verifyAuditChain()).toEqual({ kind: "busy", retryAfterSeconds: 4 });
+  const failed = await signedIn(() => json(500));
+  expect(await failed.client.verifyAuditChain()).toEqual({ kind: "serverError" });
+});

@@ -8,11 +8,11 @@ import {
   MoreDetail,
   ReasonList,
   StrengthBadge,
+  type ApiResult,
 } from "@tracex/ui";
 import { useCallback, useEffect, useState } from "react";
 
 import type { AdminApi } from "../api";
-import type { ApiResult } from "@tracex/ui";
 import type { FailureResult } from "../api/resultKeys";
 import type { components } from "../api/schema";
 import { FailureView } from "../components/FailureView";
@@ -150,7 +150,11 @@ export function LinkPanel({ api, lang, linkId, position, onBack, onOpen }: LinkP
 
   const problem = failure ? (
     <div className="admin-page">
-      <FailureView result={failure} lang={lang} />
+      <FailureView
+        result={failure}
+        lang={lang}
+        {...(failure.kind === "outcomeUnknown" ? { onRetry: () => void refresh() } : {})}
+      />
       <div className="admin-actions">
         {failure.kind === "conflict" ? (
           <Button variant="secondary" onClick={onBack}>
@@ -164,8 +168,16 @@ export function LinkPanel({ api, lang, linkId, position, onBack, onOpen }: LinkP
       </div>
     </div>
   ) : null;
-  // A link that is gone, or changed under us, has nothing more to do here.
-  if (failure && (failure.kind === "notFound" || failure.kind === "conflict")) return problem;
+  // A link that is gone, changed under us, or whose last write may or may not be recorded has nothing more to
+  // do here until it is loaded again. A busy answer keeps the confirm step and the reason for another try.
+  if (
+    failure &&
+    (failure.kind === "notFound" ||
+      failure.kind === "conflict" ||
+      failure.kind === "outcomeUnknown")
+  ) {
+    return problem;
+  }
 
   if (view.name === "confirm") {
     return (

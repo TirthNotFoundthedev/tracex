@@ -1,7 +1,12 @@
-import { en as sharedEn, tShared, type SharedMessageKey } from "@tracex/ui";
+import {
+  conflictReason,
+  en as sharedEn,
+  tShared,
+  type SharedMessageKey,
+  type ApiResult,
+} from "@tracex/ui";
 
 import { isMessageKey, t, type Language, type MessageKey } from "../i18n";
-import type { ApiResult } from "@tracex/ui";
 
 export type FailureResult = Exclude<ApiResult<unknown>, { kind: "ok" }>;
 type FailureKind = FailureResult["kind"];
@@ -20,6 +25,7 @@ export const failureKeys: Record<FailureKind, FailureKey> = {
   notAllowed: "state.notAllowed",
   tryAgainShortly: "error.runInProgress",
   busy: "state.busy",
+  outcomeUnknown: "error.outcomeUnknown",
   conflict: "state.changedMeanwhile",
   invalid: "state.somethingMissing",
   tooManyAttempts: "signIn.tooManyTries",
@@ -29,6 +35,12 @@ export const failureKeys: Record<FailureKind, FailureKey> = {
 };
 
 export function messageKeyFor(result: FailureResult): FailureKey {
+  if (result.kind === "conflict" && result.code === "INVALID_TRANSITION") {
+    return "error.noLongerEligible";
+  }
+  if (result.kind === "conflict" && conflictReason(result.code) === "alreadyDone") {
+    return "error.alreadyDone";
+  }
   return failureKeys[result.kind];
 }
 

@@ -19,11 +19,18 @@ export function FailureView({ result, lang, onRetry }: FailureViewProps) {
     result.kind === "signedInElsewhere" ? (
       <Button onClick={() => window.location.reload()}>{t("error.reload", lang)}</Button>
     ) : onRetry ? (
-      <Button onClick={onRetry}>{t("state.tryAgain", lang)}</Button>
+      <Button onClick={onRetry}>
+        {t(result.kind === "outcomeUnknown" ? "error.checkAgain" : "state.tryAgain", lang)}
+      </Button>
     ) : undefined;
   return (
-    <Message kind="error" {...(action ? { action } : {})}>
-      {t(messageKeyFor(result), lang)}
-    </Message>
+    <>
+      <Message kind="error" {...(action ? { action } : {})}>
+        {t(messageKeyFor(result), lang)}
+      </Message>
+      {result.kind === "busy" && result.retryAfterSeconds ? (
+        <p className="tx-body">{t("error.retryIn", lang, { seconds: result.retryAfterSeconds })}</p>
+      ) : null}
+    </>
   );
 }

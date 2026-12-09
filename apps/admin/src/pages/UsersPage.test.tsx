@@ -1027,3 +1027,67 @@ test("reissue: the words are in Hindi too", async () => {
   fireEvent.click(await screen.findByRole("button", { name: t("users.reissue", "hi") }));
   expect(screen.getByText(t("users.reissue.confirm", "hi", { name: "Ravi Kumar" }))).toBeTruthy();
 });
+test.each(["absent", "pending", "created"])(
+  "checks a lost create proposal against the pending list and existing accounts (%s)",
+  async (state) => {
+    let reads = 0;
+    const { calls } = setup("ADMIN", {
+      "GET /pending-changes": () => {
+        reads++;
+        if (reads === 2) return json(503);
+        return page(
+          state === "pending" && reads > 2
+            ? [
+                change({
+                  kind: "USER_CREATE",
+                  subject: undefined,
+                  new_value: { username: "sunil" },
+                }),
+              ]
+            : [],
+        );
+      },
+      "GET /users": ({ url }) =>
+        page(
+          state === "created" && new URL(url).searchParams.get("limit") === "100"
+            ? [{ ...ravi, username: "sunil" }]
+            : [ravi],
+        ),
+      "POST /pending-changes": json(500),
+    });
+    await fillNewUser("ADMIN");
+    save();
+    fireEvent.click(await screen.findByRole("button", { name: "Check what is saved" }));
+    await screen.findByText(/paused for a safety check/);
+    const submit = screen.getByRole<HTMLButtonElement>("button", { name: "Save user" });
+    expect(submit.disabled).toBe(true);
+    const form = submit.closest("form");
+    if (!form) throw new Error("Missing form");
+    fireEvent.submit(form);
+    expect(posts(calls)).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Check what is saved" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Check what is saved" })).toBeNull(),
+    );
+    expect(submit.disabled).toBe(state !== "absent");
+  },
+);
+
+test("checks fresh account status before permitting another account action", async () => {
+  let reads = 0;
+  const { calls } = setup("ADMIN", {
+    [`GET /users/${RAVI}`]: () => json(200, { ...ravi, active: reads++ === 0 }),
+    "POST /pending-changes": json(500),
+  });
+  await openRow("Ravi Kumar");
+  fireEvent.click(screen.getByRole("button", { name: "Turn off this user" }));
+  fireEvent.click(screen.getByRole("button", { name: "Yes, send for approval" }));
+  const check = await screen.findByRole("button", { name: "Check what is saved" });
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: "Turn off this user" }).disabled,
+  ).toBe(true);
+  fireEvent.click(check);
+  await screen.findByRole("button", { name: "Turn on this user" });
+  expect(screen.queryByRole("button", { name: "Turn off this user" })).toBeNull();
+  expect(posts(calls)).toHaveLength(1);
+});

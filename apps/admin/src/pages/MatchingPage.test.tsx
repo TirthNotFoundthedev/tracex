@@ -199,3 +199,32 @@ test("the page reads in Hindi, including the running line", async () => {
   expect(await screen.findByText("मिलान चल रहा है...")).toBeTruthy();
   expect(screen.getByText("चलते मिलान को रोका नहीं जा सकता। कृपया प्रतीक्षा करें।")).toBeTruthy();
 });
+test.each(["unchanged", "RUNNING", "SUCCEEDED"])(
+  "checks matching history before offering another run (%s)",
+  async (status) => {
+    let reads = 0;
+    const { api, calls } = page({
+      "GET /matching/runs": () => {
+        reads++;
+        if (reads === 2) return json(503);
+        const items =
+          reads === 1 || status === "unchanged" ? [run()] : [run({ run_id: "new", status }), run()];
+        return json(200, { items, next_cursor: null });
+      },
+      "POST /matching/runs": json(500),
+    });
+    renderPage(<MatchingPage api={api} lang="en" pollMs={60_000} />);
+    const start = await screen.findByRole<HTMLButtonElement>("button", { name: "Start matching" });
+    fireEvent.click(start);
+    fireEvent.click(await screen.findByRole("button", { name: "Check what is saved" }));
+    await screen.findByText(/paused for a safety check/);
+    expect(start.disabled).toBe(true);
+    fireEvent.click(start);
+    expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Check what is saved" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Check what is saved" })).toBeNull(),
+    );
+    expect(start.disabled).toBe(status !== "unchanged");
+  },
+);
