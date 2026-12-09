@@ -64,7 +64,7 @@ class Context:
         frequent = frequent_keys(corpus)
         return cls(
             corpus,
-            identifier_flags(corpus),
+            identifier_flags(corpus, frequent=frequent),
             active_link,
             confirmed_link,
             frequent,
