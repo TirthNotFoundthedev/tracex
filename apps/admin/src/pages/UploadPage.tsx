@@ -143,7 +143,7 @@ export function UploadPage({ api, lang, pollMs = 3000 }: UploadPageProps) {
       ).then((results) => {
         if (cancelled) return;
         const failure = results.find((result) => result.kind !== "ok");
-        if (failure && failure.kind !== "ok") setPollFailure(failure);
+        if (failure) setPollFailure(failure);
         const updated = new Map(
           results.flatMap((result) =>
             result.kind === "ok" ? [[result.data.batch_id, result.data] as const] : [],
