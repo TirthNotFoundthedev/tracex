@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "vitest";
 
 import { t } from "../i18n";
 import { DISTRICT, fakeApi, json, renderPage, type Routes } from "../testing";
@@ -90,7 +90,7 @@ test("lists earlier uploads with their status in words and a reason for a failed
   expect(screen.getByText("Done")).toBeTruthy();
   expect(
     screen.getByText(
-      "Could not read: the file could not be opened. Choose the file again to try it again.",
+      "The system could not finish reading this file. The file may be fine. No people, numbers or links from it were added to the case. The file text is kept on the upload record. Try again later, or ask support.",
     ),
   ).toBeTruthy();
   // The contract returns no retry or open route, so the page offers none.
@@ -258,9 +258,9 @@ test("a failed file row reads as full sentences in Hindi, each ending with the d
     "GET /uploads": json(200, { items: [batch({ status: "FAILED" })], next_cursor: null }),
   });
   renderPage(<UploadPage api={api} lang="hi" />);
-  const row = await screen.findByText(/पढ़ नहीं सके/);
+  const row = await screen.findByText(/पूरा पढ़ नहीं सका/);
   expect(row.textContent).toBe(
-    "पढ़ नहीं सके: फ़ाइल खुल नहीं सकी। फिर कोशिश करने के लिए फ़ाइल दोबारा चुनें।",
+    "सिस्टम इस फ़ाइल को पूरा पढ़ नहीं सका। फ़ाइल सही हो सकती है। बाद में फिर कोशिश करें, या सहायता माँगें।",
   );
   expect(row.textContent).not.toContain(".");
   // The Hindi text differs from the English text for the keys this row uses.
@@ -349,11 +349,11 @@ test.each([
   ["DUPLICATE_FILE", "A file with this name is already in the case."],
   [
     "ENTITY_ID_CONFLICT",
-    "The file would change existing records, so nothing from it was added to the case. Ask support to check the case.",
+    "The file would change existing records. No people, numbers or links from it were added to the case. The file text is kept on the upload record. Ask support to check the case.",
   ],
   [
     "UNREADABLE_FILE",
-    "No rows could be read. Nothing from this file was added to the case. Check the file.",
+    "No rows could be read, so no records from this file were added to the case. The file text is kept on the upload record. Check the file.",
   ],
 ])("explains upload failure %s", async (code, message) => {
   const { api } = page({
@@ -376,7 +376,7 @@ test("explains a failed upload in Hindi", async () => {
   renderPage(<UploadPage api={api} lang="hi" />, "hi");
   expect(
     await screen.findByText(
-      "फ़ाइल से पुराने रिकॉर्ड बदल जाएँगे, इसलिए इसकी कोई जानकारी मामले में नहीं जोड़ी गई। मामले की जाँच के लिए सहायता माँगें।",
+      "फ़ाइल से पुराने रिकॉर्ड बदल जाएँगे। इसके कोई लोग, नंबर या कड़ियाँ मामले में नहीं जोड़ी गईं। फ़ाइल का टेक्स्ट अपलोड रिकॉर्ड में रखा है। मामले की जाँच के लिए सहायता माँगें।",
     ),
   ).toBeTruthy();
 });
@@ -424,4 +424,74 @@ test("a 422 too_large names no file and reads correctly", async () => {
   expect(
     await screen.findByText("A file is larger than 2 MB. Choose a smaller file."),
   ).toBeTruthy();
+});
+
+// D114: failure wording says only what is true about stored data.
+describe("failure wording and stored data (D114)", () => {
+  const shows = async (code: string | null, lang: "en" | "hi", text: string) => {
+    const { api } = page({
+      "GET /uploads": json(200, {
+        items: [batch({ status: "FAILED", error_code: code })],
+        next_cursor: null,
+      }),
+    });
+    renderPage(<UploadPage api={api} lang={lang} />, lang);
+    expect(await screen.findByText(text)).toBeTruthy();
+    cleanup();
+  };
+
+  test("an identity conflict says no case data was added and the text is kept (EN, HI)", async () => {
+    await shows(
+      "ENTITY_ID_CONFLICT",
+      "en",
+      "The file would change existing records. No people, numbers or links from it were added to the case. The file text is kept on the upload record. Ask support to check the case.",
+    );
+    await shows(
+      "ENTITY_ID_CONFLICT",
+      "hi",
+      "फ़ाइल से पुराने रिकॉर्ड बदल जाएँगे। इसके कोई लोग, नंबर या कड़ियाँ मामले में नहीं जोड़ी गईं। फ़ाइल का टेक्स्ट अपलोड रिकॉर्ड में रखा है। मामले की जाँच के लिए सहायता माँगें।",
+    );
+  });
+
+  test("an unreadable file says no records were added and the text is kept (EN, HI)", async () => {
+    await shows(
+      "UNREADABLE_FILE",
+      "en",
+      "No rows could be read, so no records from this file were added to the case. The file text is kept on the upload record. Check the file. Choose the file again to try it again.",
+    );
+    await shows(
+      "UNREADABLE_FILE",
+      "hi",
+      "कोई पंक्ति पढ़ नहीं सके, इसलिए इस फ़ाइल का कोई रिकॉर्ड मामले में नहीं जोड़ा गया। फ़ाइल का टेक्स्ट अपलोड रिकॉर्ड में रखा है। फ़ाइल जाँचें। फिर कोशिश करने के लिए फ़ाइल दोबारा चुनें।",
+    );
+  });
+
+  test("name, size, UTF-8 and duplicate failures say nothing from this file was saved", async () => {
+    await shows(
+      "TOO_LARGE",
+      "en",
+      "The file is larger than 2 MB. Nothing from this file was saved. Choose the file again to try it again.",
+    );
+    await shows(
+      "DUPLICATE_FILE",
+      "en",
+      "A file with this name is already in the case. Nothing from this file was saved.",
+    );
+    await shows(
+      "TOO_LARGE",
+      "hi",
+      "फ़ाइल 2 MB से बड़ी है। इस फ़ाइल का कुछ भी सेव नहीं हुआ। फिर कोशिश करने के लिए फ़ाइल दोबारा चुनें।",
+    );
+  });
+
+  test("a server fault does not blame the file (EN, HI)", async () => {
+    const en =
+      "The system could not finish reading this file. The file may be fine. No people, numbers or links from it were added to the case. The file text is kept on the upload record. Try again later, or ask support.";
+    await shows("INGEST_ERROR", "en", en);
+    await shows(
+      "INGEST_ERROR",
+      "hi",
+      "सिस्टम इस फ़ाइल को पूरा पढ़ नहीं सका। फ़ाइल सही हो सकती है। इसके कोई लोग, नंबर या कड़ियाँ मामले में नहीं जोड़ी गईं। फ़ाइल का टेक्स्ट अपलोड रिकॉर्ड में रखा है। बाद में फिर कोशिश करें, या सहायता माँगें।",
+    );
+  });
 });

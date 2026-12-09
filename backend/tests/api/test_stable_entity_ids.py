@@ -470,3 +470,23 @@ def test_an_orphan_is_not_reclaimed_by_a_different_same_name_person(
         ).fetchall()
     sixty = [r for r in rows if r["id"] in orphans]
     assert all(r["n"] == 1 for r in sixty)  # no orphan gained the new person's mentions
+
+
+def test_a_failed_file_keeps_its_text_but_adds_nothing_to_the_case(api: Api) -> None:
+    """The upload-failure wording (D114) says no case data was added and the file text is kept."""
+    upload_case(api, "C-777", "Rivergate", case_notes("C-777", *PEOPLE))
+    before = mirror(api)
+    graph = api.engine.graphs.read_case(first_case(api))
+    refused = "Number 9000044444 is used by Ramesh Kasana urf Kalu."
+
+    upload_case(api, "C-777", "Rivergate", notes_named("C-777", "notes-02.txt", refused))
+
+    assert batches(api)["notes-02.txt"]["error_code"] == "ENTITY_ID_CONFLICT"
+    assert mirror(api) == before  # no entity was written
+    assert api.engine.graphs.read_case(first_case(api)) == graph  # no link was written
+    with api.owner() as conn:
+        lines = conn.execute(
+            "SELECT l.text FROM documents d JOIN document_lines l ON l.document_id = d.id "
+            "WHERE d.file_name = 'notes-02.txt'"
+        ).fetchall()
+    assert any(refused in str(row["text"]) for row in lines)  # the text stays on the record

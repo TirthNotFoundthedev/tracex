@@ -28,6 +28,7 @@ const FAILED_KEY: Record<string, { key: MessageKey; retry: boolean }> = {
   DUPLICATE_FILE: { key: "upload.failed.duplicate", retry: false },
   ENTITY_ID_CONFLICT: { key: "upload.failed.identity", retry: false },
   UNREADABLE_FILE: { key: "upload.failed.unreadable", retry: true },
+  INGEST_ERROR: { key: "upload.failed.ingest", retry: false },
 };
 
 const STATUS_KEY: Record<Exclude<Batch["status"], "FAILED">, MessageKey> = {
@@ -50,7 +51,7 @@ const FIELD_LABEL: Record<Field, MessageKey> = {
 
 function failedText(batch: Batch, lang: Language): string {
   const known = batch.error_code ? FAILED_KEY[batch.error_code] : undefined;
-  if (!known) return `${t("upload.failed.row", lang)} ${t("upload.retryHint", lang)}`;
+  if (!known) return t("upload.failed.row", lang);
   return known.retry ? `${t(known.key, lang)} ${t("upload.retryHint", lang)}` : t(known.key, lang);
 }
 
