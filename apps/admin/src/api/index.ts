@@ -1,5 +1,5 @@
 import { apiBaseFromEnv, createClient, type AdminClient } from "./client";
-import type { FetchLike } from "./http";
+import type { FetchLike } from "@tracex/ui";
 import { createSession, type Session } from "./session";
 
 export interface AdminApi {

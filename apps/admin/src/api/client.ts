@@ -1,4 +1,5 @@
-import { type ApiResult, buildUrl, type FetchLike, send } from "./http";
+import { type ApiResult, buildUrl, callWithSession, type FetchLike, send } from "@tracex/ui";
+
 import type { operations } from "./schema";
 import type { Session } from "./session";
 
@@ -54,27 +55,19 @@ export function createClient(options: ClientOptions) {
   async function call<T>(
     method: "GET" | "POST",
     path: string,
-    extra: { query?: object; body?: unknown } = {},
+    extra: { query?: object; body?: unknown; write?: boolean } = {},
   ): Promise<ApiResult<T>> {
     const url = buildUrl(options.baseUrl, path, extra.query as Record<string, string | undefined>);
-    let token = session.accessToken();
-    // One retry at most: a second 401 after a good refresh means the session is dead.
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const result = await send<T>(fetchImpl, {
+    return callWithSession(session, (auth) =>
+      send<T>(fetchImpl, {
         method,
         url,
-        accessToken: token,
+        accessToken: auth.accessToken,
+        actingUser: auth.actingUser,
+        write: extra.write ?? method === "POST",
         body: extra.body,
-      });
-      if (result.kind !== "unauthorized") return result;
-      if (attempt === 1) break;
-      const outcome = await session.refreshAfter(token);
-      if (outcome.kind === "signedOut") return { kind: "sessionExpired" };
-      if (outcome.kind === "unavailable") return { kind: outcome.reason };
-      token = outcome.token;
-    }
-    session.endLocally();
-    return { kind: "sessionExpired" };
+      }),
+    );
   }
 
   const id = encodeURIComponent;
@@ -190,7 +183,8 @@ export function createClient(options: ClientOptions) {
     // A6 Activity log
     listAudit: (query: QueryOf<"listAudit"> = {}) =>
       call<Success<"listAudit">>("GET", "/audit", { query }),
-    verifyAuditChain: () => call<Success<"verifyAuditChain">>("POST", "/audit/verify"),
+    verifyAuditChain: () =>
+      call<Success<"verifyAuditChain">>("POST", "/audit/verify", { write: false }),
 
     // A8 Network graph
     searchEntities: (query: QueryOf<"searchEntities">) =>

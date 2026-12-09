@@ -178,7 +178,12 @@ test.each([
   [429, undefined, "The system is busy. Please wait a moment, then try again."],
   [503, undefined, "The system is paused for a safety check. Try again later."],
   [409, { code: "RUN_IN_PROGRESS" }, "A matching run is in progress. Try again in a few minutes."],
-  [500, undefined, "Something went wrong on our side. Nothing was changed. Try again."],
+  // A write that fails after the API may have committed is never "nothing was changed".
+  [
+    500,
+    undefined,
+    "We could not confirm whether this was saved. Check what is recorded before you try again.",
+  ],
 ])("a %s answer to the upload shows the shared message", async (status, body, text) => {
   const { api } = page({ "POST /uploads": json(status, body) });
   renderPage(<UploadPage api={api} lang="en" />);
@@ -258,3 +263,46 @@ test("a failed file row reads as full sentences in Hindi, each ending with the d
   expect(t("upload.failed.row", "hi")).not.toBe(t("upload.failed.row", "en"));
   expect(t("upload.retryHint", "hi")).not.toBe(t("upload.retryHint", "en"));
 });
+test.each(["absent", "accepted"])(
+  "checks for uploads created after the original list before permitting another submit (%s)",
+  async (state) => {
+    let reads = 0;
+    const original = batch({ file_name: "notes.pdf", byte_count: 1, status: "DONE" });
+    const { api, calls } = page({
+      "GET /uploads": ({ url }) => {
+        if (new URL(url).searchParams.has("cursor")) {
+          return json(200, { items: [original], next_cursor: null });
+        }
+        reads++;
+        if (reads === 2) return json(503);
+        const found = reads > 2 && state === "accepted";
+        return json(200, {
+          items: found ? [{ ...original, batch_id: "new" }] : [original],
+          next_cursor: found ? "previous" : null,
+        });
+      },
+      "POST /uploads": json(500),
+    });
+    renderPage(<UploadPage api={api} lang="en" />);
+    await ready();
+    fillCase();
+    pick();
+    const submit = screen.getByRole<HTMLButtonElement>("button", { name: "Upload files" });
+    fireEvent.click(submit);
+    fireEvent.click(await screen.findByRole("button", { name: "Check what is saved" }));
+    await screen.findByText(/paused for a safety check/);
+    expect(submit.disabled).toBe(true);
+    const form = submit.closest("form");
+    if (!form) throw new Error("Missing form");
+    fireEvent.submit(form);
+    expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Check what is saved" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Check what is saved" })).toBeNull(),
+    );
+    expect(submit.disabled).toBe(state === "accepted");
+    expect(screen.queryByRole("button", { name: "Remove notes.pdf" }) !== null).toBe(
+      state === "absent",
+    );
+  },
+);

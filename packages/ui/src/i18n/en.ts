@@ -46,6 +46,15 @@ export const en = {
   "message.dismiss": "Close this message",
   "error.runInProgress": "A matching run is in progress. Try again in a few minutes.",
   "error.safetyPause": "The system is paused for a safety check. Try again later.",
+  "error.signedElsewhere":
+    "You signed in as someone else in another tab. Nothing was changed here. Reload this page.",
+  "error.reload": "Reload this page",
+  "error.outcomeUnknown":
+    "We could not confirm whether this was saved. Check what is recorded before you try again.",
+  "error.checkAgain": "Check what is saved",
+  "error.noLongerEligible": "This action is no longer available. Check the current status.",
+  "error.alreadyDone": "This was already decided, so you changed nothing now. Check the result.",
+  "error.retryIn": "Nothing was changed. Try again in {seconds} seconds.",
 
   "confirm.no": "No, go back",
   "confirm.reasonHint": "Between {min} and {max} characters.",

@@ -1,8 +1,17 @@
-import { Button, EmptyState, Loading, Message, Pager, Select, Table, TextField } from "@tracex/ui";
+import {
+  Button,
+  EmptyState,
+  Loading,
+  Message,
+  Pager,
+  Select,
+  Table,
+  TextField,
+  type ApiResult,
+} from "@tracex/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { AdminApi } from "../api";
-import type { ApiResult } from "../api/http";
 import type { FailureResult } from "../api/resultKeys";
 import type { components } from "../api/schema";
 import { FailureView } from "../components/FailureView";
@@ -10,6 +19,8 @@ import { dateOnly, dateTime } from "../format";
 import { t, type AnyMessageKey, type Language, type MessageKey } from "../i18n";
 import { areaWords } from "../areaWords";
 import type { Role } from "../nav";
+
+import { useOutcomeCheck } from "./useOutcomeCheck";
 
 type AccessItem = components["schemas"]["AccessRequestToDecide"];
 type Change = components["schemas"]["PendingChange"];
@@ -183,7 +194,9 @@ const roleName = (role: unknown, lang: Language): string =>
 
 /** Failures that end the decision: the request or change is gone or already changed. */
 const isFinal = (failure: FailureResult | undefined) =>
-  failure?.kind === "notFound" || failure?.kind === "conflict";
+  failure?.kind === "notFound" ||
+  failure?.kind === "conflict" ||
+  failure?.kind === "outcomeUnknown";
 
 // ---------------------------------------------------------------- access requests
 
@@ -628,7 +641,7 @@ function ChangeDetail({
   api,
   lang,
   role,
-  item,
+  item: opened,
   userId,
   areas,
   onRetryAreas,
@@ -654,6 +667,22 @@ function ChangeDetail({
   // detail closes, the tab changes or the page changes. Never put it in storage, a URL or a log.
   const [setup, setSetup] = useState<SetupCode | undefined>();
 
+  const [item, setItem] = useState(opened);
+  const [codeLost, setCodeLost] = useState(false);
+  const { checking, checkFailure, check } = useOutcomeCheck();
+  const reconcile = () =>
+    check(async () => {
+      const result = await api.client.getPendingChange(item.change_id);
+      if (result.kind !== "ok") return result;
+      setItem(result.data);
+      setCodeLost(
+        failedOn === "approve" &&
+          result.data.state === "APPROVED" &&
+          (item.kind === "USER_CREATE" || item.kind === "SETUP_REISSUE"),
+      );
+      setFailure(undefined);
+    });
+
   const proposer = item.proposer.user_id === userId;
   const subject = item.subject?.user_id === userId;
   const canDecide =
@@ -668,6 +697,7 @@ function ChangeDetail({
   const canApprove = canDecide && !missing;
 
   const approve = async () => {
+    if (busy || !canApprove) return;
     setBusy(true);
     setFailure(undefined);
     setFailedOn("approve");
@@ -684,6 +714,7 @@ function ChangeDetail({
   };
 
   const refuse = async () => {
+    if (busy || !canDecide) return;
     setBusy(true);
     setFailure(undefined);
     setFailedOn("refuse");
@@ -742,8 +773,14 @@ function ChangeDetail({
           lang={lang}
           kind={item.kind}
           approving={failedOn === "approve"}
+          onCheck={checking ? undefined : () => void reconcile()}
         />
       ) : null}
+      {checking ? <Loading label={t("loading.default", lang)} /> : null}
+      {failure?.kind === "outcomeUnknown" && checkFailure ? (
+        <FailureView result={checkFailure} lang={lang} />
+      ) : null}
+      {codeLost ? <Message kind="info">{t("approvals.error.maybeApproved", lang)}</Message> : null}
       {role === "SENIOR" && item.state === "PENDING" && proposer ? (
         <Message kind="info">{t("approvals.noRight.proposer", lang)}</Message>
       ) : null}
@@ -803,26 +840,28 @@ function ChangeFailure({
   lang,
   kind,
   approving,
+  onCheck,
 }: {
   result: FailureResult;
   lang: Language;
   kind: Change["kind"];
   /** False when a refusal failed: nothing was issued, so the new-code hint would mislead. */
   approving: boolean;
+  onCheck: (() => void) | undefined;
 }) {
-  const known = ["CHANGE_HASH_STALE", "OLD_VALUE_CHANGED", "LAST_APPROVER"];
+  const known = ["CHANGE_HASH_STALE", "OLD_VALUE_CHANGED", "LAST_APPROVER", "INVALID_TRANSITION"];
+  const retry = result.kind === "outcomeUnknown" && onCheck ? { onRetry: onCheck } : {};
   // The answer to an approve may be lost after the API made the code. Only a new setup code helps then,
   // so the approver is told where to ask for one (the code is never shown again).
   const maybeApproved =
     approving &&
     (kind === "USER_CREATE" || kind === "SETUP_REISSUE") &&
-    (result.kind === "networkError" ||
-      result.kind === "serverError" ||
+    (result.kind === "outcomeUnknown" ||
       (result.kind === "conflict" && !known.includes(result.code ?? "")));
   if (maybeApproved) {
     return (
       <>
-        <FailureView result={result} lang={lang} />
+        <FailureView result={result} lang={lang} {...retry} />
         <Message kind="info">{t("approvals.error.maybeApproved", lang)}</Message>
       </>
     );
@@ -841,7 +880,7 @@ function ChangeFailure({
   if (result.kind === "notFound") {
     return <Message kind="error">{t("approvals.error.notFound", lang)}</Message>;
   }
-  return <FailureView result={result} lang={lang} />;
+  return <FailureView result={result} lang={lang} {...retry} />;
 }
 
 function ChangesTab({
