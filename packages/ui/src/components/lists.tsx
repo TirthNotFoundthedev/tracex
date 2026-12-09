@@ -60,21 +60,28 @@ export interface TableColumn<Row> {
 
 export type SortDirection = "up" | "down";
 
-export interface TableProps<Row> {
+interface TableBaseProps<Row> {
   caption: string;
   columns: TableColumn<Row>[];
   rows: Row[];
   rowKey: (row: Row) => string;
-  /** One "Open" button per row, never an icon cluster. */
-  onOpenRow?: (row: Row) => void;
-  /**
-   * Names the row for the "Open" button, so a screen reader hears which row it opens
-   * ("Open Ravi Sharma"). The visible word stays "Open". Without it the button has no name beyond "Open".
-   */
-  rowName?: (row: Row) => string;
   sort?: { columnId: string; direction: SortDirection };
   onSort?: (columnId: string) => void;
 }
+
+/**
+ * A row can have an "Open" button only if it also has a name: the name tells a screen reader
+ * which row the button opens ("Open Ravi Sharma"). The visible word stays "Open".
+ */
+export type TableProps<Row> = TableBaseProps<Row> &
+  (
+    | {
+        /** One "Open" button per row, never an icon cluster. */
+        onOpenRow: (row: Row) => void;
+        rowName: (row: Row) => string;
+      }
+    | { onOpenRow?: undefined; rowName?: undefined }
+  );
 
 /**
  * Admin only. Below 40rem each row becomes a stacked block of label and value
@@ -109,6 +116,7 @@ export function Table<Row>({
                 key={column.id}
                 scope="col"
                 data-numeric={column.numeric ? "true" : undefined}
+                data-sortable={column.sortable && onSort ? "true" : undefined}
                 aria-sort={column.sortable ? ariaSort : undefined}
               >
                 {column.sortable && onSort ? (
@@ -153,9 +161,7 @@ export function Table<Row>({
                 <Button
                   variant="secondary"
                   onClick={() => onOpenRow(row)}
-                  {...(rowName
-                    ? { "aria-label": t("nav.openRowFor", { name: rowName(row) }) }
-                    : {})}
+                  aria-label={t("nav.openRowFor", { name: rowName(row) })}
                 >
                   {t("nav.openRow")}
                 </Button>

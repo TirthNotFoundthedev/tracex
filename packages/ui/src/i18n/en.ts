@@ -46,6 +46,15 @@ export const en = {
   "message.dismiss": "Close this message",
   "error.runInProgress": "A matching run is in progress. Try again in a few minutes.",
   "error.safetyPause": "The system is paused for a safety check. Try again later.",
+  "error.signedElsewhere":
+    "You signed in as someone else in another tab. Nothing was changed here. Reload this page.",
+  "error.reload": "Reload this page",
+  "error.outcomeUnknown":
+    "We could not confirm whether this was saved. Check what is recorded before you try again.",
+  "error.checkAgain": "Check what is saved",
+  "error.noLongerEligible": "This action is no longer available. Check the current status.",
+  "error.alreadyDone": "This was already decided, so you changed nothing now. Check the result.",
+  "error.retryIn": "Nothing was changed. Try again in {seconds} seconds.",
 
   "confirm.no": "No, go back",
   "confirm.reasonHint": "Between {min} and {max} characters.",
@@ -184,7 +193,10 @@ export const en = {
   "graph.canvasLabel":
     "Network picture: {nodes} items and {links} links. Use Tab to move between items. Choose Show as list for a text version.",
   "graph.empty": "Nothing to show yet. Search for a person, phone number, account or vehicle.",
-  "graph.truncated": "Showing the 150 closest. Narrow the search to see others.",
+  "graph.truncated":
+    "There are more connections than can be shown. Narrow the search to see others.",
+  "graph.pictureCapped":
+    "The picture shows {shown} of {total} items. Choose Show as list to see all of them.",
   "graph.labelsHidden":
     "Some names are hidden so the picture stays readable ({count} hidden). Select a node to see its name, or show the list.",
   "graph.showList": "Show as list",

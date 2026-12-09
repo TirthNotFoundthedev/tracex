@@ -209,14 +209,16 @@ test("truncated shows the exact cap message", async () => {
   open(routes({ [`GET /entities/${E1}/graph`]: json(200, graph({ truncated: true })) }));
   await showNetwork();
   expect(
-    screen.getByText("Showing the 150 closest. Narrow the search to see others."),
+    screen.getByText(
+      "There are more connections than can be shown. Narrow the search to see others.",
+    ),
   ).toBeTruthy();
 });
 
 test("no truncation message when the answer is complete", async () => {
   open(routes());
   await showNetwork();
-  expect(screen.queryByText(/Showing the 150 closest/)).toBeNull();
+  expect(screen.queryByText(/more connections than can be shown/)).toBeNull();
 });
 
 test("search with no match says so and calls no graph", async () => {
@@ -475,7 +477,9 @@ test("150 nodes in a star are all drawn, with the cap message", async () => {
   await showNetwork();
   expect(document.querySelectorAll("[data-node]")).toHaveLength(150);
   expect(
-    screen.getByText("Showing the 150 closest. Narrow the search to see others."),
+    screen.getByText(
+      "There are more connections than can be shown. Narrow the search to see others.",
+    ),
   ).toBeTruthy();
 }, 30000);
 

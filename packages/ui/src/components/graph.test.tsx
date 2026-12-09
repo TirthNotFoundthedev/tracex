@@ -189,9 +189,7 @@ describe("text alternative", () => {
     expect(within(must(linkTable)).getAllByText(en["strength.strong"]).length).toBeGreaterThan(0);
     expect(within(must(linkTable)).getAllByText(en["strength.possible"]).length).toBeGreaterThan(0);
     expect(within(must(linkTable)).getAllByText(en["graph.state.auto"])).toHaveLength(1);
-    fireEvent.click(
-      must(within(must(nodeTable)).getAllByRole("button", { name: en["nav.openRow"] })[0]),
-    );
+    fireEvent.click(within(must(nodeTable)).getByRole("button", { name: "Open Mohd. Irfan" }));
     expect(onSelect).toHaveBeenCalledWith("p1");
   });
 

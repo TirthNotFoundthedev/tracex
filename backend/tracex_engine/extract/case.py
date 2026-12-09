@@ -10,7 +10,7 @@ from tracex_engine.extract.records import (
     OrgMention,
     PersonMention,
 )
-from tracex_engine.extract.structured import extract_bank, extract_cdr, extract_sdr
+from tracex_engine.extract.structured import extract_bank, extract_cdr, extract_sdr, is_usable_name
 from tracex_engine.extract.text import TextRecords, extract_text_line
 from tracex_engine.ingest import (
     BankRow,
@@ -109,6 +109,9 @@ def _read_sdr(case_id: str, name: str, text: str, out: _Collector) -> None:
     out.errors.extend(parsed.errors)
     for row in parsed.rows:
         out.sdr_rows.append(row)
+        if not is_usable_name(row.subscriber_name):
+            reason = "subscriber_name is not a name; the number is kept, nobody is registered to it"
+            out.errors.append(RowError(row.source, row.raw_line, reason))
         records = extract_sdr(row)
         out.persons.extend(records.persons)
         out.identifiers.extend(records.identifiers)

@@ -92,6 +92,15 @@ export function AskForAccess({ stubId, from }: { stubId: string; from: string | 
           failure?.kind === "notFound" ? (
             // The item went away since the form opened (404): there is nothing to ask for, so no form.
             <FailureView result={failure} />
+          ) : failure?.kind === "outcomeUnknown" ? (
+            // The request may have been created: read it again before the form is offered a second time.
+            <FailureView
+              result={failure}
+              onRetry={() => {
+                setFailure(undefined);
+                reloadStub();
+              }}
+            />
           ) : item.access_request.status === "PENDING" ? (
             <Message kind="info" action={back}>
               {tt("access.alreadyOpen")}

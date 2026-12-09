@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { format, tShared } from "@tracex/ui";
@@ -1872,5 +1872,63 @@ describe("T-016 (c) and (d): one phone looks the same on every screen, and share
     expect(screen.getByRole("button", { name: /98000 00002/ }).textContent).toContain(
       hi["case.hiddenConnection"],
     );
+  });
+});
+
+describe("a write whose answer was lost (D4 F5)", () => {
+  const unknown =
+    "We could not confirm whether this was saved. Check what is recorded before you try again.";
+
+  test("a confirm that fails after the API may have committed never says nothing changed", async () => {
+    let reads = 0;
+    await openLink({
+      ...baseTable("INVESTIGATOR", entityDetail([linkSummary("SUGGESTED")])),
+      "GET /links/L-1": () => {
+        reads += 1;
+        return ok(
+          reads === 1
+            ? linkDetail("SUGGESTED", ["CONFIRM", "REJECT"])
+            : linkDetail("CONFIRMED", []),
+        );
+      },
+      "GET /links/L-1/explanation": ok(explanation),
+      "POST /links/L-1/confirm": { status: 500 },
+    });
+    click("Confirm they are the same");
+    await screen.findByText(unknown);
+    expect(screen.queryByText(/Nothing was changed/)).toBeNull();
+    // No second write is offered until the link is read again.
+    expect(screen.queryByRole("button", { name: "Confirm they are the same" })).toBeNull();
+    click("Check what is saved");
+    await waitFor(() => expect(reads).toBe(2));
+    expect((await screen.findAllByText(/Strong match/)).length).toBeGreaterThan(0);
+  });
+
+  test("a lost answer to the access request reads the request again before the form returns", async () => {
+    let stubReads = 0;
+    window.history.replaceState(null, "", "/stubs/S-1/ask?from=E-1");
+    const api = mockApi({
+      ...baseTable("INVESTIGATOR", entityDetail([], [stub()])),
+      "GET /stubs/S-1": () => {
+        stubReads += 1;
+        return ok(stub(stubReads === 1 ? "NONE" : "PENDING"));
+      },
+      "POST /access-requests": { status: 502 },
+    });
+    render(<App fetchImpl={api.fetch} />);
+    fireEvent.change(screen.getByLabelText("Your user ID"), { target: { value: "demo" } });
+    fireEvent.change(screen.getByLabelText("Your password"), { target: { value: "secret-pass" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    fireEvent.change(await screen.findByLabelText(/Your reason/), {
+      target: { value: "I need to see the other case." },
+    });
+    click("Send request");
+    await screen.findByText(unknown);
+    expect(screen.queryByRole("button", { name: "Send request" })).toBeNull();
+    click("Check what is saved");
+    await screen.findByText(/already open/);
+    expect(
+      api.calls.filter((call) => call.path === "/access-requests" && call.method === "POST"),
+    ).toHaveLength(1);
   });
 });

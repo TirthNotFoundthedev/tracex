@@ -11,7 +11,7 @@ from tracex_api.context import OFFICER, Ctx, authed_ctx, endpoint, iso, load_pri
 from tracex_api.db import Row, many, need, one
 from tracex_api.engine_bridge import close_grant
 from tracex_api.errors import ApiError, invalid
-from tracex_api.policy import LinkAccess, link_access
+from tracex_api.policy import VISIBLE_LINK_STATES, LinkAccess, link_access
 from tracex_api.views import (
     LinkFacts,
     as_uuid,
@@ -421,7 +421,12 @@ def withdraw_access_request(request_id: str, ctx: Ctx = Depends(authed_ctx)) -> 
         raise ctx.not_found(request_id, resolved=request_id if r else None)
     if r["state"] != "PENDING":
         raise ApiError("NOT_PENDING")
-    ctx.conn.execute("UPDATE access_requests SET state = 'WITHDRAWN' WHERE id = %s", (r["id"],))
+    moved = ctx.conn.execute(
+        "UPDATE access_requests SET state = 'WITHDRAWN' WHERE id = %s AND state = 'PENDING'",
+        (r["id"],),
+    )
+    if moved.rowcount != 1:
+        raise ApiError("NOT_PENDING")
     ctx.audit(
         "ACCESS_REQUEST_WITHDRAWN",
         refs=[str(r["near_case_id"]), str(r["far_case_id"])],
@@ -470,9 +475,14 @@ def approve_access_request(request_id: str, ctx: Ctx = Depends(authed_ctx)) -> d
     body = ctx.body(ApproveBody)
     if body.duration_days not in (7, 30, 90):
         raise invalid("duration_days", "invalid_enum")
-    link = link_row(ctx, str(r["link_id"]))
+    # Same order as a link decision (link row first), so a rejection either commits before this
+    # check and closes the path, or waits until the grant exists and closes it.
+    link = one(ctx.conn, "SELECT * FROM links WHERE link_id = %s FOR UPDATE", (r["link_id"],))
     link = need(link)
-    if link["state"] not in ("AUTO", "SUGGESTED", "CONFIRMED"):
+    locked = one(ctx.conn, "SELECT state FROM access_requests WHERE id = %s FOR UPDATE", (r["id"],))
+    if locked is None or locked["state"] != "PENDING":
+        raise ApiError("NOT_PENDING")
+    if link["state"] not in VISIBLE_LINK_STATES:
         raise ApiError("INVALID_TRANSITION")
     requester = one(ctx.conn, "SELECT * FROM users WHERE id = %s", (r["requester_id"],))
     requester = need(requester)
@@ -530,11 +540,13 @@ def deny_access_request(request_id: str, ctx: Ctx = Depends(authed_ctx)) -> dict
     if r["state"] != "PENDING":
         raise ApiError("NOT_PENDING")
     body = ctx.body(DenyBody)
-    ctx.conn.execute(
+    moved = ctx.conn.execute(
         "UPDATE access_requests SET state = 'DENIED', decided_by = %s, decided_at = %s, "
-        "decision_note = %s WHERE id = %s",
+        "decision_note = %s WHERE id = %s AND state = 'PENDING'",
         (uuid.UUID(ctx.me.user_id), ctx.now(), body.note, r["id"]),
     )
+    if moved.rowcount != 1:
+        raise ApiError("NOT_PENDING")
     ctx.audit(
         "ACCESS_REQUEST_REJECTED",
         refs=[str(r["near_case_id"]), str(r["far_case_id"])],

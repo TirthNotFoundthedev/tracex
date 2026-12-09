@@ -33,7 +33,14 @@ from tracex_engine.ingest import SourceRef
 from tracex_engine.matching.blocking import MAX_BLOCK, Pair, canonical, linkable_party
 from tracex_engine.matching.corpus import Corpus
 from tracex_engine.matching.evidence import Context, tier1_used_values
-from tracex_engine.matching.flags import HUB, MULTI_USER, SHARED, ValueKey, identifier_flags
+from tracex_engine.matching.flags import (
+    HUB,
+    MULTI_USER,
+    SHARED,
+    ValueKey,
+    frequent_keys,
+    identifier_flags,
+)
 from tracex_engine.scoring import EvidenceItem, Source
 
 MIN_K = 2
@@ -65,7 +72,7 @@ class _Prepared:
     def __init__(self, corpus: Corpus) -> None:
         self.corpus = corpus
         self.index = NetworkIndex(corpus.graphs)
-        self.flags = identifier_flags(corpus)
+        self.flags = identifier_flags(corpus, frequent=frequent_keys(corpus))
         self._networks: dict[str, Network] = {}
 
     def _flagged(self, key: ValueKey, excluded: frozenset[str]) -> bool:
@@ -128,6 +135,7 @@ class Tier3Provider:
 
     def __init__(self) -> None:
         self._prepared: _Prepared | None = None
+        self.skipped_blocks = 0
 
     def _for(self, corpus: Corpus) -> _Prepared:
         if self._prepared is None or self._prepared.corpus is not corpus:
@@ -143,9 +151,11 @@ class Tier3Provider:
             for key in prepared.network(person.entity_id):
                 holders[key].append(person.entity_id)
         shared: dict[Pair, int] = defaultdict(int)
+        self.skipped_blocks = 0
         for key in sorted(holders):
             block = sorted(holders[key], key=entity_sort_key)
             if len(block) > MAX_BLOCK:
+                self.skipped_blocks += 1
                 continue
             for i, first in enumerate(block):
                 for second in block[i + 1 :]:
