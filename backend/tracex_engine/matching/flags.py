@@ -66,7 +66,8 @@ def frequent_keys(corpus: Corpus) -> frozenset[str]:
 def identifier_flags(
     corpus: Corpus,
     confirmed_person_pairs: frozenset[frozenset[str]] = frozenset(),
-    frequent: frozenset[str] = frozenset(),
+    *,
+    frequent: frozenset[str],
 ) -> dict[ValueKey, frozenset[str]]:
     """Flags per identifier value; values without a flag are absent."""
     flags: dict[ValueKey, set[str]] = defaultdict(set)
@@ -113,9 +114,7 @@ def _multi_user(
     return False
 
 
-def best_name_sim(
-    names_a: set[str], names_b: set[str], frequent: frozenset[str] = frozenset()
-) -> Decimal:
+def best_name_sim(names_a: set[str], names_b: set[str], frequent: frozenset[str]) -> Decimal:
     """Highest `name_sim` over main names and aliases of both sides, counting only names that
     share a non-common token spelled alike (ratio at least 0.85, errata 6); names that agree
     only on common tokens or only by sound (`kamal` / `kamla`) compare as 0, and a placeholder

@@ -9,6 +9,8 @@ import uuid
 from decimal import Decimal
 from itertools import count
 
+import pytest
+
 from tests.engine.matching.support import (
     AttributionCode,
     account,
@@ -24,11 +26,13 @@ from tests.engine.matching.support import (
 from tracex_engine.graph import CaseGraph, Entity, EntityType
 from tracex_engine.matching import InMemoryLinkStore, LinkState, Matcher
 from tracex_engine.matching.blocking import party_candidates
+from tracex_engine.matching.checks import owner_names_check
 from tracex_engine.matching.corpus import Corpus
 from tracex_engine.matching.evidence import Context, shared_identifier_items
 from tracex_engine.matching.flags import frequent_keys, identifier_flags
 from tracex_engine.matching.owners import names_agree_somewhere, owner_match
 from tracex_engine.matching.tier2 import Tier2Provider
+from tracex_engine.matching.tier3 import _Prepared
 from tracex_engine.normalize.phonetic import phonetic_key
 
 _IDS = count(1)
@@ -65,7 +69,9 @@ def _transposed_owners() -> tuple[Corpus, Entity, Entity]:
 
 def test_f2_a_transposed_phone_pair_gives_no_shared_phone_anchor() -> None:
     corpus, pa, pb = _transposed_owners()
-    ctx = Context(corpus, identifier_flags(corpus), lambda x, y: True, lambda x, y: True)
+    ctx = Context(
+        corpus, identifier_flags(corpus, frequent=frozenset()), lambda x, y: True, lambda x, y: True
+    )
 
     assert shared_identifier_items(ctx, pa, pb) == []
     near = Tier2Provider().items(ctx, pa, pb)
@@ -94,7 +100,7 @@ def test_f3_a_frequent_first_name_flags_a_phone_two_people_own() -> None:
     corpus, *_ = _two_rajesh()
     frequent = frozenset({phonetic_key("rajesh")})
 
-    assert "MULTI_USER" not in identifier_flags(corpus).get(
+    assert "MULTI_USER" not in identifier_flags(corpus, frequent=frozenset()).get(
         (EntityType.PHONE, "9000012345"), frozenset()
     )
     flagged = identifier_flags(corpus, frequent=frequent)[(EntityType.PHONE, "9000012345")]
@@ -105,9 +111,28 @@ def test_f3_owner_agreement_and_the_owner_check_use_the_same_frequent_keys() -> 
     corpus, pa, pb, _, _ = _two_rajesh()
     frequent = frozenset({phonetic_key("rajesh")})
 
-    assert names_agree_somewhere(corpus, pa, pb)
+    assert names_agree_somewhere(corpus, pa, pb, frozenset())
     assert not names_agree_somewhere(corpus, pa, pb, frequent)
     assert owner_match(corpus, pa, pb, frequent) is None
+
+
+def test_f3_tier3_flags_a_phone_with_corpus_common_owners(monkeypatch: pytest.MonkeyPatch) -> None:
+    corpus, *_ = _two_rajesh()
+    monkeypatch.setattr(
+        "tracex_engine.matching.tier3.frequent_keys", lambda _: frozenset({phonetic_key("rajesh")})
+    )
+
+    assert "MULTI_USER" in _Prepared(corpus).flags[(EntityType.PHONE, "9000012345")]
+
+
+def test_f3_owner_check_does_not_agree_on_corpus_common_names() -> None:
+    corpus, pa, pb, _, _ = _two_rajesh()
+    frequent = frozenset({phonetic_key("rajesh")})
+    ctx = Context(
+        corpus, identifier_flags(corpus, frequent=frequent), lambda x, y: False, frequent=frequent
+    )
+
+    assert owner_names_check(ctx, pa, pb)["outcome"] == "DIFFER"
 
 
 def test_f3_a_run_with_a_frequent_first_name_gives_no_second_signal() -> None:
@@ -266,7 +291,7 @@ def test_x1_ownership_at_different_banks_is_not_one_anchor() -> None:
         ex, ey = entities[x], entities[y]
         return (ex.normalized, ex.ifsc) == (ey.normalized, ey.ifsc)
 
-    ctx = Context(corpus, identifier_flags(corpus), same_account)
+    ctx = Context(corpus, identifier_flags(corpus, frequent=frozenset()), same_account)
 
     items = shared_identifier_items(ctx, first(a, EntityType.PERSON), first(b, EntityType.PERSON))
 

@@ -94,9 +94,7 @@ def _agreement(
     return best
 
 
-def names_agree_somewhere(
-    corpus: Corpus, a: Entity, b: Entity, frequent: frozenset[str] = frozenset()
-) -> bool:
+def names_agree_somewhere(corpus: Corpus, a: Entity, b: Entity, frequent: frozenset[str]) -> bool:
     """Some owner of `a` and some owner of `b` have agreeing names (conflicts not looked at)."""
     return any(
         _agreement(corpus, ta.party_id, tb.party_id, frequent) is not None
@@ -106,7 +104,7 @@ def names_agree_somewhere(
 
 
 def owner_match(
-    corpus: Corpus, a: Entity, b: Entity, frequent: frozenset[str] = frozenset()
+    corpus: Corpus, a: Entity, b: Entity, frequent: frozenset[str]
 ) -> OwnerMatch | None:
     """The agreeing owner pair, with no hard conflict between the two parties, with the
     highest name strength x attribution factor."""

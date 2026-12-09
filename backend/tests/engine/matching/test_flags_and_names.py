@@ -23,7 +23,7 @@ KEY = (EntityType.PHONE, PHONE)
 
 
 def flags_of(*graphs: object) -> dict[tuple[EntityType, str], frozenset[str]]:
-    return identifier_flags(Corpus.load(store_of(*graphs)))  # type: ignore[arg-type]
+    return identifier_flags(Corpus.load(store_of(*graphs)), frequent=frozenset())  # type: ignore[arg-type]
 
 
 def test_two_owners_in_one_case_make_the_phone_shared_in_every_case() -> None:
@@ -143,4 +143,4 @@ def test_placeholder_names(name: str, placeholder: bool) -> None:
 )
 def test_multi_user_reads_the_real_name_sim(a: set[str], b: set[str], sim: str) -> None:
     """MULTI_USER uses `name_sim` (errata 6): close spellings of one name are one user."""
-    assert best_name_sim(a, b) == Decimal(sim)
+    assert best_name_sim(a, b, frozenset()) == Decimal(sim)
