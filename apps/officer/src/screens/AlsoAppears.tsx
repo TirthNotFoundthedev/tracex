@@ -7,6 +7,7 @@ import { Await, Screen } from "../components/Screen";
 import { restrictedType } from "../lib/entity";
 import { formatDate } from "../lib/format";
 import { renderTemplate } from "../lib/explain";
+import { linkStrength } from "../lib/strength";
 import { displayValue } from "../lib/value";
 import { useLoad } from "../lib/useLoad";
 import { paths, useNav } from "../router";
@@ -39,14 +40,15 @@ function CaseCard({
   const nav = useNav();
   const other = link.ends.find((end) => end.entity.entity_id !== entityId) ?? link.ends[0];
   const possible = link.state === "SUGGESTED";
+  const strength = linkStrength(link.band);
   const reason = renderTemplate(link.main_reason.template_key, link.main_reason.params, lang);
   const caseNumber = other?.case.case_number ?? "";
   const line = other?.case.title
     ? tt("also.caseLine", { number: caseNumber, title: other.case.title })
     : shared("evidence.case", { case: caseNumber });
   return (
-    <section className="officer-card" data-kind={possible ? "possible" : "strong"}>
-      <StrengthBadge strength={possible ? "possible" : "strong"} />
+    <section className="officer-card" data-kind={strength}>
+      <StrengthBadge strength={strength} />
       <p className="officer-card__title">{line}</p>
       {reason ? <p className="tx-body">{reason}</p> : null}
       <Button

@@ -261,6 +261,33 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("officer flow", () => {
+  test("a confirmed medium-band link keeps its possible strength and failed checks", async () => {
+    const medium = { ...linkSummary("CONFIRMED"), band: "MEDIUM" };
+    const api = mockApi({
+      ...baseTable("INVESTIGATOR", entityDetail([medium])),
+      "GET /links/L-1": ok({ ...linkDetail("CONFIRMED", []), band: "MEDIUM" }),
+      "GET /links/L-1/explanation": ok({
+        ...explanation,
+        state: "CONFIRMED",
+        band: "MEDIUM",
+        gates: {
+          passed: false,
+          failed: [{ gate: "G5", template_key: "match.gate.low_extraction", records: [1] }],
+        },
+      }),
+    });
+    render(<App fetchImpl={api.fetch} />);
+    await signIn();
+    click(/Case 24\/118/);
+    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
+    expect(await screen.findByText("Possible match. Please check.")).toBeTruthy();
+    click("See why these are linked");
+    await screen.findByRole("heading", { level: 2, name: "Why we think so" });
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Please check this link");
+    expect(screen.getByText("Possible match. Please check.")).toBeTruthy();
+    expect(screen.getByText("Needs officer review: one record was hard to read.")).toBeTruthy();
+  });
   test("sign in, my cases, case, item, also appears in, why linked", async () => {
     const api = await openLink({
       ...baseTable("INVESTIGATOR", entityDetail([linkSummary("AUTO")])),
