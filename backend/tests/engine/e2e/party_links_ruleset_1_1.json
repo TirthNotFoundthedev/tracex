@@ -416,38 +416,17 @@
    "state": "SUGGESTED",
    "type": "PERSON"
   },
-  "C-150:00007|C-162:00011": {
-   "band": "HIGH",
-   "cases": [
-    "C-150",
-    "C-162"
-   ],
-   "gates": [],
-   "items": [
-    [
-     "PER_LOCALITY",
-     4.0
-    ],
-    [
-     "PER_NAME_SIM",
-     30.0
-    ],
-    [
-     "SHARED_ACCOUNT",
-     50.0
-    ]
-   ],
-   "score": "84.0",
-   "state": "AUTO",
-   "type": "PERSON"
-  },
   "C-151:00008|C-258:00009": {
-   "band": "HIGH",
+   "band": "MEDIUM",
    "cases": [
     "C-151",
     "C-258"
    ],
-   "gates": [],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
    "items": [
     [
      "PER_AGE_CLOSE",
@@ -467,20 +446,24 @@
     ],
     [
      "SHARED_PHONE",
-     45.0
+     9.0
     ]
    ],
-   "score": "92.0",
-   "state": "AUTO",
+   "score": "56.0",
+   "state": "SUGGESTED",
    "type": "PERSON"
   },
   "C-151:00008|C-451:00005": {
-   "band": "HIGH",
+   "band": "MEDIUM",
    "cases": [
     "C-151",
     "C-451"
    ],
-   "gates": [],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
    "items": [
     [
      "PER_AGE_CLOSE",
@@ -500,11 +483,11 @@
     ],
     [
      "SHARED_PHONE",
-     45.0
+     9.0
     ]
    ],
-   "score": "92.0",
-   "state": "AUTO",
+   "score": "56.0",
+   "state": "SUGGESTED",
    "type": "PERSON"
   },
   "C-156:00006|C-455:00005": {
@@ -574,12 +557,16 @@
    "type": "PERSON"
   },
   "C-156:00008|C-451:00002": {
-   "band": "HIGH",
+   "band": "MEDIUM",
    "cases": [
     "C-156",
     "C-451"
    ],
-   "gates": [],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
    "items": [
     [
      "PER_LOCALITY",
@@ -595,20 +582,24 @@
     ],
     [
      "SHARED_PHONE",
-     45.0
+     9.0
     ]
    ],
-   "score": "82.0",
-   "state": "AUTO",
+   "score": "46.0",
+   "state": "SUGGESTED",
    "type": "PERSON"
   },
   "C-160:00003|C-256:00009": {
-   "band": "HIGH",
+   "band": "MEDIUM",
    "cases": [
     "C-160",
     "C-256"
    ],
-   "gates": [],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
    "items": [
     [
      "PER_LOCALITY",
@@ -624,11 +615,11 @@
     ],
     [
      "SHARED_PHONE",
-     45.0
+     9.0
     ]
    ],
-   "score": "82.0",
-   "state": "AUTO",
+   "score": "46.0",
+   "state": "SUGGESTED",
    "type": "PERSON"
   },
   "C-207:00002|C-304:00002": {
@@ -868,12 +859,16 @@
    "type": "PERSON"
   },
   "C-258:00009|C-451:00005": {
-   "band": "HIGH",
+   "band": "MEDIUM",
    "cases": [
     "C-258",
     "C-451"
    ],
-   "gates": [],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
    "items": [
     [
      "PER_AGE_CLOSE",
@@ -893,11 +888,11 @@
     ],
     [
      "SHARED_PHONE",
-     45.0
+     9.0
     ]
    ],
-   "score": "92.0",
-   "state": "AUTO",
+   "score": "56.0",
+   "state": "SUGGESTED",
    "type": "PERSON"
   },
   "C-259:00004|C-453:00002": {
@@ -1170,30 +1165,6 @@
     ]
    ],
    "score": "46.0",
-   "state": "SUGGESTED",
-   "type": "PERSON"
-  },
-  "C-361:00006|C-450:00006": {
-   "band": "MEDIUM",
-   "cases": [
-    "C-361",
-    "C-450"
-   ],
-   "gates": [
-    "G1",
-    "G3"
-   ],
-   "items": [
-    [
-     "PER_NAME_SIM",
-     12.0
-    ],
-    [
-     "SHARED_PHONE",
-     45.0
-    ]
-   ],
-   "score": "57.0",
    "state": "SUGGESTED",
    "type": "PERSON"
   },
@@ -1648,38 +1619,17 @@
    "state": "AUTO",
    "type": "PERSON"
   },
-  "C-150:00007|C-162:00011": {
-   "band": "HIGH",
-   "cases": [
-    "C-150",
-    "C-162"
-   ],
-   "gates": [],
-   "items": [
-    [
-     "PER_LOCALITY",
-     4.0
-    ],
-    [
-     "PER_NAME_SIM",
-     30.0
-    ],
-    [
-     "SHARED_ACCOUNT",
-     50.0
-    ]
-   ],
-   "score": "84.0",
-   "state": "AUTO",
-   "type": "PERSON"
-  },
   "C-151:00008|C-258:00009": {
-   "band": "HIGH",
+   "band": "MEDIUM",
    "cases": [
     "C-151",
     "C-258"
    ],
-   "gates": [],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
    "items": [
     [
      "PER_AGE_CLOSE",
@@ -1699,20 +1649,24 @@
     ],
     [
      "SHARED_PHONE",
-     45.0
+     9.0
     ]
    ],
-   "score": "92.0",
-   "state": "AUTO",
+   "score": "56.0",
+   "state": "SUGGESTED",
    "type": "PERSON"
   },
   "C-151:00008|C-451:00005": {
-   "band": "HIGH",
+   "band": "MEDIUM",
    "cases": [
     "C-151",
     "C-451"
    ],
-   "gates": [],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
    "items": [
     [
      "PER_AGE_CLOSE",
@@ -1732,11 +1686,11 @@
     ],
     [
      "SHARED_PHONE",
-     45.0
+     9.0
     ]
    ],
-   "score": "92.0",
-   "state": "AUTO",
+   "score": "56.0",
+   "state": "SUGGESTED",
    "type": "PERSON"
   },
   "C-156:00006|C-455:00005": {
@@ -1806,12 +1760,16 @@
    "type": "PERSON"
   },
   "C-156:00008|C-451:00002": {
-   "band": "HIGH",
+   "band": "MEDIUM",
    "cases": [
     "C-156",
     "C-451"
    ],
-   "gates": [],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
    "items": [
     [
      "PER_LOCALITY",
@@ -1827,20 +1785,24 @@
     ],
     [
      "SHARED_PHONE",
-     45.0
+     9.0
     ]
    ],
-   "score": "82.0",
-   "state": "AUTO",
+   "score": "46.0",
+   "state": "SUGGESTED",
    "type": "PERSON"
   },
   "C-160:00003|C-256:00009": {
-   "band": "HIGH",
+   "band": "MEDIUM",
    "cases": [
     "C-160",
     "C-256"
    ],
-   "gates": [],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
    "items": [
     [
      "PER_LOCALITY",
@@ -1856,11 +1818,11 @@
     ],
     [
      "SHARED_PHONE",
-     45.0
+     9.0
     ]
    ],
-   "score": "82.0",
-   "state": "AUTO",
+   "score": "46.0",
+   "state": "SUGGESTED",
    "type": "PERSON"
   },
   "C-207:00002|C-304:00002": {
@@ -2100,12 +2062,16 @@
    "type": "PERSON"
   },
   "C-258:00009|C-451:00005": {
-   "band": "HIGH",
+   "band": "MEDIUM",
    "cases": [
     "C-258",
     "C-451"
    ],
-   "gates": [],
+   "gates": [
+    "G1",
+    "G2",
+    "G3"
+   ],
    "items": [
     [
      "PER_AGE_CLOSE",
@@ -2125,11 +2091,11 @@
     ],
     [
      "SHARED_PHONE",
-     45.0
+     9.0
     ]
    ],
-   "score": "92.0",
-   "state": "AUTO",
+   "score": "56.0",
+   "state": "SUGGESTED",
    "type": "PERSON"
   },
   "C-259:00004|C-453:00002": {
@@ -2402,30 +2368,6 @@
     ]
    ],
    "score": "46.0",
-   "state": "SUGGESTED",
-   "type": "PERSON"
-  },
-  "C-361:00006|C-450:00006": {
-   "band": "MEDIUM",
-   "cases": [
-    "C-361",
-    "C-450"
-   ],
-   "gates": [
-    "G1",
-    "G3"
-   ],
-   "items": [
-    [
-     "PER_NAME_SIM",
-     12.0
-    ],
-    [
-     "SHARED_PHONE",
-     45.0
-    ]
-   ],
-   "score": "57.0",
    "state": "SUGGESTED",
    "type": "PERSON"
   },
