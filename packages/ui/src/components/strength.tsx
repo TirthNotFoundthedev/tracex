@@ -21,8 +21,9 @@ export interface StrengthBadgeProps {
   compact?: boolean;
 }
 
-export type LinkStrengthState = "SUGGESTED" | "CONFIRMED" | "AUTO";
-export type LinkStrengthBand = "HIGH" | "MEDIUM";
+/** Same values as the API `LinkState` and `Band` schemas. packages/ui has no API types, so they are listed here. */
+export type LinkStrengthState = "SUGGESTED" | "CONFIRMED" | "AUTO" | "REJECTED" | "UNDONE";
+export type LinkStrengthBand = "HIGH" | "MEDIUM" | "LOW";
 
 /**
  * The one rule for how strong a link reads, shared by the officer and admin apps (D90, D102).

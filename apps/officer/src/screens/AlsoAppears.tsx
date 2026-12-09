@@ -40,6 +40,7 @@ function CaseCard({
   const other = link.ends.find((end) => end.entity.entity_id !== entityId) ?? link.ends[0];
   const strength = strengthOf(link.state, link.band);
   // Button wording is workflow, not strength: it asks for a check while the link waits for review. The summary has no allowed_actions, so the state is read here.
+  // eslint-disable-next-line tracex/no-suggested-state-comparison -- button wording follows workflow state, not strength
   const waiting = link.state === "SUGGESTED";
   const reason = renderTemplate(link.main_reason.template_key, link.main_reason.params, lang);
   const caseNumber = other?.case.case_number ?? "";

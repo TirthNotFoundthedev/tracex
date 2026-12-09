@@ -2,14 +2,16 @@ import { expect, test } from "vitest";
 
 import { strengthOf, type LinkStrengthBand, type LinkStrengthState } from "../index";
 
-const bands: LinkStrengthBand[] = ["HIGH", "MEDIUM"];
-const states: LinkStrengthState[] = ["SUGGESTED", "CONFIRMED", "AUTO"];
+const bands: LinkStrengthBand[] = ["HIGH", "MEDIUM", "LOW"];
+const states: LinkStrengthState[] = ["SUGGESTED", "CONFIRMED", "AUTO", "REJECTED", "UNDONE"];
 
 // One table for every state and band pair (D90). Both apps import this function, so they cannot drift.
 const expected: Record<LinkStrengthState, Record<LinkStrengthBand, "strong" | "possible">> = {
-  SUGGESTED: { HIGH: "strong", MEDIUM: "possible" },
-  CONFIRMED: { HIGH: "strong", MEDIUM: "strong" },
-  AUTO: { HIGH: "strong", MEDIUM: "strong" },
+  SUGGESTED: { HIGH: "strong", MEDIUM: "possible", LOW: "possible" },
+  CONFIRMED: { HIGH: "strong", MEDIUM: "strong", LOW: "strong" },
+  AUTO: { HIGH: "strong", MEDIUM: "strong", LOW: "strong" },
+  REJECTED: { HIGH: "strong", MEDIUM: "possible", LOW: "possible" },
+  UNDONE: { HIGH: "strong", MEDIUM: "possible", LOW: "possible" },
 };
 
 test("a link still waiting for review follows its band", () => {
