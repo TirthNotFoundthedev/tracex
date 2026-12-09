@@ -64,6 +64,8 @@ export function UploadPage({ api, lang, pollMs = 3000 }: UploadPageProps) {
   const [problem, setProblem] = useState<FailureResult | undefined>();
   const [sending, setSending] = useState(false);
   const [sentTo, setSentTo] = useState<string | undefined>();
+  const [pollFailure, setPollFailure] = useState<FailureResult | undefined>();
+  const [pollTick, setPollTick] = useState(0);
 
   const [attempted, setAttempted] = useState<{ head: string | undefined; files: File[] }>();
   const [possibleUpload, setPossibleUpload] = useState(false);
@@ -113,7 +115,10 @@ export function UploadPage({ api, lang, pollMs = 3000 }: UploadPageProps) {
     ]);
     if (places.kind !== "ok") return setLoad({ state: "failed", result: places });
     if (uploads.kind !== "ok") return setLoad({ state: "failed", result: uploads });
-    setBatches(uploads.data.items);
+    setBatches((old) => {
+      const known = new Set(old.map((batch) => batch.batch_id));
+      return [...old, ...uploads.data.items.filter((batch) => !known.has(batch.batch_id))];
+    });
     setLoad({
       state: "ready",
       places: places.data.items.flatMap((state) =>
@@ -128,18 +133,30 @@ export function UploadPage({ api, lang, pollMs = 3000 }: UploadPageProps) {
 
   const unfinished = batches.some((b) => b.status === "WAITING" || b.status === "READING");
   useEffect(() => {
-    if (!unfinished || unknown) return;
+    if (!unfinished || unknown || pollFailure) return;
     let cancelled = false;
     const timer = setTimeout(() => {
-      void api.client.listUploads({ limit: 50 }).then((result) => {
-        if (!cancelled && result.kind === "ok") setBatches(result.data.items);
+      void Promise.all(
+        batches
+          .filter((batch) => batch.status === "WAITING" || batch.status === "READING")
+          .map((batch) => api.client.getUpload(batch.batch_id)),
+      ).then((results) => {
+        if (cancelled) return;
+        const failure = results.find((result) => result.kind !== "ok");
+        if (failure && failure.kind !== "ok") setPollFailure(failure);
+        const updated = new Map(
+          results.flatMap((result) =>
+            result.kind === "ok" ? [[result.data.batch_id, result.data] as const] : [],
+          ),
+        );
+        setBatches((old) => old.map((batch) => updated.get(batch.batch_id) ?? batch));
       });
     }, pollMs);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [api, unfinished, batches, pollMs, unknown]);
+  }, [api, unfinished, batches, pollMs, unknown, pollFailure, pollTick]);
 
   const submit = async () => {
     if (sending || unknown) return;
@@ -215,6 +232,16 @@ export function UploadPage({ api, lang, pollMs = 3000 }: UploadPageProps) {
         />
       ) : null}
       {checking ? <Loading label={t("loading.default", lang)} /> : null}
+      {pollFailure ? (
+        <FailureView
+          result={pollFailure}
+          lang={lang}
+          onRetry={() => {
+            setPollFailure(undefined);
+            setPollTick((tick) => tick + 1);
+          }}
+        />
+      ) : null}
       {unknown && checkFailure ? <FailureView result={checkFailure} lang={lang} /> : null}
       {possibleUpload ? (
         <Message kind="info">{t("upload.possibleAcceptance", lang)}</Message>

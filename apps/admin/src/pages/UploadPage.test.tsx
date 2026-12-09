@@ -306,3 +306,21 @@ test.each(["absent", "accepted"])(
     );
   },
 );
+
+test("keeps checking an unfinished batch by ID after a temporary failure", async () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  let reads = 0;
+  const { api, calls } = page({
+    "GET /uploads": json(200, { items: [batch()], next_cursor: null }),
+    [`GET /uploads/${id}`]: () =>
+      reads++ === 0 ? json(503) : json(200, batch({ status: "DONE" })),
+  });
+  renderPage(<UploadPage api={api} lang="en" pollMs={10} />);
+  expect(
+    await screen.findByText("The system is paused for a safety check. Try again later."),
+  ).toBeTruthy();
+  expect(screen.getByText("Waiting")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByText("Done")).toBeTruthy();
+  expect(calls.filter((c) => c.path === `/uploads/${id}`)).toHaveLength(2);
+});
