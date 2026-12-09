@@ -6,7 +6,7 @@ import type { components } from "../api/schema";
 import { useApp } from "../app-context";
 import { FailureView } from "../components/FailureView";
 import { Await, Screen, titleFor } from "../components/Screen";
-import { entityIcon, type EntityType } from "../lib/entity";
+import { entityIcon } from "../lib/entity";
 import { displayValue } from "../lib/value";
 import { useLoad } from "../lib/useLoad";
 import type { MessageKey } from "../i18n";
@@ -14,16 +14,15 @@ import { paths, useNav } from "../router";
 
 type EntitySummary = components["schemas"]["EntitySummary"];
 
-const GROUPS: { id: string; types: EntityType[]; key: MessageKey }[] = [
-  { id: "person", types: ["PERSON", "ORG"], key: "case.group.person" },
-  { id: "phone", types: ["PHONE"], key: "case.group.phone" },
-  { id: "account", types: ["ACCOUNT"], key: "case.group.account" },
-  { id: "vehicle", types: ["VEHICLE"], key: "case.group.vehicle" },
+const GROUPS: { id: string; groups: string[]; key: MessageKey }[] = [
+  { id: "person", groups: ["PERSON", "ORG"], key: "case.group.person" },
+  { id: "phone", groups: ["PHONE"], key: "case.group.phone" },
+  { id: "account", groups: ["ACCOUNT", "UPI"], key: "case.group.account" },
+  { id: "vehicle", groups: ["VEHICLE"], key: "case.group.vehicle" },
 ];
 
 /** A UPI ID ("name@bank") is stored as a phone but is not one: no phone icon, and the row says what it is (T-016). */
-const isUpi = (item: EntitySummary): boolean =>
-  item.type === "PHONE" && item.display_value.includes("@");
+const isUpi = (item: EntitySummary): boolean => item.group === "UPI";
 
 /** O3: the four groups of items in one case. The rows are the actions, so there is no primary button. */
 export function Case({ caseId }: { caseId: string }) {
@@ -77,18 +76,20 @@ export function Case({ caseId }: { caseId: string }) {
             <>
               <p className="tx-body">{tt("case.subtitle")}</p>
               {GROUPS.map((group) => {
-                const rows = items.filter((item) => group.types.includes(item.type));
-                const counted = group.types.reduce(
-                  (sum, type) => sum + (page.counts_by_type?.[type] ?? 0),
-                  0,
-                );
+                const rows = items.filter((item) => group.groups.includes(item.group ?? item.type));
+                const counts = page.counts_by_group ?? page.counts_by_type;
+                const counted = group.groups.reduce((sum, type) => sum + (counts?.[type] ?? 0), 0);
                 return (
                   <section key={group.id} className="tx-section">
                     <h2 className="tx-section__title">
-                      {tt(group.key, { n: page.counts_by_type ? counted : rows.length })}
+                      {tt(group.key, { n: counts ? counted : rows.length })}
                     </h2>
                     {rows.length === 0 ? (
-                      <p className="tx-body">{tt("case.groupEmpty")}</p>
+                      <p className="tx-body">
+                        {tt(
+                          cursor && (!counts || counted > 0) ? "case.groupMore" : "case.groupEmpty",
+                        )}
+                      </p>
                     ) : (
                       <ul className="officer-list">
                         {rows.map((item) => (

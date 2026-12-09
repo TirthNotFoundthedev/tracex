@@ -111,7 +111,7 @@ export function panelContent(
     const reason: Reason = { text };
     for (const source of item.sources ?? []) {
       const mapped = toSource(source);
-      const id = `${mapped.caseNumber}|${mapped.documentType}|${mapped.page}|${mapped.line}`;
+      const id = `${source.case_id}|${source.document_id}|${source.page}|${source.line}`;
       if (!seen.has(id)) {
         seen.add(id);
         sources.push(mapped);

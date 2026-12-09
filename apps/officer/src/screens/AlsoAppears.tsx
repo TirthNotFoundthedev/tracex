@@ -4,10 +4,13 @@ import { useEffect, useState } from "react";
 import type { components } from "../api/schema";
 import { useApp } from "../app-context";
 import { Await, Screen } from "../components/Screen";
+import { FailureView } from "../components/FailureView";
+import type { FailureResult } from "../api/resultKeys";
 import { restrictedType } from "../lib/entity";
 import { formatDate } from "../lib/format";
 import { renderTemplate } from "../lib/explain";
 import { displayValue } from "../lib/value";
+import { listAllMine } from "../lib/accessRequests";
 import { useLoad } from "../lib/useLoad";
 import { paths, useNav } from "../router";
 
@@ -120,16 +123,23 @@ export function AlsoAppears({ entityId }: { entityId: string }) {
   const [epoch, setEpoch] = useState(0);
   const [loaded] = useLoad(() => client.getEntity(entityId), `${entityId}|${epoch}`);
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [notesFailure, setNotesFailure] = useState<FailureResult>();
+  const [notesEpoch, setNotesEpoch] = useState(0);
   const detail = loaded.status === "ok" ? loaded.data : undefined;
   const hasDenied = detail?.stubs.some((stub) => stub.access_request.status === "DENIED") ?? false;
 
   useEffect(() => {
     if (!hasDenied) return;
     let current = true;
-    void client.listAccessRequests({ scope: "mine", status: "DENIED" }).then((result) => {
-      if (!current || result.kind !== "ok") return;
+    setNotesFailure(undefined);
+    void listAllMine(client, "DENIED").then((result) => {
+      if (!current) return;
+      if (result.kind !== "ok") {
+        setNotesFailure(result);
+        return;
+      }
       const found: Record<string, string> = {};
-      for (const item of result.data.items) {
+      for (const item of result.data) {
         if (item.view === "MINE" && item.decision_note)
           found[item.stub.stub_id] = item.decision_note;
       }
@@ -138,7 +148,7 @@ export function AlsoAppears({ entityId }: { entityId: string }) {
     return () => {
       current = false;
     };
-  }, [client, hasDenied]);
+  }, [client, hasDenied, notesEpoch]);
 
   return (
     <Screen
@@ -179,6 +189,9 @@ export function AlsoAppears({ entityId }: { entityId: string }) {
                   primary={index === 0}
                 />
               ))}
+              {notesFailure ? (
+                <FailureView result={notesFailure} onRetry={() => setNotesEpoch((n) => n + 1)} />
+              ) : null}
               <HiddenMatchNote stubs={entity.stubs} />
               {entity.stubs.map((stub) => (
                 <StubCard
