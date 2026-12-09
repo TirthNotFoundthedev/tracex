@@ -21,6 +21,18 @@ export interface StrengthBadgeProps {
   compact?: boolean;
 }
 
+export type LinkStrengthState = "SUGGESTED" | "CONFIRMED" | "AUTO";
+export type LinkStrengthBand = "HIGH" | "MEDIUM";
+
+/**
+ * The one rule for how strong a link reads, shared by the officer and admin apps (D90, D102).
+ * A link that is already made (CONFIRMED or AUTO) reads Strong whatever its band. A link still waiting for
+ * review follows its band: Strong from the high band, Possible from the medium band. "Waiting" is a status
+ * shown beside the badge, never a lower strength (T-009).
+ */
+export const strengthOf = (state: LinkStrengthState, band: LinkStrengthBand): Strength =>
+  state === "AUTO" || state === "CONFIRMED" ? "strong" : band === "HIGH" ? "strong" : "possible";
+
 /** Colour + icon + words + border style + 3-step bar, so one failing channel leaves four. */
 export function StrengthBadge({ strength, adminScore, compact }: StrengthBadgeProps) {
   const { app, t } = useUi();

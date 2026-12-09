@@ -7,6 +7,7 @@ import {
   Select,
   StrengthBadge,
   Table,
+  strengthOf,
 } from "@tracex/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -17,7 +18,6 @@ import { FailureView } from "../components/FailureView";
 import { renderTemplate, groupPhone } from "../explain";
 import { dateOnly } from "../format";
 import { t, type AnyMessageKey, type Language } from "../i18n";
-import { strengthOf } from "../strength";
 import { usePageSize } from "../pageSize";
 import { LinkPanel } from "./LinkPanel";
 

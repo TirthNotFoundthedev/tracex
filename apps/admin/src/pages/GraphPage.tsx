@@ -8,6 +8,7 @@ import {
   TextField,
   type GraphEdge,
   type GraphNode,
+  strengthOf,
 } from "@tracex/ui";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 
@@ -17,7 +18,6 @@ import type { components } from "../api/schema";
 import { FailureView } from "../components/FailureView";
 import { t, type Language } from "../i18n";
 import type { Role } from "../nav";
-import { strengthOf } from "../strength";
 import { LinkPanel } from "./LinkPanel";
 
 type EntitySummary = components["schemas"]["EntitySummary"];

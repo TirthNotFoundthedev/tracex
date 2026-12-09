@@ -7,6 +7,7 @@ import {
   Message,
   ReasonList,
   StrengthBadge,
+  strengthOf,
   useUi,
   type ApiResult,
 } from "@tracex/ui";
@@ -19,7 +20,6 @@ import { FailureView } from "../components/FailureView";
 import { Await, Screen, titleFor } from "../components/Screen";
 import { isName } from "../lib/entity";
 import { panelContent } from "../lib/explain";
-import { linkStrength } from "../lib/strength";
 import { displayValue } from "../lib/value";
 import { useLoad } from "../lib/useLoad";
 import type { MessageKey } from "../i18n";
@@ -113,7 +113,11 @@ export function WhyLinked({ linkId, from }: { linkId: string; from: string | und
   }
 
   const title = titleFor(loaded, tt, (both) =>
-    tt(linkStrength(both.detail.band) === "possible" ? "why.titlePossible" : "why.titleStrong"),
+    tt(
+      strengthOf(both.detail.state, both.detail.band) === "possible"
+        ? "why.titlePossible"
+        : "why.titleStrong",
+    ),
   );
 
   return (
@@ -228,7 +232,7 @@ export function WhyLinked({ linkId, from }: { linkId: string; from: string | und
 
           const content = panelContent(explanation, lang, caseNumbers, shared("item.case"));
           const allowed = new Set(link.allowed_actions);
-          const strength = linkStrength(link.band);
+          const strength = strengthOf(link.state, link.band);
           // The API list already encodes role, state and area. The screen follows it and adds no state check.
           const canConfirm = allowed.has("CONFIRM");
           const canReject = allowed.has("REJECT");

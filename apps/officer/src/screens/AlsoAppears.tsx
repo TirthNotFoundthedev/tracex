@@ -1,4 +1,4 @@
-import { Button, EmptyState, RestrictedCard, StrengthBadge, useUi } from "@tracex/ui";
+import { Button, EmptyState, RestrictedCard, StrengthBadge, strengthOf, useUi } from "@tracex/ui";
 import { useEffect, useState } from "react";
 
 import type { components } from "../api/schema";
@@ -7,7 +7,6 @@ import { Await, Screen } from "../components/Screen";
 import { restrictedType } from "../lib/entity";
 import { formatDate } from "../lib/format";
 import { renderTemplate } from "../lib/explain";
-import { linkStrength } from "../lib/strength";
 import { displayValue } from "../lib/value";
 import { useLoad } from "../lib/useLoad";
 import { paths, useNav } from "../router";
@@ -39,8 +38,9 @@ function CaseCard({
   const { t: shared } = useUi();
   const nav = useNav();
   const other = link.ends.find((end) => end.entity.entity_id !== entityId) ?? link.ends[0];
-  const possible = link.state === "SUGGESTED";
-  const strength = linkStrength(link.band);
+  const strength = strengthOf(link.state, link.band);
+  // Button wording is workflow, not strength: it asks for a check while the link waits for review. The summary has no allowed_actions, so the state is read here.
+  const waiting = link.state === "SUGGESTED";
   const reason = renderTemplate(link.main_reason.template_key, link.main_reason.params, lang);
   const caseNumber = other?.case.case_number ?? "";
   const line = other?.case.title
@@ -55,7 +55,7 @@ function CaseCard({
         variant={primary ? "primary" : "secondary"}
         onClick={() => nav.go(paths.link(link.link_id, entityId))}
       >
-        {tt(possible ? "also.checkThis" : "also.whyLinked")}
+        {tt(waiting ? "also.checkThis" : "also.whyLinked")}
       </Button>
     </section>
   );

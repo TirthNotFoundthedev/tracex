@@ -9,6 +9,7 @@ import {
   ReasonList,
   StrengthBadge,
   type ApiResult,
+  strengthOf,
 } from "@tracex/ui";
 import { useCallback, useEffect, useState } from "react";
 
@@ -19,7 +20,6 @@ import { FailureView } from "../components/FailureView";
 import { panelContent, groupPhone } from "../explain";
 import { dateOnly } from "../format";
 import { t, type Language, type MessageKey } from "../i18n";
-import { strengthOf } from "../strength";
 import { lastDecision, reopeningOf, roleLabel, type Actor } from "../linkHistory";
 
 type LinkDetail = components["schemas"]["LinkDetail"];

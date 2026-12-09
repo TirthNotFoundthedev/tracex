@@ -261,33 +261,60 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("officer flow", () => {
-  test("a confirmed medium-band link keeps its possible strength and failed checks", async () => {
-    const medium = { ...linkSummary("CONFIRMED"), band: "MEDIUM" };
-    const api = mockApi({
-      ...baseTable("INVESTIGATOR", entityDetail([medium])),
-      "GET /links/L-1": ok({ ...linkDetail("CONFIRMED", []), band: "MEDIUM" }),
-      "GET /links/L-1/explanation": ok({
-        ...explanation,
-        state: "CONFIRMED",
-        band: "MEDIUM",
-        gates: {
-          passed: false,
-          failed: [{ gate: "G5", template_key: "match.gate.low_extraction", records: [1] }],
-        },
-      }),
-    });
-    render(<App fetchImpl={api.fetch} />);
-    await signIn();
-    click(/Case 24\/118/);
-    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
-    expect(await screen.findByText("Possible match. Please check.")).toBeTruthy();
-    click("See why these are linked");
-    await screen.findByRole("heading", { level: 2, name: "Why we think so" });
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Please check this link");
-    expect(screen.getByText("Possible match. Please check.")).toBeTruthy();
-    expect(screen.getByText("Needs officer review: one record was hard to read.")).toBeTruthy();
-  });
+  // One strength rule for both apps (D90, D102): CONFIRMED and AUTO read Strong whatever the band; a waiting link follows its band.
+  const strengthCases = [
+    { state: "CONFIRMED", band: "MEDIUM", words: "Strong match", title: "Why these are linked" },
+    { state: "SUGGESTED", band: "HIGH", words: "Strong match", title: "Why these are linked" },
+    {
+      state: "SUGGESTED",
+      band: "MEDIUM",
+      words: "Possible match. Please check.",
+      title: "Please check this link",
+    },
+  ] as const;
+  test.each(strengthCases)(
+    "a $state $band link reads $words on the card and the explanation page",
+    async ({ state, band, words, title }) => {
+      const summary = { ...linkSummary(state), band };
+      const api = mockApi({
+        ...baseTable("INVESTIGATOR", entityDetail([summary])),
+        "GET /links/L-1": ok({ ...linkDetail(state, []), band }),
+        "GET /links/L-1/explanation": ok({ ...explanation, state, band }),
+      });
+      render(<App fetchImpl={api.fetch} />);
+      await signIn();
+      click(/Case 24\/118/);
+      fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+      fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
+      expect(await screen.findByText(words)).toBeTruthy();
+      fireEvent.click(
+        await screen.findByRole("button", { name: /See why these are linked|Check this/ }),
+      );
+      await screen.findByRole("heading", { level: 2, name: "Why we think so" });
+      expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(title);
+      expect(screen.getByText(words)).toBeTruthy();
+    },
+  );
+  test.each(["CONFIRMED", "AUTO"] as const)(
+    "a failed check still shows on a %s HIGH link",
+    async (state) => {
+      const api = await openLink({
+        ...baseTable("INVESTIGATOR", entityDetail([linkSummary(state)])),
+        "GET /links/L-1": ok(linkDetail(state, [])),
+        "GET /links/L-1/explanation": ok({
+          ...explanation,
+          state,
+          gates: {
+            passed: false,
+            failed: [{ gate: "G5", template_key: "match.gate.low_extraction", records: [1] }],
+          },
+        }),
+      });
+      expect(api).toBeTruthy();
+      expect(screen.getByText("Strong match")).toBeTruthy();
+      expect(screen.getByText("Needs officer review: one record was hard to read.")).toBeTruthy();
+    },
+  );
   test("sign in, my cases, case, item, also appears in, why linked", async () => {
     const api = await openLink({
       ...baseTable("INVESTIGATOR", entityDetail([linkSummary("AUTO")])),
