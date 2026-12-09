@@ -44,6 +44,16 @@ def test_a_later_decision_waits_for_the_earlier_one_on_its_link(
     assert _unacked(world) == 0
 
 
+def test_a_run_refused_for_an_undelivered_decision_says_so_not_run_in_progress(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R2-C-BACK-sonnet X3: a stuck outbox row is not a running job (nothing to poll)."""
+    confirm_while_engine_is_down(world, monkeypatch)  # the engine stays down
+    answer = world.api.post("hari", "/matching/runs", {})
+    assert answer.status_code == 409, answer.text
+    assert answer.json()["code"] == "DECISIONS_NOT_DELIVERED"
+
+
 def test_a_failed_first_delivery_keeps_every_later_decision_for_the_link_waiting(
     world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:

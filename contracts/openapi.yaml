@@ -1468,7 +1468,7 @@ paths:
         - ingest
       operationId: startMatchingRun
       summary: Start a matching run over all cases
-      description: "Runs are batch and jurisdiction-blind. The scope is by upload batch (`batch_ids`, or every batch not yet run); new input is matched against all loaded cases. The run reads `thresholds_version` once at start. **Guard:** a run starts only when the decision outbox has no unacknowledged row, and while a run is RUNNING the four decision operations answer 409 `RUN_IN_PROGRESS`; both directions use the same code. The engine returns transition records; the API rejects any record whose `from` state does not equal the Postgres state, and otherwise writes the link rows and audit rows (LINK_AUTO_CREATED, LINK_SUGGESTED, LINK_DEMOTED, LINK_PROMOTED, LINK_WITHDRAWN, SYSTEM actor). A WITHDRAWN link keeps its row in state WITHDRAWN (never deleted, never readable, not block-listed). The response and the run record expose totals of AUTO and SUGGESTED created only: no LOW count, no per-case or per-pair counts."
+      description: "Runs are batch and jurisdiction-blind. The scope is by upload batch (`batch_ids`, or every batch not yet run); new input is matched against all loaded cases. The run reads `thresholds_version` once at start. **Guard:** a run starts only when the decision outbox has no unacknowledged row (the start retries delivery first; if a row still cannot be delivered it answers 409 `DECISIONS_NOT_DELIVERED`, which is not a running job and has none to poll), and while a run is RUNNING the four decision operations answer 409 `RUN_IN_PROGRESS`; both directions use the same code. The engine returns transition records; the API rejects any record whose `from` state does not equal the Postgres state, and otherwise writes the link rows and audit rows (LINK_AUTO_CREATED, LINK_SUGGESTED, LINK_DEMOTED, LINK_PROMOTED, LINK_WITHDRAWN, SYSTEM actor). A WITHDRAWN link keeps its row in state WITHDRAWN (never deleted, never readable, not block-listed). The response and the run record expose totals of AUTO and SUGGESTED created only: no LOW count, no per-case or per-pair counts."
       x-required-role: ADMIN
       x-jurisdiction: system-wide (A/A/A); the response carries system-wide totals only
       x-audit-event: MATCHING_RUN_STARTED
@@ -2337,6 +2337,7 @@ components:
         - PENDING_EXISTS
         - LAST_APPROVER
         - RUN_IN_PROGRESS
+        - DECISIONS_NOT_DELIVERED
         - VALIDATION_FAILED
         - TOO_MANY_REQUESTS
         - NOT_READY
