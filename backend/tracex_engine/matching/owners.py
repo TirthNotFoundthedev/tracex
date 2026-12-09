@@ -86,7 +86,7 @@ def _agreement(
         return best
     for na in names_a:
         for nb in names_b:
-            if best_name_sim({na}, {nb}) < PERSON_AGREE_MIN:
+            if best_name_sim({na}, {nb}, frequent) < PERSON_AGREE_MIN:
                 continue
             strength = name_similarity(na, nb, frequent).strength
             if best is None or strength > best[0]:
@@ -94,17 +94,17 @@ def _agreement(
     return best
 
 
-def names_agree_somewhere(corpus: Corpus, a: Entity, b: Entity) -> bool:
+def names_agree_somewhere(corpus: Corpus, a: Entity, b: Entity, frequent: frozenset[str]) -> bool:
     """Some owner of `a` and some owner of `b` have agreeing names (conflicts not looked at)."""
     return any(
-        _agreement(corpus, ta.party_id, tb.party_id, frozenset()) is not None
+        _agreement(corpus, ta.party_id, tb.party_id, frequent) is not None
         for ta in owner_ties(corpus, a)
         for tb in owner_ties(corpus, b)
     )
 
 
 def owner_match(
-    corpus: Corpus, a: Entity, b: Entity, frequent: frozenset[str] = frozenset()
+    corpus: Corpus, a: Entity, b: Entity, frequent: frozenset[str]
 ) -> OwnerMatch | None:
     """The agreeing owner pair, with no hard conflict between the two parties, with the
     highest name strength x attribution factor."""

@@ -83,9 +83,9 @@ def owner_names_check(ctx: Context, a: Entity, b: Entity) -> dict[str, Any]:
     present = (bool(sides[0]["values"]), bool(sides[1]["values"]))
     if not all(present):
         return _check("OWNER_NAMES", NO_DATA, _missing(present))
-    if owner_match(ctx.corpus, a, b) is not None:
+    if owner_match(ctx.corpus, a, b, ctx.frequent) is not None:
         outcome = AGREE
-    elif names_agree_somewhere(ctx.corpus, a, b):
+    elif names_agree_somewhere(ctx.corpus, a, b, ctx.frequent):
         outcome = CONFLICT
     else:
         outcome = DIFFER
