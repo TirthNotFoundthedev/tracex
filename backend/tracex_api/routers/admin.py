@@ -42,6 +42,7 @@ from tracex_api.policy import ROLES, can_read_user
 from tracex_api.routers.auth import user_out
 from tracex_api.views import as_uuid, page_slice
 from tracex_engine.graph import EntityIdConflict
+from tracex_engine.ingest import split_lines
 from tracex_engine.matching import ThresholdsError
 from tracex_engine.scoring import RULESET_VERSION, Thresholds
 
@@ -191,7 +192,7 @@ def _store_document(
         (uuid.UUID(case_id), doc_type_of(file_name), batch, file_name),
     )
     doc = need(doc)
-    for number, line in enumerate(text.splitlines(), start=1):
+    for number, line in enumerate(split_lines(text), start=1):
         conn.execute(
             "INSERT INTO document_lines (document_id, line_no, text) VALUES (%s, %s, %s)",
             (doc["id"], number, line),
