@@ -65,6 +65,18 @@ def canonical_filters(filters: dict[str, Any]) -> str:
     return "|".join(f"{k}={filters[k]}" for k in sorted(filters) if filters[k] is not None)
 
 
+def _open_page_cursor(ctx: Ctx, cursor: str, bound: str) -> dict[str, Any]:
+    """Open a list cursor and check it is bound to this reader, route and filters (422 if not)."""
+    invalid_cursor = ApiError("VALIDATION_FAILED", [{"field": "cursor", "code": "invalid_cursor"}])
+    try:
+        payload = open_cursor(ctx.state.settings.cursor_key, cursor, ctx.now())
+    except CursorError as exc:
+        raise invalid_cursor from exc
+    if payload.get("b") != bound:
+        raise invalid_cursor
+    return payload
+
+
 def page_slice[T](
     ctx: Ctx,
     items: Sequence[T],
@@ -77,13 +89,8 @@ def page_slice[T](
     offset = 0
     bound = f"{ctx.me.user_id}|{route}|{canonical_filters(filters)}"
     if cursor is not None:
-        try:
-            payload = open_cursor(ctx.state.settings.cursor_key, cursor, ctx.now())
-        except CursorError as exc:
-            raise ApiError(
-                "VALIDATION_FAILED", [{"field": "cursor", "code": "invalid_cursor"}]
-            ) from exc
-        if payload.get("b") != bound or not isinstance(payload.get("o"), int):
+        payload = _open_page_cursor(ctx, cursor, bound)
+        if not isinstance(payload.get("o"), int):
             raise ApiError("VALIDATION_FAILED", [{"field": "cursor", "code": "invalid_cursor"}])
         offset = int(payload["o"])
     chunk = items[offset : offset + limit]
@@ -106,23 +113,22 @@ def page_after[T](
     position: Callable[[T], tuple[datetime, str]],
 ) -> tuple[Sequence[T], str | None]:
     """Paging for a list ordered by `(updated_at desc, id)`. The cursor holds the position of the
-    last row shown, not a count of rows, so a row decided or withdrawn between two pages never
-    makes the next page skip one that was not shown yet."""
+    last row shown, not a count of rows, so a row withdrawn or decided that was already shown
+    cannot make the next page skip a row. Known limit: a row not shown yet that is decided between
+    two pages gets a new `updated_at`, moves in front of the cursor, and is missed by the next page
+    (a missed link, never a wrong one; the next full read shows it)."""
     ordered = sorted(items, key=lambda item: position(item)[1])
     ordered.sort(key=lambda item: position(item)[0], reverse=True)
     bound = f"{ctx.me.user_id}|{route}|{canonical_filters(filters)}"
     if cursor is not None:
-        invalid_cursor = ApiError(
-            "VALIDATION_FAILED", [{"field": "cursor", "code": "invalid_cursor"}]
-        )
+        payload = _open_page_cursor(ctx, cursor, bound)
         try:
-            payload = open_cursor(ctx.state.settings.cursor_key, cursor, ctx.now())
-            if payload.get("b") != bound:
-                raise invalid_cursor
             last_at = datetime.fromisoformat(str(payload["t"]))
             last_id = str(payload["i"])
-        except (CursorError, KeyError, ValueError) as exc:
-            raise invalid_cursor from exc
+        except (KeyError, ValueError) as exc:
+            raise ApiError(
+                "VALIDATION_FAILED", [{"field": "cursor", "code": "invalid_cursor"}]
+            ) from exc
         ordered = [
             item
             for item in ordered
