@@ -87,7 +87,8 @@ export const hi: Record<keyof typeof en, string> = {
   "upload.district": "थाना क्षेत्र",
   "upload.drop": "फ़ाइलें यहाँ छोड़ें या",
   "upload.choose": "फ़ाइलें चुनें",
-  "upload.types": "PDF, Word, Excel, टेक्स्ट, तस्वीरें",
+  "upload.types":
+    "2 MB तक की टेक्स्ट या CSV फ़ाइलें। हर फ़ाइल का नाम fir, notes, sdr, cdr या bank रखें, और .txt या .csv लगाएँ।",
   "upload.submit": "फ़ाइलें अपलोड करें",
   "upload.col.file": "फ़ाइल",
   "upload.col.case": "मामला",
@@ -95,6 +96,18 @@ export const hi: Record<keyof typeof en, string> = {
   "upload.status.reading": "पढ़ी जा रही है",
   "upload.status.done": "पूरा हुआ",
   "upload.failed.row": "पढ़ नहीं सके: फ़ाइल खुल नहीं सकी।",
+  "upload.failed.name":
+    "फ़ाइल का नाम मान्य नहीं है। fir, notes, sdr, cdr या bank रखें, और .txt या .csv लगाएँ।",
+  "upload.failed.large": "फ़ाइल 2 MB से बड़ी है।",
+  "upload.failed.utf8": "फ़ाइल UTF-8 टेक्स्ट नहीं है। इसे UTF-8 में सेव करें।",
+  "upload.failed.duplicate": "इस नाम की फ़ाइल मामले में पहले से है।",
+  "upload.failed.identity":
+    "फ़ाइल से पुराने रिकॉर्ड बदल जाएँगे। मामले की जाँच के लिए सहायता माँगें।",
+  "upload.failed.unreadable": "कोई पंक्ति पढ़ नहीं सके। फ़ाइल जाँचें।",
+  "upload.badName":
+    "{name}: नाम fir, notes, sdr, cdr या bank रखें (उसके बाद संख्या आ सकती है), और .txt या .csv लगाएँ।",
+  "upload.badSize": "{name} 2 MB से बड़ी है। छोटी फ़ाइल चुनें।",
+  "upload.skipped": "{n} पंक्तियाँ पढ़ नहीं सके और छोड़ दी गईं।",
   "upload.retry": "फिर कोशिश करें",
   "upload.possibleAcceptance":
     "नई बैच में आपकी फ़ाइलें हो सकती हैं। फिर से फ़ाइलें चुनने से पहले अपलोड सूची देखें।",

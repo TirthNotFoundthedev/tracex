@@ -9,6 +9,7 @@ import pytest
 
 from tests.api.conftest import Api, case_notes, upload_case
 from tracex_api.engine_bridge import ingest_case, unreadable_files
+from tracex_engine.ingest.cdr import CDR_HEADER
 
 PEOPLE = (
     "Number 9000022310 is used by Kalu.",
@@ -182,6 +183,18 @@ def test_a_file_the_reader_could_not_use_fails_instead_of_looking_done(api: Api)
     assert shown["cdr.csv"]["status"] == "FAILED"
     assert shown["cdr.csv"]["error_code"] == "UNREADABLE_FILE"
     assert shown["notes.txt"]["status"] == "DONE"
+
+
+def test_a_partly_read_file_reports_how_many_rows_were_skipped(api: Api) -> None:
+    good = "SYN-C-777-1,2026-09-18T10:15:00+05:30,75,9000021203,9000014471,VOICE,CELL9,Hillcrest"
+    files = {**case_notes("C-777", *PEOPLE), "cdr.csv": f"{','.join(CDR_HEADER)}\n{good}\njunk\n"}
+
+    upload_case(api, "C-777", "Rivergate", files)
+
+    shown = batches(api)
+    assert shown["cdr.csv"]["status"] == "DONE"
+    assert shown["cdr.csv"]["skipped_row_count"] == 1
+    assert shown["notes.txt"]["skipped_row_count"] == 0
 
 
 def fail_after_graph_write(monkeypatch: pytest.MonkeyPatch) -> None:
