@@ -94,10 +94,10 @@ export function MatchingPage({
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     setSlow(false);
-    if (!runId && !starting) return;
+    if (!runId) return;
     const timer = setTimeout(() => setSlow(true), slowAfterMs);
     return () => clearTimeout(timer);
-  }, [runId, starting, slowAfterMs]);
+  }, [runId, slowAfterMs]);
   useEffect(() => {
     if (!runId) return;
     let cancelled = false;
@@ -152,7 +152,7 @@ export function MatchingPage({
           ? { kind: "finished", run: result.data }
           : { kind: "failed" },
       );
-      await refresh();
+      await refresh({ runId: result.data.run_id });
     }
   };
 
@@ -208,12 +208,7 @@ export function MatchingPage({
       ) : null}
       {checking ? <Loading label={t("loading.default", lang)} /> : null}
       {unknown && checkFailure ? <FailureView result={checkFailure} lang={lang} /> : null}
-      {starting ? (
-        <>
-          <Loading label={t("loading.default", lang)} />
-          {slow ? <p>{t("loading.slow", lang)}</p> : null}
-        </>
-      ) : null}
+      {starting ? <Loading label={t("loading.default", lang)} slowAfterMs={slowAfterMs} /> : null}
       {running ? (
         <Message kind="info">
           <span>{t("matching.running", lang)}</span> <span>{t("matching.noStop", lang)}</span>
