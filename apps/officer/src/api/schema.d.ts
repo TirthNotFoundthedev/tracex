@@ -1356,11 +1356,18 @@ export interface components {
     };
     ConfirmLinkRequest: {
       expected_state?: components["schemas"]["LinkState"];
+      expected_updated_at?: components["schemas"]["ExpectedUpdatedAt"];
     };
+    /**
+     * Format: date-time
+     * @description The `updated_at` of the link detail (and of its explanation) the caller was shown. When sent, a decision is refused with 409 `STATE_MISMATCH` unless the link still has that `updated_at`, so a decision is never taken on evidence that a matching run has since replaced. Clients should always send it; a missing value skips only this check.
+     */
+    ExpectedUpdatedAt: string;
     LinkReasonRequest: {
       /** @description Stored on the link history only; never in the audit log. */
       reason: string;
       expected_state?: components["schemas"]["LinkState"];
+      expected_updated_at?: components["schemas"]["ExpectedUpdatedAt"];
     };
     Explanation: components["schemas"]["explanation.schema"];
     /** @enum {string} */
@@ -2446,6 +2453,11 @@ export interface components {
       clamp_adjustment: components["schemas"]["adjustment_clamp"];
       /** @description Only from, to, at and reason_code. The actor and the free-text reason stay on the link history and are never in this payload. */
       history: components["schemas"]["history_entry"][];
+      /**
+       * Format: date-time
+       * @description Added by the API, never by the engine: the `updated_at` of the link when this was read. It equals `updated_at` of the link detail, so a client can tell two reads of different moments apart and name it as `expected_updated_at` in a decision.
+       */
+      updated_at?: string;
       /** @description Added by the API, never by the engine: true when any value in this payload was masked. */
       masked?: boolean;
       /** @description Every check of this entity type that ran, in a fixed order (engine-matching spec section 7). A check never changes the score. Facts about one record are in `sides`; the API drops the side of a record whose case the viewer may not see, and drops a check whose outcome depends on that record unless the outcome is FOUND or AGREE (which an item or failed gate already shows). Side sources are lines of that record's own case and are not part of the cited-line set. */

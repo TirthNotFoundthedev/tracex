@@ -304,6 +304,7 @@ describe("officer flow", () => {
     await screen.findByText(/You confirmed this link/);
     expect(api.calls.find((call) => call.path === "/links/L-1/confirm")?.body).toEqual({
       expected_state: "SUGGESTED",
+      expected_updated_at: "2026-03-04T10:00:00Z",
     });
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
     expect(screen.getByRole("button", { name: "Back to this case" })).toBeTruthy();
@@ -331,6 +332,7 @@ describe("officer flow", () => {
     expect(api.calls.find((call) => call.path === "/links/L-1/undo")?.body).toEqual({
       reason: "Wrong phone",
       expected_state: "CONFIRMED",
+      expected_updated_at: "2026-03-04T10:00:00Z",
     });
     expect(screen.getByRole("button", { name: "Check this link again" })).toBeTruthy();
   });
@@ -356,6 +358,7 @@ describe("officer flow", () => {
     expect(api.calls.find((call) => call.path === "/links/L-1/reject")?.body).toEqual({
       reason: "Different people",
       expected_state: "SUGGESTED",
+      expected_updated_at: "2026-03-04T10:00:00Z",
     });
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
@@ -679,7 +682,11 @@ describe("reopen, allowed actions, wording and the access form", () => {
     click("Yes, open it again");
     await screen.findByText(/You opened this link again/);
     const post = api.calls.find((call) => call.path === "/links/L-1/reopen");
-    expect(post?.body).toEqual({ reason: "New call record", expected_state: "REJECTED" });
+    expect(post?.body).toEqual({
+      reason: "New call record",
+      expected_state: "REJECTED",
+      expected_updated_at: "2026-03-04T10:00:00Z",
+    });
   });
 
   test("no REOPEN in allowed_actions means no reopen button", async () => {
@@ -1930,5 +1937,56 @@ describe("a write whose answer was lost (D4 F5)", () => {
     expect(
       api.calls.filter((call) => call.path === "/access-requests" && call.method === "POST"),
     ).toHaveLength(1);
+  });
+});
+
+describe("D4 F2 / X7: the panel and the decision are tied to one version of the link", () => {
+  const withRevision = (at: string) => ({ ...explanation, updated_at: at });
+  const readyTable = (explanationReply: Handler) => ({
+    ...baseTable("INVESTIGATOR", entityDetail([linkSummary("SUGGESTED")])),
+    "GET /links/L-1": ok(linkDetail("SUGGESTED", ["CONFIRM", "REJECT"])),
+    "GET /links/L-1/explanation": explanationReply,
+    "POST /links/L-1/confirm": ok(linkDetail("CONFIRMED", ["UNDO"])),
+  });
+
+  async function open(table: Record<string, Handler>) {
+    const api = mockApi(table);
+    render(<App fetchImpl={api.fetch} />);
+    await signIn();
+    fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
+    await screen.findByText("Also appears in", { selector: "h1" });
+    fireEvent.click(await screen.findByRole("button", { name: /Check this/ }));
+    return api;
+  }
+
+  test("an explanation from another moment than the detail shows no decision buttons", async () => {
+    await open(readyTable(ok(withRevision("2026-03-05T10:00:00Z"))));
+    await screen.findByRole("button", { name: en["state.tryAgain"] });
+    expect(screen.queryByRole("button", { name: en["why.confirm"] })).toBeNull();
+  });
+
+  test("a read that differs once and then agrees is shown without a failure", async () => {
+    let calls = 0;
+    await open(
+      readyTable(() =>
+        ok(withRevision(++calls === 1 ? "2026-03-05T10:00:00Z" : "2026-03-04T10:00:00Z")),
+      ),
+    );
+    await screen.findByRole("heading", { level: 2, name: "Why we think so" });
+    expect(screen.queryByRole("button", { name: en["state.tryAgain"] })).toBeNull();
+  });
+
+  test("the decision names the revision of the explanation that was shown", async () => {
+    const api = await open(readyTable(ok(withRevision("2026-03-04T10:00:00Z"))));
+    await screen.findByRole("heading", { level: 2, name: "Why we think so" });
+    fireEvent.click(screen.getByRole("button", { name: en["why.confirm"] }));
+    await waitFor(() =>
+      expect(api.calls.find((c) => c.path === "/links/L-1/confirm")?.body).toEqual({
+        expected_state: "SUGGESTED",
+        expected_updated_at: "2026-03-04T10:00:00Z",
+      }),
+    );
   });
 });

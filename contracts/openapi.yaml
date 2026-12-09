@@ -3159,6 +3159,12 @@ components:
       properties:
         expected_state:
           $ref: "#/components/schemas/LinkState"
+        expected_updated_at:
+          $ref: "#/components/schemas/ExpectedUpdatedAt"
+    ExpectedUpdatedAt:
+      type: string
+      format: date-time
+      description: The `updated_at` of the link detail (and of its explanation) the caller was shown. When sent, a decision is refused with 409 `STATE_MISMATCH` unless the link still has that `updated_at`, so a decision is never taken on evidence that a matching run has since replaced. Clients should always send it; a missing value skips only this check.
     LinkReasonRequest:
       type: object
       additionalProperties: false
@@ -3172,6 +3178,8 @@ components:
           description: Stored on the link history only; never in the audit log.
         expected_state:
           $ref: "#/components/schemas/LinkState"
+        expected_updated_at:
+          $ref: "#/components/schemas/ExpectedUpdatedAt"
     Explanation:
       $ref: explanation.schema.json
     AccessRequestStatus:
