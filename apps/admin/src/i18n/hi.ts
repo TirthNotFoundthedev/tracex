@@ -97,17 +97,19 @@ export const hi: Record<keyof typeof en, string> = {
   "upload.status.done": "पूरा हुआ",
   "upload.failed.row": "पढ़ नहीं सके: फ़ाइल खुल नहीं सकी।",
   "upload.failed.name":
-    "फ़ाइल का नाम मान्य नहीं है। fir, notes, sdr, cdr या bank रखें, और .txt या .csv लगाएँ।",
-  "upload.failed.large": "फ़ाइल 2 MB से बड़ी है।",
-  "upload.failed.utf8": "फ़ाइल UTF-8 टेक्स्ट नहीं है। इसे UTF-8 में सेव करें।",
-  "upload.failed.duplicate": "इस नाम की फ़ाइल मामले में पहले से है।",
+    "फ़ाइल का नाम मान्य नहीं है। fir, notes, sdr, cdr या bank रखें, और .txt या .csv लगाएँ। कुछ भी सेव नहीं हुआ।",
+  "upload.failed.large": "फ़ाइल 2 MB से बड़ी है। कुछ भी सेव नहीं हुआ।",
+  "upload.failed.utf8": "फ़ाइल UTF-8 टेक्स्ट नहीं है। इसे UTF-8 में सेव करें। कुछ भी सेव नहीं हुआ।",
+  "upload.failed.duplicate": "इस नाम की फ़ाइल मामले में पहले से है। कुछ भी बदला नहीं गया।",
   "upload.failed.identity":
-    "फ़ाइल से पुराने रिकॉर्ड बदल जाएँगे। मामले की जाँच के लिए सहायता माँगें।",
-  "upload.failed.unreadable": "कोई पंक्ति पढ़ नहीं सके। फ़ाइल जाँचें।",
+    "फ़ाइल से पुराने रिकॉर्ड बदल जाएँगे, इसलिए इसकी कोई जानकारी मामले में नहीं जोड़ी गई। मामले की जाँच के लिए सहायता माँगें।",
+  "upload.failed.unreadable":
+    "कोई पंक्ति पढ़ नहीं सके। इस फ़ाइल की कोई जानकारी मामले में नहीं जोड़ी गई। फ़ाइल जाँचें।",
   "upload.badName":
     "{name}: नाम fir, notes, sdr, cdr या bank रखें (उसके बाद संख्या आ सकती है), और .txt या .csv लगाएँ।",
   "upload.badSize": "{name} 2 MB से बड़ी है। छोटी फ़ाइल चुनें।",
-  "upload.skipped": "{n} पंक्तियाँ पढ़ नहीं सके और छोड़ दी गईं।",
+  "upload.badSizeAny": "कोई फ़ाइल 2 MB से बड़ी है। छोटी फ़ाइल चुनें।",
+  "upload.skipped": "जो पंक्तियाँ पढ़ नहीं सके: {n}। उन्हें छोड़ दिया गया।",
   "upload.retry": "फिर कोशिश करें",
   "upload.possibleAcceptance":
     "नई बैच में आपकी फ़ाइलें हो सकती हैं। फिर से फ़ाइलें चुनने से पहले अपलोड सूची देखें।",

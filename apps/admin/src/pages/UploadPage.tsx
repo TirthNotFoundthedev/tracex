@@ -195,7 +195,7 @@ export function UploadPage({ api, lang, pollMs = 3000 }: UploadPageProps) {
       const code = result.fieldErrors.find((e) => e.field.split(".").at(-1) === "files")?.code;
       if (code === "too_large" || code === "too_many") {
         setBadFiles([
-          { name: "", key: code === "too_large" ? "upload.badSize" : "upload.tooMany" },
+          { name: "", key: code === "too_large" ? "upload.badSizeAny" : "upload.tooMany" },
         ]);
         return;
       }

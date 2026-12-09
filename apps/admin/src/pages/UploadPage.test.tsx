@@ -347,8 +347,14 @@ test.each([
   ["TOO_LARGE", "The file is larger than 2 MB."],
   ["NOT_UTF8", "The file is not UTF-8 text."],
   ["DUPLICATE_FILE", "A file with this name is already in the case."],
-  ["ENTITY_ID_CONFLICT", "The file would change existing records. Ask support to check the case."],
-  ["UNREADABLE_FILE", "No rows could be read. Check the file."],
+  [
+    "ENTITY_ID_CONFLICT",
+    "The file would change existing records, so nothing from it was added to the case. Ask support to check the case.",
+  ],
+  [
+    "UNREADABLE_FILE",
+    "No rows could be read. Nothing from this file was added to the case. Check the file.",
+  ],
 ])("explains upload failure %s", async (code, message) => {
   const { api } = page({
     "GET /uploads": json(200, {
@@ -370,7 +376,7 @@ test("explains a failed upload in Hindi", async () => {
   renderPage(<UploadPage api={api} lang="hi" />, "hi");
   expect(
     await screen.findByText(
-      "फ़ाइल से पुराने रिकॉर्ड बदल जाएँगे। मामले की जाँच के लिए सहायता माँगें।",
+      "फ़ाइल से पुराने रिकॉर्ड बदल जाएँगे, इसलिए इसकी कोई जानकारी मामले में नहीं जोड़ी गई। मामले की जाँच के लिए सहायता माँगें।",
     ),
   ).toBeTruthy();
 });
@@ -383,5 +389,39 @@ test("a partly read file says how many rows were skipped", async () => {
     }),
   });
   renderPage(<UploadPage api={api} lang="en" />);
-  expect(await screen.findByText("Done. 3 rows could not be read and were skipped.")).toBeTruthy();
+  expect(
+    await screen.findByText("Done. Rows that could not be read: 3. They were skipped."),
+  ).toBeTruthy();
+});
+
+test("a single skipped row reads correctly in English and Hindi", async () => {
+  const items = [batch({ status: "DONE", skipped_row_count: 1 })];
+  const en = page({ "GET /uploads": json(200, { items, next_cursor: null }) });
+  renderPage(<UploadPage api={en.api} lang="en" />);
+  expect(
+    await screen.findByText("Done. Rows that could not be read: 1. They were skipped."),
+  ).toBeTruthy();
+  cleanup();
+  const hi = page({ "GET /uploads": json(200, { items, next_cursor: null }) });
+  renderPage(<UploadPage api={hi.api} lang="hi" />, "hi");
+  expect(
+    await screen.findByText("पूरा हुआ. जो पंक्तियाँ पढ़ नहीं सके: 1। उन्हें छोड़ दिया गया।"),
+  ).toBeTruthy();
+});
+
+test("a 422 too_large names no file and reads correctly", async () => {
+  const { api } = page({
+    "POST /uploads": json(422, {
+      code: "VALIDATION_ERROR",
+      field_errors: [{ field: "body.files", code: "too_large" }],
+    }),
+  });
+  renderPage(<UploadPage api={api} lang="en" />);
+  await ready();
+  fillCase();
+  pick();
+  fireEvent.click(screen.getByRole("button", { name: "Upload files" }));
+  expect(
+    await screen.findByText("A file is larger than 2 MB. Choose a smaller file."),
+  ).toBeTruthy();
 });

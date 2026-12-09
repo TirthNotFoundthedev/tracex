@@ -102,17 +102,19 @@ export const en = {
   "upload.status.done": "Done",
   "upload.failed.row": "Could not read: the file could not be opened.",
   "upload.failed.name":
-    "The file name is not accepted. Use fir, notes, sdr, cdr or bank, with .txt or .csv.",
-  "upload.failed.large": "The file is larger than 2 MB.",
-  "upload.failed.utf8": "The file is not UTF-8 text. Save it as UTF-8.",
-  "upload.failed.duplicate": "A file with this name is already in the case.",
+    "The file name is not accepted. Use fir, notes, sdr, cdr or bank, with .txt or .csv. Nothing was saved.",
+  "upload.failed.large": "The file is larger than 2 MB. Nothing was saved.",
+  "upload.failed.utf8": "The file is not UTF-8 text. Save it as UTF-8. Nothing was saved.",
+  "upload.failed.duplicate": "A file with this name is already in the case. Nothing was changed.",
   "upload.failed.identity":
-    "The file would change existing records. Ask support to check the case.",
-  "upload.failed.unreadable": "No rows could be read. Check the file.",
+    "The file would change existing records, so nothing from it was added to the case. Ask support to check the case.",
+  "upload.failed.unreadable":
+    "No rows could be read. Nothing from this file was added to the case. Check the file.",
   "upload.badName":
     "{name}: use the name fir, notes, sdr, cdr or bank (a number may follow), with .txt or .csv.",
   "upload.badSize": "{name} is larger than 2 MB. Choose a smaller file.",
-  "upload.skipped": "{n} rows could not be read and were skipped.",
+  "upload.badSizeAny": "A file is larger than 2 MB. Choose a smaller file.",
+  "upload.skipped": "Rows that could not be read: {n}. They were skipped.",
   "upload.retry": "Try again",
   "upload.possibleAcceptance":
     "New batches may include your files. Check the upload list before selecting files again.",
