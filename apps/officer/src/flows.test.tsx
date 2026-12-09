@@ -1990,3 +1990,57 @@ describe("D4 F2 / X7: the panel and the decision are tied to one version of the 
     );
   });
 });
+
+describe("D113: a decision on a link that changed is refused in plain words", () => {
+  const mismatch = {
+    status: 409,
+    body: { code: "STATE_MISMATCH", message_key: "error.state_mismatch" },
+  };
+
+  async function refuse(lang: "en" | "hi") {
+    const api = mockApi({
+      ...baseTable("INVESTIGATOR", entityDetail([linkSummary("SUGGESTED")])),
+      "GET /links/L-1": ok(linkDetail("SUGGESTED", ["CONFIRM", "REJECT"])),
+      "GET /links/L-1/explanation": ok({ ...explanation, updated_at: "2026-03-04T10:00:00Z" }),
+      "POST /links/L-1/confirm": mismatch,
+    });
+    render(<App fetchImpl={api.fetch} initialLang={lang} />);
+    if (lang === "hi") await signInHindi();
+    else await signIn();
+    fireEvent.click(await screen.findByRole("button", { name: /24\/118/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    const t = lang === "hi" ? hi : en;
+    fireEvent.click(await screen.findByRole("button", { name: t["item.showOther"] }));
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: new RegExp(`${t["also.whyLinked"]}|${t["also.checkThis"]}`),
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: t["why.confirm"] }));
+    await screen.findByText(t["state.changedMeanwhile"]);
+    return { api, t };
+  }
+  const reads = (api: ReturnType<typeof mockApi>, path: string) =>
+    api.calls.filter((call) => call.method === "GET" && call.path === path).length;
+
+  test.each(["en", "hi"] as const)(
+    "a 409 STATE_MISMATCH says so in %s, shows no success and does not try again by itself",
+    async (lang) => {
+      const { api, t } = await refuse(lang);
+      expect(screen.queryByText(t["state.changedMeanwhile"])).toBeTruthy();
+      expect(screen.queryByText(/You confirmed this link/)).toBeNull();
+      expect(api.calls.filter((c) => c.path === "/links/L-1/confirm")).toHaveLength(1);
+      expect(reads(api, "/links/L-1")).toBe(1);
+      expect(reads(api, "/links/L-1/explanation")).toBe(1);
+    },
+  );
+
+  test("Try again reads the link and its explanation again and sends nothing", async () => {
+    const { api, t } = await refuse("en");
+    fireEvent.click(screen.getByRole("button", { name: t["state.tryAgain"] }));
+    await waitFor(() => expect(reads(api, "/links/L-1")).toBe(2));
+    expect(reads(api, "/links/L-1/explanation")).toBe(2);
+    expect(api.calls.filter((c) => c.path === "/links/L-1/confirm")).toHaveLength(1);
+    expect(screen.queryByText(/You confirmed this link/)).toBeNull();
+  });
+});
