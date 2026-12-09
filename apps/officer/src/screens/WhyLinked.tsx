@@ -8,10 +8,10 @@ import {
   ReasonList,
   StrengthBadge,
   useUi,
+  type ApiResult,
 } from "@tracex/ui";
 import { useState } from "react";
 
-import type { ApiResult } from "../api/http";
 import type { FailureResult } from "../api/resultKeys";
 import type { components } from "../api/schema";
 import { useApp } from "../app-context";
@@ -127,6 +127,10 @@ export function WhyLinked({ linkId, from }: { linkId: string; from: string | und
           const backToCase = () => nav.go(ownCase ? paths.case(ownCase.case_id) : paths.cases);
 
           if (failure?.kind === "notFound") return <FailureView result={failure} />;
+          // The answer to a decision was lost: show no confirm step until the link is read again.
+          if (failure?.kind === "outcomeUnknown") {
+            return <FailureView result={failure} onRetry={refresh} />;
+          }
           const problem = failure ? <FailureView result={failure} onRetry={refresh} /> : null;
 
           if (view.name === "reject" || view.name === "undo" || view.name === "reopen") {

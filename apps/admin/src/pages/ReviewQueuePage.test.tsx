@@ -873,6 +873,56 @@ test("409 STATE_MISMATCH says someone changed it and offers the list", async () 
   await waitFor(() => expect(window.location.pathname).toBe("/review"));
 });
 
+test("409 BUSY on a decision keeps the confirm step for a retry and is not 'someone changed it' (D5 F4)", async () => {
+  open(
+    {
+      ...queue({ SUGGESTED: [item()] }),
+      [`GET /links/${LINK}`]: json(200, detail()),
+      [`GET /links/${LINK}/explanation`]: json(200, explanation()),
+      [`POST /links/${LINK}/confirm`]: json(409, { code: "BUSY" }),
+    },
+    "en",
+    `/review/${LINK}`,
+  );
+  await screen.findByText("Please check this link");
+  fireEvent.click(button("Confirm they are the same"));
+  fireEvent.click(button("Yes, confirm"));
+  expect(
+    await screen.findByText("The system is busy. Please wait a moment, then try again."),
+  ).toBeTruthy();
+  expect(screen.queryByText(/Someone changed this/)).toBeNull();
+  expect(button("Yes, confirm")).toBeTruthy();
+});
+
+test("a decision whose answer was lost says so, offers a re-read and no second write (D5 F4, X8)", async () => {
+  let reads = 0;
+  open(
+    {
+      ...queue({ SUGGESTED: [item()] }),
+      [`GET /links/${LINK}`]: () => {
+        reads += 1;
+        return json(200, detail());
+      },
+      [`GET /links/${LINK}/explanation`]: json(200, explanation()),
+      [`POST /links/${LINK}/confirm`]: json(500),
+    },
+    "en",
+    `/review/${LINK}`,
+  );
+  await screen.findByText("Please check this link");
+  fireEvent.click(button("Confirm they are the same"));
+  fireEvent.click(button("Yes, confirm"));
+  expect(
+    await screen.findByText(
+      "We could not confirm whether this was saved. Check what is recorded before you try again.",
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText(/Nothing was changed/)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Yes, confirm" })).toBeNull();
+  fireEvent.click(button("Check what is saved"));
+  await waitFor(() => expect(reads).toBe(2));
+});
+
 test("any 503 on a decision shows the safety-pause string", async () => {
   open(
     {

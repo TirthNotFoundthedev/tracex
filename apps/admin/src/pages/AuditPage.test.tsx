@@ -710,3 +710,18 @@ test("a failed sign-in shows the user ID that was typed, and says if it was a lo
 // REAL GAP (T-012): the log opens on every kind of row, so the ~40 "Looked at" rows of a session
 // still bury the officer's own action. A default that hides them (or a "My actions" choice) is not built.
 test.todo("T-012: the signed-in person's own actions are easy to find among the page-view rows");
+test("a lost verification result can be checked again without claiming nothing changed", async () => {
+  let posts = 0;
+  setup("SENIOR", {
+    "POST /audit/verify": () => (posts++ === 0 ? json(500) : json(200, { result: "OK" })),
+  });
+  await inTable("Asha Devi");
+  const verify = screen.getByRole<HTMLButtonElement>("button", { name: "Check the log is intact" });
+  fireEvent.click(verify);
+  expect(
+    await screen.findByText("The verification result is unavailable. Run the check again."),
+  ).toBeTruthy();
+  expect(verify.disabled).toBe(false);
+  fireEvent.click(verify);
+  await waitFor(() => expect(posts).toBe(2));
+});

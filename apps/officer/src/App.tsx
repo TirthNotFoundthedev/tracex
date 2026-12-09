@@ -1,8 +1,7 @@
-import { UiProvider } from "@tracex/ui";
+import { UiProvider, type FetchLike } from "@tracex/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { createClient } from "./api/client";
-import type { FetchLike } from "./api/http";
 import { createSession, type Session, type SessionState } from "./api/session";
 import { AppContext, makeTt, useApp } from "./app-context";
 import { FailureView } from "./components/FailureView";

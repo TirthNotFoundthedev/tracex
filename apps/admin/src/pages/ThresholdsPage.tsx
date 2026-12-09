@@ -8,6 +8,8 @@ import type { components } from "../api/schema";
 import { FailureView } from "../components/FailureView";
 import { t, type Language } from "../i18n";
 
+import { useOutcomeCheck } from "./useOutcomeCheck";
+
 type Thresholds = components["schemas"]["Thresholds"];
 type Pair = { high: number; medium: number };
 
@@ -61,19 +63,44 @@ export function ThresholdsPage({ api, lang, role }: ThresholdsPageProps) {
   const [saving, setSaving] = useState(false);
   const [sent, setSent] = useState(false);
 
-  const refresh = useCallback(async () => {
+  const [submitted, setSubmitted] = useState<Pair>();
+  const [alreadyApplied, setAlreadyApplied] = useState<Pair>();
+  const { checking, checkFailure, check } = useOutcomeCheck();
+  const unknown = problem?.kind === "outcomeUnknown";
+
+  const read = useCallback(async () => {
     const [current, waiting] = await Promise.all([
       api.client.getThresholds(),
       api.client.listPendingChanges({ state: "PENDING", kind: "THRESHOLDS", limit: 1 }),
     ]);
-    if (current.kind !== "ok") return setLoad({ state: "failed", result: current });
+    if (current.kind !== "ok") return current;
     // Only a 200 says whether a change waits; until then the Save form stays hidden.
-    if (waiting.kind !== "ok") return setLoad({ state: "failed", result: waiting });
+    if (waiting.kind !== "ok") return waiting;
     const pending = pairOf(waiting.data.items[0]?.new_value);
-    setStrong(String(current.data.high_min));
-    setPossible(String(current.data.medium_min));
-    setLoad({ state: "ready", current: current.data, pending });
+    return { state: "ready" as const, current: current.data, pending };
   }, [api]);
+
+  const refresh = useCallback(async () => {
+    const result = await read();
+    if ("kind" in result) return setLoad({ state: "failed", result });
+    setStrong(String(result.current.high_min));
+    setPossible(String(result.current.medium_min));
+    setLoad(result);
+  }, [read]);
+
+  const reconcile = () =>
+    check(async () => {
+      const result = await read();
+      if ("kind" in result) return result;
+      setLoad(result);
+      if (
+        submitted?.high === result.current.high_min &&
+        submitted.medium === result.current.medium_min
+      ) {
+        setAlreadyApplied(submitted);
+      }
+      setProblem(undefined);
+    });
 
   useEffect(() => {
     void refresh();
@@ -97,7 +124,14 @@ export function ThresholdsPage({ api, lang, role }: ThresholdsPageProps) {
   const canEdit = role === "ADMIN";
   const max = possibleMax(strong);
 
+  const applied =
+    alreadyApplied !== undefined &&
+    whole(strong) === alreadyApplied.high &&
+    whole(possible) === alreadyApplied.medium;
+  const blocked = saving || !!pending || unknown || applied;
+
   const save = async () => {
+    if (!canEdit || blocked) return;
     setProblem(undefined);
     setSent(false);
     const high = whole(strong);
@@ -107,6 +141,7 @@ export function ThresholdsPage({ api, lang, role }: ThresholdsPageProps) {
     setBad({ strong: strongBad, possible: possibleBad });
     if (high === undefined || medium === undefined || strongBad || possibleBad) return;
 
+    setSubmitted({ high, medium });
     setSaving(true);
     const result = await api.client.proposeChange({
       kind: "THRESHOLDS",
@@ -152,7 +187,16 @@ export function ThresholdsPage({ api, lang, role }: ThresholdsPageProps) {
         ))}
       </div>
       {sent ? <Message kind="info">{t("approvals.sent", lang)}</Message> : null}
-      {problem ? <FailureView result={problem} lang={lang} /> : null}
+      {problem ? (
+        <FailureView
+          result={problem}
+          lang={lang}
+          {...(unknown && !checking ? { onRetry: () => void reconcile() } : {})}
+        />
+      ) : null}
+      {checking ? <Loading label={t("loading.default", lang)} /> : null}
+      {unknown && checkFailure ? <FailureView result={checkFailure} lang={lang} /> : null}
+      {applied ? <Message kind="info">{t("thresholds.alreadyApplied", lang)}</Message> : null}
       {pending ? (
         <div className="admin-pending">
           <Badge icon="pending">{t("approvals.tag.waiting", lang)}</Badge>
@@ -201,7 +245,7 @@ export function ThresholdsPage({ api, lang, role }: ThresholdsPageProps) {
           <p className="admin-hint">{t("thresholds.range.possible", lang, { max })}</p>
           <p>{t("thresholds.afterApproval", lang)}</p>
           <div className="admin-actions">
-            <Button variant="primary" type="submit" icon="confirm" disabled={saving || !!pending}>
+            <Button variant="primary" type="submit" icon="confirm" disabled={blocked}>
               {t("thresholds.save", lang)}
             </Button>
           </div>
