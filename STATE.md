@@ -1,6 +1,6 @@
 # STATE
 
-Last updated: 2026-12-07 (Sunday), session S5, P5 day 5. TIR-23 final review runs as a 3-round architecture review (D102): reports in `qa/p5-arch-review/` on branch `t3/p5-codebase-architecture-review`; fix PRs #130-#152 open; owner OK pending for the merges.
+Last updated: 2026-12-10, session S5, P5 day 8. TIR-23 final review runs as a 3-round architecture review (D102): reports in `qa/p5-arch-review/` on branch `t3/p5-codebase-architecture-review`. Merged into `main`: #130-#155. Open and approved, waiting for the owner's OK by number: #156-#168 (G7, G8, G9 fixes). Decisions D102-D114.
 
 ## Done
 - PLAN.md approved by the owner (2026-11-11). Governance files in place.
@@ -39,11 +39,13 @@ Rule: one action per step; at most 3 agents at once; Gemini 4 Hydrogen (high) fo
 If round 2 finds many bugs, the Sunday review moves to Monday; tell the owner on Saturday evening.
 Before the demo (P6): TIR-111, TIR-113, TIR-116, TIR-117, TIR-118, TIR-119, and Khan's older items (empty store on restart, audit anchor, dev-only secrets) from the S3 list below. Retake the admin screenshots (Pillai and Mehta added files; the README says so).
 
-### P5.3 final architecture review (TIR-23), checkpoint 2026-12-07
-- Round 1 (Codex gpt-6.2-sol, 7 divisions) and round 2 (connections, Codex and Sonnet each, C-BACK and C-FRONT) done: 11 reports, about 20 blockers. Plan and status: `qa/p5-arch-review/FIX-PLAN.md`. Decisions D102-D106.
-- Codex hit its ChatGPT usage limit during the first fix wave; the owner chose Sonnet (medium effort) as fixer and reviewer until Codex is back.
-- Approved, CI green, waiting for the owner's OK by number: #130-#145 (G1 #135 after 5 rounds; G2 #130-#134; G3 #136-#144; G5 #145). In review: #146 #147 (G6), #148-#151 (G4), #152 (G10). Held branch `fix/p5-g5-common-names` (D2 F3, D106) becomes a PR after #145 merges.
-- Next: merge in order through `merge_strict` (update branch, 4 green checks, one at a time); then G7 (shared app client in `packages/ui`, needs the new contract on main), then G8 admin and G9 officer; then round 3 Opus (low) verdict on all reports; then re-run walks on a rebuilt stack.
+### P5.3 final architecture review (TIR-23), checkpoint 2026-12-10
+- Round 1 (7 divisions) and round 2 (connections C-BACK and C-FRONT, Codex and Sonnet each) done: 11 reports. Plan and status: `qa/p5-arch-review/FIX-PLAN.md`. Decisions D102-D114 (D105-D107 engine and entity rules; D108 one link-strength rule; D109 batch IDs in sessionStorage; D110 setup code in memory only; D111 review queue reads only the open list; D112 `DECISIONS_NOT_DELIVERED`; D113 decision guard; D114 upload failure wording).
+- Codex hit its ChatGPT usage limit; the owner chose Sonnet (medium) as fixer and reviewer. On 2026-12-09 the owner allowed Codex gpt-6.1-terra again; its runs crashed twice with a connection error ("Bad Request"), so unfinished Codex work was taken over by Sonnet.
+- Merged into `main` with the owner's OK: #130-#155 (G1 to G7, G10; G5 common names #155 after two review rounds). Linear TIR-130 to TIR-137 done.
+- Open, each with a fresh reviewer's approval and 4 green checks, waiting for the owner's OK by number (merge one at a time, update branch first): #156 (API line numbers), #157 (admin graph reload), #158 (one strength rule, D108), #159 (matching responses), #160 (upload tracking, D109), #161 (upload wording, D114), #162 (officer minors), #163 (review queue reads, D111), #164 (setup code, D110), #165 (visible links and cursor), #166 (`DECISIONS_NOT_DELIVERED`, D112), #167 (poll error), #168 (decision guard, D113). Expected conflicts: end of `UploadPage.test.tsx` (#160, #161), `MatchingPage.test.tsx` (#159, #167), `AlsoAppears.tsx` and `flows.test.tsx` (#158, #162, #165), `openapi.yaml` and both `schema.d.ts` (#161, #166, #168: regenerate).
+- Backlog (Linear TIR-140 to TIR-142): make `expected_updated_at` required after admin sends it; admin Users page proposal summary; run inside the request; document label in the shared UI kit; minor engine items.
+- Next: merge the open PRs; docs PR for the review branch (decisions, reports, this STATE); screenshots (D98) and Playwright walks on a rebuilt stack; round 3 Opus (low) thumbs up/down over all reports.
 
 ## Session S4 (D63-D75), checkpoint 2026-11-28 (eighth)
 - Stopped after `m4-apps` as the owner asked. Open PR: #69 (OPUS_HANDOVER.md, not from an agent; not merged, the owner decides).
