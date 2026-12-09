@@ -94,10 +94,10 @@ export function MatchingPage({
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     setSlow(false);
-    if (!runId) return;
+    if (!runId && !starting) return;
     const timer = setTimeout(() => setSlow(true), slowAfterMs);
     return () => clearTimeout(timer);
-  }, [runId, slowAfterMs]);
+  }, [runId, starting, slowAfterMs]);
   useEffect(() => {
     if (!runId) return;
     let cancelled = false;
@@ -144,7 +144,16 @@ export function MatchingPage({
       if (result.kind === "tryAgainShortly") await refresh();
       return;
     }
-    setRunning(result.data);
+    if (result.data.status === "RUNNING") {
+      setRunning(result.data);
+    } else {
+      setOutcome(
+        result.data.status === "SUCCEEDED"
+          ? { kind: "finished", run: result.data }
+          : { kind: "failed" },
+      );
+      await refresh();
+    }
   };
 
   if (load.state === "loading") return <Loading label={t("loading.default", lang)} />;
@@ -199,6 +208,12 @@ export function MatchingPage({
       ) : null}
       {checking ? <Loading label={t("loading.default", lang)} /> : null}
       {unknown && checkFailure ? <FailureView result={checkFailure} lang={lang} /> : null}
+      {starting ? (
+        <>
+          <Loading label={t("loading.default", lang)} />
+          {slow ? <p>{t("loading.slow", lang)}</p> : null}
+        </>
+      ) : null}
       {running ? (
         <Message kind="info">
           <span>{t("matching.running", lang)}</span> <span>{t("matching.noStop", lang)}</span>

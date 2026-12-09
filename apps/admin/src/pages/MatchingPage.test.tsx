@@ -228,3 +228,30 @@ test.each(["unchanged", "RUNNING", "SUCCEEDED"])(
     expect(start.disabled).toBe(status !== "unchanged");
   },
 );
+
+test("a completed start response shows its result without polling", async () => {
+  const { api, calls } = page({
+    "POST /matching/runs": json(202, run({ suggested_created: 9 })),
+  });
+  renderPage(<MatchingPage api={api} lang="en" pollMs={60_000} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Start matching" }));
+  expect(
+    await screen.findByText(
+      "Matching finished. 9 possible matches are waiting for officers to check.",
+    ),
+  ).toBeTruthy();
+  expect(calls.some((call) => call.path === `/matching/runs/${RUN}`)).toBe(false);
+  expect(screen.queryByText("Matching is running...")).toBeNull();
+});
+
+test("a failed terminal start response is shown without polling", async () => {
+  const { api, calls } = page({
+    "POST /matching/runs": json(202, run({ status: "FAILED", error_code: "ENGINE_ERROR" })),
+  });
+  renderPage(<MatchingPage api={api} lang="en" pollMs={60_000} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Start matching" }));
+  expect(
+    await screen.findByText("The run did not finish. Nothing was changed. Try again."),
+  ).toBeTruthy();
+  expect(calls.some((call) => call.path === `/matching/runs/${RUN}`)).toBe(false);
+});
