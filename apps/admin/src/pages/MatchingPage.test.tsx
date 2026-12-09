@@ -228,3 +228,18 @@ test.each(["unchanged", "RUNNING", "SUCCEEDED"])(
     expect(start.disabled).toBe(status !== "unchanged");
   },
 );
+
+test("a poll error clears itself once the next status check works", async () => {
+  let polls = 0;
+  const { api } = page({
+    "POST /matching/runs": json(202, run({ status: "RUNNING", finished_at: null })),
+    [`GET /matching/runs/${RUN}`]: () =>
+      polls++ === 0 ? json(503) : json(200, run({ status: "RUNNING", finished_at: null })),
+  });
+  renderPage(<MatchingPage api={api} lang="en" pollMs={5} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Start matching" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+  // Still running, and the earlier error is no longer shown.
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Try again" })).toBeNull());
+  expect(screen.getByText("Matching is running...")).toBeTruthy();
+});
