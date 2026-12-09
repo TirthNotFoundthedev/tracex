@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 
 import "./app.css";
 import { createApi, type AdminApi } from "./api";
+import { clearTrackedUploads } from "./pages/uploadTracking";
 import { SignIn } from "./SignIn";
 import { Shell } from "./Shell";
 import { safeTarget } from "./router";
@@ -28,6 +29,7 @@ export function App({ api: given, lang: initialLang = "en" }: AppProps) {
   useEffect(() => api.session.subscribe(setState), [api]);
 
   useEffect(() => {
+    if (!state) clearTrackedUploads();
     if (state) {
       everSignedIn.current = true;
       choseSignOut.current = false;

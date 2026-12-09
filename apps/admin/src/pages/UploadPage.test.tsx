@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 
 import { t } from "../i18n";
 import { DISTRICT, fakeApi, json, renderPage, type Routes } from "../testing";
@@ -323,4 +323,143 @@ test("keeps checking an unfinished batch by ID after a temporary failure", async
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findByText("Done")).toBeTruthy();
   expect(calls.filter((c) => c.path === `/uploads/${id}`)).toHaveLength(2);
+});
+
+// Tracking across reloads, merge by ID and the polling banner (TIR-23, G8). Kept together at the end.
+const OLD_ID = "22222222-2222-4222-8222-222222222222";
+const STORE_KEY = "tracex.admin.unfinishedUploads";
+
+test("shows a pending batch older than the newest 50 after the page is opened again", async () => {
+  window.sessionStorage.setItem(STORE_KEY, JSON.stringify([OLD_ID]));
+  const newest = Array.from({ length: 50 }, (_, i) =>
+    batch({ batch_id: `new-${i}`, file_name: `new-${i}.pdf`, status: "DONE" }),
+  );
+  const { api, calls } = page({
+    "GET /uploads": json(200, { items: newest, next_cursor: "more" }),
+    [`GET /uploads/${OLD_ID}`]: json(200, batch({ batch_id: OLD_ID, file_name: "old.pdf" })),
+  });
+  renderPage(<UploadPage api={api} lang="en" pollMs={100000} />);
+  expect(await screen.findByText("old.pdf")).toBeTruthy();
+  expect(calls.some((c) => c.path === `/uploads/${OLD_ID}`)).toBe(true);
+  expect(JSON.parse(window.sessionStorage.getItem(STORE_KEY) ?? "[]")).toEqual([OLD_ID]);
+});
+
+test("stores only IDs of unfinished batches", async () => {
+  window.sessionStorage.clear();
+  const id = "11111111-1111-4111-8111-111111111111";
+  const { api } = page({ "GET /uploads": json(200, { items: [batch()], next_cursor: null }) });
+  renderPage(<UploadPage api={api} lang="en" pollMs={100000} />);
+  await screen.findByText("statement.pdf");
+  await waitFor(() => expect(window.sessionStorage.getItem(STORE_KEY)).toBe(JSON.stringify([id])));
+  expect(window.sessionStorage.getItem(STORE_KEY)).not.toContain("statement");
+});
+
+test("forgets a batch when it finishes", async () => {
+  window.sessionStorage.setItem(
+    STORE_KEY,
+    JSON.stringify(["11111111-1111-4111-8111-111111111111"]),
+  );
+  const { api } = page({
+    "GET /uploads": json(200, { items: [batch()], next_cursor: null }),
+    "GET /uploads/11111111-1111-4111-8111-111111111111": json(200, batch({ status: "DONE" })),
+  });
+  renderPage(<UploadPage api={api} lang="en" pollMs={10} />);
+  expect(await screen.findByText("Done")).toBeTruthy();
+  await waitFor(() => expect(window.sessionStorage.getItem(STORE_KEY)).toBeNull());
+});
+
+test("works when session storage is blocked", async () => {
+  const blocked = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+    throw new Error("blocked");
+  });
+  const setter = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new Error("blocked");
+  });
+  try {
+    const { api } = page({ "GET /uploads": json(200, { items: [batch()], next_cursor: null }) });
+    renderPage(<UploadPage api={api} lang="en" pollMs={100000} />);
+    expect(await screen.findByText("statement.pdf")).toBeTruthy();
+  } finally {
+    blocked.mockRestore();
+    setter.mockRestore();
+  }
+});
+
+test("a rejected-outcome check keeps a tracked batch that is not on the first page", async () => {
+  window.sessionStorage.clear();
+  let lists = 0;
+  const tracked = batch({ batch_id: OLD_ID, file_name: "old.pdf", status: "WAITING" });
+  const original = batch({ file_name: "notes.pdf", byte_count: 1, status: "DONE" });
+  const { api } = page({
+    "GET /uploads": ({ url }) => {
+      if (new URL(url).searchParams.has("cursor")) {
+        return json(200, { items: [original], next_cursor: null });
+      }
+      lists++;
+      // First read: the tracked batch is listed. Later reads: 50 newer uploads push it out.
+      return json(200, {
+        items: lists === 1 ? [tracked, original] : [original],
+        next_cursor: null,
+      });
+    },
+    [`GET /uploads/${OLD_ID}`]: json(200, tracked),
+    "POST /uploads": json(500),
+  });
+  renderPage(<UploadPage api={api} lang="en" pollMs={100000} />);
+  expect(await screen.findByText("old.pdf")).toBeTruthy();
+  fillCase();
+  pick();
+  fireEvent.click(screen.getByRole("button", { name: "Upload files" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Check what is saved" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: "Check what is saved" })).toBeNull(),
+  );
+  expect(screen.getByText("old.pdf")).toBeTruthy();
+});
+
+test("the first read keeps the list order and puts a stored older batch last, without a repeat", async () => {
+  window.sessionStorage.setItem(STORE_KEY, JSON.stringify(["fresh", OLD_ID]));
+  const fresh = batch({ batch_id: "fresh", file_name: "fresh.pdf", status: "READING" });
+  const mid = batch({ batch_id: "mid", file_name: "mid.pdf", status: "DONE" });
+  const { api, calls } = page({
+    "GET /uploads": json(200, { items: [fresh, mid], next_cursor: null }),
+    [`GET /uploads/${OLD_ID}`]: json(200, batch({ batch_id: OLD_ID, file_name: "old.pdf" })),
+  });
+  renderPage(<UploadPage api={api} lang="en" pollMs={100000} />);
+  await screen.findByText("old.pdf");
+  const rows = screen
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) => row.textContent ?? "");
+  expect(rows).toHaveLength(3);
+  expect(rows[0]).toContain("fresh.pdf");
+  expect(rows[0]).toContain("Reading");
+  expect(rows[1]).toContain("mid.pdf");
+  expect(rows[2]).toContain("old.pdf");
+  // "fresh" is in the list, so it is not read again by ID.
+  expect(calls.some((c) => c.path === "/uploads/fresh")).toBe(false);
+});
+
+test("a stored batch the server no longer knows is dropped, not shown as an error", async () => {
+  window.sessionStorage.setItem(STORE_KEY, JSON.stringify([OLD_ID]));
+  const { api } = page({ [`GET /uploads/${OLD_ID}`]: json(404) });
+  renderPage(<UploadPage api={api} lang="en" pollMs={100000} />);
+  await ready();
+  await waitFor(() => expect(window.sessionStorage.getItem(STORE_KEY)).toBeNull());
+});
+
+test("the polling banner says what stopped and that the files are safe, in English and Hindi", async () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  for (const lang of ["en", "hi"] as const) {
+    window.sessionStorage.clear();
+    const { api } = page({
+      "GET /uploads": json(200, { items: [batch()], next_cursor: null }),
+      [`GET /uploads/${id}`]: json(503),
+    });
+    renderPage(<UploadPage api={api} lang={lang} pollMs={10} />);
+    expect(await screen.findByText(t("upload.pollStopped", lang))).toBeTruthy();
+    expect(screen.getByRole("button", { name: t("upload.retry", lang) })).toBeTruthy();
+    cleanup();
+  }
+  expect(t("upload.pollStopped", "en")).toMatch(/safe/);
 });

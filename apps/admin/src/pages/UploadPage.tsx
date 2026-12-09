@@ -8,9 +8,24 @@ import { FailureView } from "../components/FailureView";
 import { dateTime } from "../format";
 import { t, type Language, type MessageKey } from "../i18n";
 
+import { readTrackedUploads, writeTrackedUploads } from "./uploadTracking";
 import { useOutcomeCheck } from "./useOutcomeCheck";
 
 type Batch = components["schemas"]["UploadBatch"];
+const isUnfinished = (batch: Batch) => batch.status === "WAITING" || batch.status === "READING";
+
+/** Known rows keep their place and their newer status; rows only seen in `incoming` are added after them. */
+function mergeById(known: Batch[], incoming: Batch[]): Batch[] {
+  const ids = new Set(known.map((batch) => batch.batch_id));
+  const added: Batch[] = [];
+  for (const batch of incoming) {
+    if (ids.has(batch.batch_id)) continue;
+    ids.add(batch.batch_id);
+    added.push(batch);
+  }
+  return [...known, ...added];
+}
+
 type Place = { id: string; name: string };
 type Field = "case" | "district" | "files";
 
@@ -95,8 +110,8 @@ export function UploadPage({ api, lang, pollMs = 3000 }: UploadPageProps) {
         cursor = result.data.next_cursor ?? undefined;
         if (boundary >= 0 || !cursor) {
           if (boundary < 0 && attempted.head) return { kind: "serverError" };
-          const visible = new Set(firstPage.map((batch) => batch.batch_id));
-          setBatches([...firstPage, ...matches.filter((batch) => !visible.has(batch.batch_id))]);
+          const found = firstPage;
+          setBatches((old) => mergeById(old, [...found, ...matches]));
           if (matches.length > 0) {
             setFiles([]);
             setPossibleUpload(true);
@@ -115,10 +130,20 @@ export function UploadPage({ api, lang, pollMs = 3000 }: UploadPageProps) {
     ]);
     if (places.kind !== "ok") return setLoad({ state: "failed", result: places });
     if (uploads.kind !== "ok") return setLoad({ state: "failed", result: uploads });
-    setBatches((old) => {
-      const known = new Set(old.map((batch) => batch.batch_id));
-      return [...old, ...uploads.data.items.filter((batch) => !known.has(batch.batch_id))];
-    });
+    // Unfinished batches from earlier in this session may be older than the newest 50: read them by ID.
+    const listed = new Set(uploads.data.items.map((batch) => batch.batch_id));
+    const remembered = await Promise.all(
+      readTrackedUploads()
+        .filter((id) => !listed.has(id))
+        .map((id) => api.client.getUpload(id)),
+    );
+    for (const result of remembered) {
+      if (result.kind !== "ok" && result.kind !== "notFound") {
+        return setLoad({ state: "failed", result });
+      }
+    }
+    const older = remembered.flatMap((result) => (result.kind === "ok" ? [result.data] : []));
+    setBatches((old) => mergeById(mergeById(old, uploads.data.items), older));
     setLoad({
       state: "ready",
       places: places.data.items.flatMap((state) =>
@@ -131,15 +156,18 @@ export function UploadPage({ api, lang, pollMs = 3000 }: UploadPageProps) {
     void refresh();
   }, [refresh]);
 
-  const unfinished = batches.some((b) => b.status === "WAITING" || b.status === "READING");
+  const unfinished = batches.some(isUnfinished);
+  useEffect(() => {
+    // Only batches this page has loaded replace the stored list, so a failed load never erases it.
+    if (load.state !== "ready") return;
+    writeTrackedUploads(batches.filter(isUnfinished).map((batch) => batch.batch_id));
+  }, [batches, load.state]);
   useEffect(() => {
     if (!unfinished || unknown || pollFailure) return;
     let cancelled = false;
     const timer = setTimeout(() => {
       void Promise.all(
-        batches
-          .filter((batch) => batch.status === "WAITING" || batch.status === "READING")
-          .map((batch) => api.client.getUpload(batch.batch_id)),
+        batches.filter(isUnfinished).map((batch) => api.client.getUpload(batch.batch_id)),
       ).then((results) => {
         if (cancelled) return;
         const failure = results.find((result) => result.kind !== "ok");
@@ -233,14 +261,17 @@ export function UploadPage({ api, lang, pollMs = 3000 }: UploadPageProps) {
       ) : null}
       {checking ? <Loading label={t("loading.default", lang)} /> : null}
       {pollFailure ? (
-        <FailureView
-          result={pollFailure}
-          lang={lang}
-          onRetry={() => {
-            setPollFailure(undefined);
-            setPollTick((tick) => tick + 1);
-          }}
-        />
+        <>
+          <Message kind="error">{t("upload.pollStopped", lang)}</Message>
+          <FailureView
+            result={pollFailure}
+            lang={lang}
+            onRetry={() => {
+              setPollFailure(undefined);
+              setPollTick((tick) => tick + 1);
+            }}
+          />
+        </>
       ) : null}
       {unknown && checkFailure ? <FailureView result={checkFailure} lang={lang} /> : null}
       {possibleUpload ? (

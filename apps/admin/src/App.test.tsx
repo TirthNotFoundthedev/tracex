@@ -475,3 +475,9 @@ test("the audit log opened from the menu marks the signed-in person's own rows (
   // The time is exact to the second.
   expect(within(table).getAllByText(/:07$/).length).toBeGreaterThan(0);
 });
+
+test("signed out: the stored unfinished upload IDs are cleared", () => {
+  window.sessionStorage.setItem("tracex.admin.unfinishedUploads", '["a"]');
+  render(<App api={setup(() => json(200, person("ADMIN")))} />);
+  expect(window.sessionStorage.getItem("tracex.admin.unfinishedUploads")).toBeNull();
+});
