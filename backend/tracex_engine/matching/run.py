@@ -149,7 +149,7 @@ class MatchRun:
         frequent = frequent_keys(corpus)
         self.ctx = Context(
             corpus,
-            identifier_flags(corpus, confirmed, frequent),
+            identifier_flags(corpus, confirmed, frequent=frequent),
             self.active.has,
             lambda x, y: frozenset((x, y)) in confirmed_pairs,
             frequent,
