@@ -46,6 +46,9 @@ export const en = {
   "message.dismiss": "Close this message",
   "error.runInProgress": "A matching run is in progress. Try again in a few minutes.",
   "error.safetyPause": "The system is paused for a safety check. Try again later.",
+  "error.signedElsewhere":
+    "You signed in as someone else in another tab. Nothing was changed here. Reload this page.",
+  "error.reload": "Reload this page",
 
   "confirm.no": "No, go back",
   "confirm.reasonHint": "Between {min} and {max} characters.",

@@ -11,7 +11,7 @@ import {
 } from "@tracex/ui";
 import { useState } from "react";
 
-import type { ApiResult } from "../api/http";
+import type { ApiResult } from "@tracex/ui";
 import type { FailureResult } from "../api/resultKeys";
 import type { components } from "../api/schema";
 import { useApp } from "../app-context";

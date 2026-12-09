@@ -31,6 +31,12 @@ export function FailureView({ result, onRetry }: { result: FailureResult; onRetr
         {tt("state.tryAgain")}
       </Button>
     );
+  } else if (result.kind === "signedInElsewhere") {
+    action = (
+      <Button variant="primary" onClick={() => window.location.reload()}>
+        {textForKey("error.reload", lang)}
+      </Button>
+    );
   } else if (result.kind === "notAllowed") {
     action = (
       <Button variant="primary" onClick={nav.home}>

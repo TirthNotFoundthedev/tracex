@@ -1,7 +1,7 @@
 import { en as sharedEn, tShared, type SharedMessageKey } from "@tracex/ui";
 
 import { isMessageKey, t, type Language, type MessageKey } from "../i18n";
-import type { ApiResult } from "./http";
+import type { ApiResult } from "@tracex/ui";
 
 export type FailureResult = Exclude<ApiResult<unknown>, { kind: "ok" }>;
 type FailureKind = FailureResult["kind"];
@@ -15,6 +15,7 @@ export type FailureKey = MessageKey | SharedMessageKey;
 
 export const failureKeys: Record<FailureKind, FailureKey> = {
   sessionExpired: "state.sessionEnded",
+  signedInElsewhere: "error.signedElsewhere",
   notFound: "state.notFound",
   notAllowed: "state.notAllowed",
   tryAgainShortly: "error.runInProgress",

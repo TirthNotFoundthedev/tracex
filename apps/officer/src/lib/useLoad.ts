@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import type { ApiResult } from "../api/http";
+import type { ApiResult } from "@tracex/ui";
 import type { FailureResult } from "../api/resultKeys";
 
 export type Loaded<T> =
