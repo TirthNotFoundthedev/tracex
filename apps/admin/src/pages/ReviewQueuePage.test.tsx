@@ -205,14 +205,14 @@ const rejectedRow = (over: Record<string, unknown> = {}) =>
 const sentBody = (calls: { method: string; path: string; init: RequestInit }[], path: string) =>
   JSON.parse(String(calls.find((c) => c.method === "POST" && c.path === path)?.init.body));
 
-test("lists the waiting links with the three counts and the columns of the spec", async () => {
+test("lists the waiting links with the open count and the columns of the spec", async () => {
   const { calls } = open({
     ...queue({ SUGGESTED: [item()], REJECTED: [rejectedRow({ link_id: LINK2 })], UNDONE: [] }),
   });
   expect((await screen.findAllByText("24/118")).length).toBeGreaterThan(0);
   expect(button("Waiting (1)")).toBeTruthy();
-  expect(button("Rejected (1)")).toBeTruthy();
-  expect(button("Undone (0)")).toBeTruthy();
+  expect(button("Rejected")).toBeTruthy();
+  expect(button("Undone")).toBeTruthy();
   for (const header of ["Strength", "Item", "Case A", "Case B", "Main reason"]) {
     expect(screen.getByRole("columnheader", { name: new RegExp(header) })).toBeTruthy();
   }
@@ -253,7 +253,7 @@ test("the queue summary explains when the loaded links are all possible matches"
 test("the status choice is kept in the page address so Back returns to it", async () => {
   open({ ...queue({ SUGGESTED: [item()], REJECTED: [rejectedRow()] }) });
   await screen.findAllByText("24/118");
-  fireEvent.click(button("Rejected (1)"));
+  fireEvent.click(button("Rejected"));
   await waitFor(() => expect(window.location.search).toContain("show=rejected"));
   expect(
     await screen.findByText("These links were rejected. A supervisor can reopen them."),
@@ -295,7 +295,7 @@ test("the Rejected table shows By, Reason and the decision date from last_decisi
   expect(linkCalls(calls)).toEqual([]);
 });
 
-test("exactly one list request is made for the view; the other three only count", async () => {
+test("exactly one list request is made for the view and no count-only reads", async () => {
   const { fetchImpl } = open(
     queue({ REJECTED: [rejectedRow({ last_decision: decision() })] }),
     "en",
@@ -306,7 +306,7 @@ test("exactly one list request is made for the view; the other three only count"
     .map(([url]) => new URL(String(url)))
     .filter((url) => url.pathname === "/review-queue");
   expect(urls.filter((url) => url.searchParams.get("limit") === "50").length).toBe(1);
-  expect(urls.filter((url) => url.searchParams.get("limit") === "1").length).toBe(3);
+  expect(urls.length).toBe(1);
 });
 
 test("when the actor is null the By cell says A person, never blank and never an id", async () => {
@@ -949,7 +949,7 @@ test("a failed list load shows the failure with Try again", async () => {
   let n = 0;
   open({
     "GET /review-queue": () =>
-      n++ < 3 ? json(503) : json(200, { items: [item()], next_cursor: null, total: 1 }),
+      n++ < 1 ? json(503) : json(200, { items: [item()], next_cursor: null, total: 1 }),
     "GET /jurisdictions": places,
   });
   expect(
@@ -1319,10 +1319,16 @@ test("the filter buttons show no count in Hindi while the list loads or has fail
   expect(document.body.textContent).not.toMatch(/\(\d+\)/);
 });
 
-test("counts appear once the data has arrived, including a true zero", async () => {
-  open(queue({ SUGGESTED: [item()], REJECTED: [], UNDONE: [] }));
-  expect(await screen.findByRole("button", { name: "Waiting (1)" })).toBeTruthy();
-  expect(button("Rejected (0)")).toBeTruthy();
+test("the open tab shows its count once the data has arrived, including a true zero", async () => {
+  open(queue({ SUGGESTED: [], REJECTED: [], UNDONE: [] }));
+  expect(await screen.findByRole("button", { name: "Waiting (0)" })).toBeTruthy();
+  expect(button("Rejected")).toBeTruthy();
+});
+
+test("a malformed review address shows the not-found view instead of crashing", async () => {
+  const { calls } = open(queue({}), "en", "/review/%");
+  expect(await screen.findByRole("button", { name: "Back to the list" })).toBeTruthy();
+  expect(calls.some((c) => c.path === "/review-queue")).toBe(false);
 });
 
 test.each([
@@ -1686,3 +1692,21 @@ describe.each(["en", "hi"] as const)("T-004 and T-011 in the admin link panel (%
 
 // REAL GAP (TIR-119, T-010 and T-015): not built yet, so there is nothing to run.
 test.todo("T-010: the queue groups links by phone and shows a top-links summary (TIR-119)");
+
+test("opening the Waiting tab never reads the other tabs, so no audit rows for unseen links", async () => {
+  const { urls, routes } = watched([item()]);
+  open(routes);
+  await screen.findAllByText("24/118");
+  expect(urls.map((u) => u.searchParams.get("state"))).toEqual(["SUGGESTED"]);
+  expect(button("Waiting (1)")).toBeTruthy();
+});
+
+test("a queue with no total from the API shows plain tab names, not the size of a sample", async () => {
+  open({
+    "GET /review-queue": () => json(200, { items: [item()], next_cursor: "more" }),
+    "GET /jurisdictions": places,
+  });
+  await screen.findAllByText("24/118");
+  expect(button("Waiting")).toBeTruthy();
+  expect(screen.queryByText(/\(\d+\)/)).toBeNull();
+});
