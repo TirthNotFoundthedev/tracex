@@ -63,6 +63,6 @@ def test_one_identical_identifier_alone_is_never_auto(run_b02: KitRun) -> None:
         if kinds == {"ID_EXACT"}:
             assert edge.score == 65 and edge.state.value == "SUGGESTED", edge.pair
     # Measured for TIR-101: 117 AUTO / 7 SUGGESTED under ruleset 1.1.
-    # D106 (TIR-134): the account C-150:00008 / C-162:00013 lost its owner agreement (AUTO 84 to
+    # D106 (TIR-134): the account C-150:00008 / C-162:00013 lost its owner agreement (AUTO 95 to
     # SUGGESTED 71) because its person link was a common-name noise pair: AUTO 21 to 20.
     assert Counter(e.state.value for e in edges) == {"AUTO": 20, "SUGGESTED": 104}
