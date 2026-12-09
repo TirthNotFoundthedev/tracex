@@ -54,7 +54,7 @@ export const en = {
   "error.checkAgain": "Check what is saved",
   "error.noLongerEligible": "This action is no longer available. Check the current status.",
   "error.decisionsNotDelivered":
-    "A saved decision has not reached the matching engine yet. No run was started. Try again in a minute. If this stays, ask support.",
+    "Your decision is saved. Only delivery to the matching engine is pending. No run was started. Try again in a minute. If this stays, ask support.",
   "error.alreadyDone": "This was already decided, so you changed nothing now. Check the result.",
   "error.retryIn": "Nothing was changed. Try again in {seconds} seconds.",
 
