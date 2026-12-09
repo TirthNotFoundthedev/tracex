@@ -624,9 +624,12 @@ function SetupCodePanel({
   };
   return (
     <section className="admin-setup" aria-labelledby={titleId}>
-      <h3 id={titleId} ref={heading} tabIndex={-1}>
-        {t("approvals.setup.title", lang, { name })}
-      </h3>
+      {/* Only the title is announced, so a code that appears while focus is in a field is not silent. */}
+      <div aria-live="polite">
+        <h3 id={titleId} ref={heading} tabIndex={-1}>
+          {t("approvals.setup.title", lang, { name })}
+        </h3>
+      </div>
       <p className="admin-body">
         <strong>{t("approvals.setup.once", lang, { name })}</strong>
       </p>
@@ -1097,8 +1100,6 @@ export function ApprovalsPage({ api, lang, role, userId }: ApprovalsPageProps) {
   const handoff = setupHandoffFor(api);
   const held = useSyncExternalStore(handoff.subscribe, handoff.list);
   const lateNotices = useSyncExternalStore(handoff.subscribe, handoff.notices);
-  // Leaving Approvals ends every held code and note; they are not kept for a later visit.
-  useEffect(() => () => handoff.clear(), [handoff]);
 
   useEffect(() => {
     if (!wantsAreas) return;

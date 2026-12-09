@@ -9,6 +9,13 @@ type SetupCode = components["schemas"]["SetupCode"];
  */
 export const SETUP_CODE_HOLD_MS = 72 * 60 * 60 * 1000;
 
+/**
+ * The API sends no server time, so the device clock cannot be checked. An `expires_at` that is already past, or
+ * under this many minutes away, shows a wrong clock (a real code lives 72 hours): the code is then held to the
+ * 72 hour cap, timed from arrival by a timer, not by the clock.
+ */
+export const SETUP_CODE_CLOCK_DOUBT_MS = 5 * 60 * 1000;
+
 /** A setup code whose approval answered after the senior officer had left the detail view (D-F5). */
 export interface HeldSetup {
   /** The change it belongs to: two late answers never replace each other. */
@@ -40,7 +47,7 @@ const stores = new WeakMap<AdminApi, SetupHandoff>();
 
 /**
  * Plain memory for answers that arrive after their view is gone. It belongs to the signed-in session (the App
- * clears it at sign-out, the Approvals page when the officer leaves it) and is never written to storage, the
+ * clears it at sign-out; leaving the Approvals page does not, because the API shows a code only once) and is never written to storage, the
  * address, a log or the audit trail. Each code also ends at its own `expires_at`, and at the API's lifetime.
  */
 export function setupHandoffFor(api: AdminApi): SetupHandoff {
@@ -72,9 +79,10 @@ export function setupHandoffFor(api: AdminApi): SetupHandoff {
       stop(next.id);
       codes = [...codes.filter((c) => c.id !== next.id), next];
       const left = Date.parse(next.setup.expires_at) - Date.now();
-      const wait = Number.isNaN(left)
-        ? SETUP_CODE_HOLD_MS
-        : Math.min(Math.max(left, 0), SETUP_CODE_HOLD_MS);
+      const wait =
+        Number.isNaN(left) || left < SETUP_CODE_CLOCK_DOUBT_MS
+          ? SETUP_CODE_HOLD_MS
+          : Math.min(left, SETUP_CODE_HOLD_MS);
       timers.set(
         next.id,
         setTimeout(() => dismiss(next.id), wait),

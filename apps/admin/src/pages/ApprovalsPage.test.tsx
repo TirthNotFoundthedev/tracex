@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { t } from "../i18n";
@@ -1288,7 +1289,7 @@ test("a late answer that failed tells the officer to check the list, in English 
   }
 });
 
-test("a code held by the page goes when the officer leaves Approvals", async () => {
+test("a code stays when the officer leaves Approvals and comes back (D110)", async () => {
   pinClock();
   const { answers, route } = lateAnswers();
   const fake = fakeApi({
@@ -1304,7 +1305,47 @@ test("a code held by the page goes when the officer leaves Approvals", async () 
   view.unmount();
   renderPage(<ApprovalsPage api={fake.api} lang="en" role="SENIOR" userId={ME} />);
   await screen.findByRole("heading", { name: "Approvals" });
-  expect(document.body.textContent).not.toContain("K7QM");
+  expect(screen.getByText(CODE)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: t("approvals.setup.dismiss", "en") }));
+  expect(screen.queryByText(CODE)).toBeNull();
+});
+
+test("a code held before Approvals opens is still shown under StrictMode", async () => {
+  const fake = fakeApi({ "GET /pending-changes": page([]), "GET /jurisdictions": districtList });
+  setupHandoffFor(fake.api).add({
+    id: CHG,
+    name: "Sunil Rao",
+    reissue: false,
+    setup: { code: CODE, expires_at: "2099-01-01T00:00:00Z" },
+  });
+  renderPage(
+    <StrictMode>
+      <ApprovalsPage api={fake.api} lang="en" role="SENIOR" userId={ME} />
+    </StrictMode>,
+  );
+  await screen.findByRole("heading", { name: "Approvals" });
+  expect(screen.getByText(CODE)).toBeTruthy();
+});
+
+test("a code that appears while focus is in a field is announced without taking focus", async () => {
+  const fake = fakeApi({ "GET /pending-changes": page([]), "GET /jurisdictions": districtList });
+  renderPage(<ApprovalsPage api={fake.api} lang="en" role="SENIOR" userId={ME} />);
+  await screen.findByRole("heading", { name: "Approvals" });
+  const field = document.createElement("input");
+  document.body.appendChild(field);
+  field.focus();
+  act(() =>
+    setupHandoffFor(fake.api).add({
+      id: CHG,
+      name: "Sunil Rao",
+      reissue: false,
+      setup: { code: CODE, expires_at: "2099-01-01T00:00:00Z" },
+    }),
+  );
+  const title = await screen.findByRole("heading", { name: "Setup code for Sunil Rao" });
+  expect(title.closest('[aria-live="polite"]')).not.toBeNull();
+  expect(document.activeElement).toBe(field);
+  field.remove();
 });
 
 test("a held code is dropped at its own end date", async () => {
@@ -1316,7 +1357,7 @@ test("a held code is dropped at its own end date", async () => {
   await screen.findByRole("heading", { name: "Approvals" });
   vi.useFakeTimers();
   try {
-    const soon = new Date(Date.now() + 60_000).toISOString();
+    const soon = new Date(Date.now() + 10 * 60_000).toISOString();
     act(() =>
       setupHandoffFor(fake.api).add({
         id: CHG,
@@ -1326,7 +1367,7 @@ test("a held code is dropped at its own end date", async () => {
       }),
     );
     expect(screen.getByText(CODE)).toBeTruthy();
-    act(() => void vi.advanceTimersByTime(59_999));
+    act(() => void vi.advanceTimersByTime(10 * 60_000 - 1));
     expect(screen.getByText(CODE)).toBeTruthy();
     act(() => void vi.advanceTimersByTime(1));
     expect(screen.queryByText(CODE)).toBeNull();

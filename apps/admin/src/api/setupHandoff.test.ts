@@ -67,11 +67,22 @@ test("a code whose expires_at is far away is still dropped at the hard cap", () 
   expect(s.list()).toEqual([]);
 });
 
-test("a code whose end date has already passed is dropped at once", () => {
+test("a past end date (wrong device clock) does not drop the code; the 72 hour cap applies", () => {
   const s = store();
   s.add(held("past", -HOUR));
-  vi.advanceTimersByTime(0);
+  vi.advanceTimersByTime(60 * 60_000);
+  expect(s.list().map((h) => h.id)).toEqual(["past"]);
+  vi.advanceTimersByTime(71 * HOUR - 1);
+  expect(s.list()).toHaveLength(1);
+  vi.advanceTimersByTime(1);
   expect(s.list()).toEqual([]);
+});
+
+test("an end date less than a few minutes away is not trusted either", () => {
+  const s = store();
+  s.add(held("near", 60_000));
+  vi.advanceTimersByTime(4 * 60_000);
+  expect(s.list()).toHaveLength(1);
 });
 
 test("a code with an unreadable end date is dropped at the hard cap", () => {
