@@ -1,16 +1,26 @@
-import type { components } from "./schema";
+import { ACTING_USER_HEADER, ERROR_ACTOR_MISMATCH } from "./contract";
 
-export type ApiError = components["schemas"]["Error"];
-export type FieldError = NonNullable<ApiError["field_errors"]>[number];
+export interface FieldError {
+  field: string;
+  code: string;
+}
 
-/** What every admin API call gives back. The UI switches on `kind` and never reads status codes. */
+/** The part of the API `Error` body the apps read (contract `Error`). */
+export interface ApiError {
+  code: string;
+  field_errors?: FieldError[];
+}
+
+/** What every API call gives back. The UI switches on `kind` and never reads status codes. */
 export type ApiResult<T> =
   | { kind: "ok"; data: T }
   | { kind: "sessionExpired" }
+  | { kind: "signedInElsewhere" }
   | { kind: "notFound" }
   | { kind: "notAllowed" }
   | { kind: "tryAgainShortly" }
-  | { kind: "conflict"; code: ApiError["code"] | undefined }
+  | { kind: "busy" }
+  | { kind: "conflict"; code: string | undefined }
   | { kind: "invalid"; fieldErrors: FieldError[] }
   | { kind: "tooManyAttempts" }
   | { kind: "networkError" }
@@ -46,9 +56,9 @@ async function readError(response: Response): Promise<ApiError | undefined> {
 
 /**
  * Status mapping (access spec R2). 404 means "not found or not yours": unknown, hidden, withdrawn and redacted ids
- * all look the same, so the UI gets one "notFound" result and never guesses which. The admin panel never shows
- * the other-police-area card (D65). 403 means the case is visible but the role or the
- * grant does not allow the action.
+ * all look the same, so the UI gets one "notFound" result and never guesses which. 403 means the case is visible
+ * but the role or the grant does not allow the action. 409 `ACTOR_MISMATCH` means another tab signed in as
+ * someone else.
  */
 export async function toResult<T>(response: Response): Promise<HttpResult<T>> {
   const status = response.status;
@@ -65,6 +75,8 @@ export async function toResult<T>(response: Response): Promise<HttpResult<T>> {
   if (status === 409) {
     const error = await readError(response);
     if (error?.code === "RUN_IN_PROGRESS") return { kind: "tryAgainShortly" };
+    if (error?.code === "BUSY") return { kind: "busy" };
+    if (error?.code === ERROR_ACTOR_MISMATCH) return { kind: "signedInElsewhere" };
     return { kind: "conflict", code: error?.code };
   }
   if (status === 422) {
@@ -78,12 +90,15 @@ export interface SendOptions {
   method: "GET" | "POST";
   url: string;
   accessToken?: string;
+  /** The signed-in user id, sent as `X-Acting-User` with the access token. */
+  actingUser?: string;
   body?: unknown;
 }
 
 export async function send<T>(fetchImpl: FetchLike, options: SendOptions): Promise<HttpResult<T>> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (options.accessToken) headers.Authorization = `Bearer ${options.accessToken}`;
+  if (options.accessToken && options.actingUser) headers[ACTING_USER_HEADER] = options.actingUser;
   // A FormData body sets its own multipart boundary; the browser adds the header.
   const isForm = typeof FormData !== "undefined" && options.body instanceof FormData;
   if (options.body !== undefined && !isForm) headers["Content-Type"] = "application/json";

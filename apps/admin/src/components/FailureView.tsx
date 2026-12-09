@@ -15,13 +15,14 @@ interface FailureViewProps {
  * 409 run in progress, any 503 the safety pause, 429, 422) lives in `resultKeys` only.
  */
 export function FailureView({ result, lang, onRetry }: FailureViewProps) {
+  const action =
+    result.kind === "signedInElsewhere" ? (
+      <Button onClick={() => window.location.reload()}>{t("error.reload", lang)}</Button>
+    ) : onRetry ? (
+      <Button onClick={onRetry}>{t("state.tryAgain", lang)}</Button>
+    ) : undefined;
   return (
-    <Message
-      kind="error"
-      {...(onRetry
-        ? { action: <Button onClick={onRetry}>{t("state.tryAgain", lang)}</Button> }
-        : {})}
-    >
+    <Message kind="error" {...(action ? { action } : {})}>
       {t(messageKeyFor(result), lang)}
     </Message>
   );

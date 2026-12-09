@@ -1,7 +1,7 @@
 import { Button, EmptyState, Loading, Pager } from "@tracex/ui";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
-import type { ApiResult } from "./api/http";
+import type { ApiResult } from "@tracex/ui";
 import type { FailureResult } from "./api/resultKeys";
 import { FailureView } from "./components/FailureView";
 import { t, type Language } from "./i18n";
