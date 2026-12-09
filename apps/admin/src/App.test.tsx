@@ -1,8 +1,9 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { App } from "./App";
 import { createApi } from "./api";
+import { setupHandoffFor } from "./api/setupHandoff";
 import { t } from "./i18n";
 
 const DISTRICT = "22222222-2222-4222-8222-222222222222";
@@ -28,7 +29,7 @@ function person(role: string, district: string | null = DISTRICT) {
 type MeAnswer = () => Response;
 
 /** Answers a path the helper does not know, or returns undefined to fall through to the 404. */
-type Extra = (url: string) => Response | undefined;
+type Extra = (url: string) => Response | Promise<Response> | undefined;
 
 function setup(me: MeAnswer, extra?: Extra) {
   const fetchImpl = vi.fn((input: RequestInfo | URL) => {
@@ -474,4 +475,128 @@ test("the audit log opened from the menu marks the signed-in person's own rows (
   expect(within(table).getByText("Asha Devi")).toBeTruthy();
   // The time is exact to the second.
   expect(within(table).getAllByText(/:07$/).length).toBeGreaterThan(0);
+});
+
+// ---------------------------------------------------------------- setup code and the session (G8b review)
+
+const CHANGE_ID = "40000000-0000-4000-8000-000000000005";
+const LATE_CODE = "K7QM-2XPD-9TVA-HC4R-ZJ8N-6B";
+const newUserChange = {
+  change_id: CHANGE_ID,
+  kind: "USER_CREATE",
+  state: "PENDING",
+  subject: null,
+  old_value: null,
+  new_value: {
+    username: "sunil",
+    display_name: "Sunil Rao",
+    role: "SUPERVISOR",
+    district_id: DISTRICT,
+  },
+  proposer: {
+    user_id: "60000000-0000-4000-8000-000000000006",
+    display_name: "Hari",
+    role: "ADMIN",
+  },
+  change_hash: "a".repeat(64),
+  proposed_at: "2026-03-12T14:05:00Z",
+};
+
+/** A senior officer whose approve answer waits until the test lets it go. */
+function lateApproval() {
+  let answer: (response: Response) => void = () => {};
+  const api = setup(
+    () => json(200, person("SENIOR")),
+    (url) => {
+      if (url.endsWith(`/pending-changes/${CHANGE_ID}/approve`))
+        return new Promise<Response>((resolve) => {
+          answer = resolve;
+        });
+      if (url.includes("/pending-changes"))
+        return json(200, { items: [newUserChange], next_cursor: null, total: 1 });
+      return undefined;
+    },
+  );
+  const release = () =>
+    act(async () =>
+      answer(
+        json(200, {
+          ...newUserChange,
+          state: "APPROVED",
+          setup: { code: LATE_CODE, expires_at: "2099-01-01T00:00:00Z" },
+        }),
+      ),
+    );
+  return { api, release };
+}
+
+async function approveAndGoBack() {
+  fireEvent.click(await screen.findByRole("button", { name: "Approvals" }));
+  fireEvent.click(await screen.findByRole("button", { name: /Changes/ }));
+  const cell = (await screen.findAllByText("Add user Sunil Rao"))[0] as HTMLElement;
+  fireEvent.click(within(cell.closest("tr") as HTMLElement).getByRole("button", { name: /^Open/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Approve this change" }));
+  fireEvent.click(screen.getByRole("button", { name: "Yes, approve" }));
+  fireEvent.click(screen.getByRole("button", { name: "Back to the list" }));
+}
+
+async function signOutAndBackIn(api: ReturnType<typeof setup>) {
+  fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+  await waitFor(() =>
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Sign in"),
+  );
+  cleanup();
+  await signIn(api);
+  await screen.findByRole("navigation", { name: /Main sections/i });
+}
+
+test("a setup code that is on screen is gone after sign-out and a new sign-in", async () => {
+  const { api, release } = lateApproval();
+  await signIn(api);
+  await approveAndGoBack();
+  await release();
+  expect(await screen.findByText(LATE_CODE)).toBeTruthy();
+  await signOutAndBackIn(api);
+  fireEvent.click(await screen.findByRole("button", { name: "Approvals" }));
+  await screen.findByRole("button", { name: /Changes/ });
+  expect(document.body.textContent).not.toContain("K7QM");
+  expect(document.body.textContent).not.toContain("Sunil Rao");
+});
+
+test("an approval that answers after sign-out is dropped and never reaches the next person", async () => {
+  const { api, release } = lateApproval();
+  await signIn(api);
+  await approveAndGoBack();
+  await signOutAndBackIn(api);
+  await release();
+  fireEvent.click(await screen.findByRole("button", { name: "Approvals" }));
+  await screen.findByRole("button", { name: /Changes/ });
+  expect(document.body.textContent).not.toContain("K7QM");
+  expect(screen.queryByRole("button", { name: "I have sent the code" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "I have read this" })).toBeNull();
+});
+
+test("a session that ends by itself also clears a held setup code", async () => {
+  const { api, release } = lateApproval();
+  await signIn(api);
+  await approveAndGoBack();
+  await release();
+  expect(await screen.findByText(LATE_CODE)).toBeTruthy();
+  await act(async () => api.session.endLocally(api.session.lease()));
+  expect(document.body.textContent).not.toContain("K7QM");
+  expect(setupHandoffFor(api).list()).toEqual([]);
+});
+
+test("a code that arrived while the officer was on another page is cleared at sign-out", async () => {
+  const { api, release } = lateApproval();
+  await signIn(api);
+  await approveAndGoBack();
+  fireEvent.click(screen.getByRole("button", { name: "Audit log" }));
+  await release();
+  expect(setupHandoffFor(api).list()).toHaveLength(1);
+  await signOutAndBackIn(api);
+  expect(setupHandoffFor(api).list()).toEqual([]);
+  fireEvent.click(await screen.findByRole("button", { name: "Approvals" }));
+  await screen.findByRole("button", { name: /Changes/ });
+  expect(document.body.textContent).not.toContain("K7QM");
 });

@@ -309,6 +309,9 @@ export const hi: Record<keyof typeof en, string> = {
   "approvals.setup.copy": "कोड कॉपी करें",
   "approvals.setup.copied": "कॉपी हो गया। इसे अभी उपयोगकर्ता को भेजें।",
   "approvals.setup.copyFailed": "कोड कॉपी नहीं हो सका। उसे चुनकर हाथ से कॉपी करें।",
+  "approvals.late.failed":
+    "हमें नहीं पता कि {name} का बदलाव मंज़ूर हुआ या नहीं। जवाब नहीं आया। बदलाव खोलें और उसकी स्थिति देखें।",
+  "approvals.late.dismiss": "मैंने यह पढ़ लिया",
   "approvals.change.userActive": "{name} को {state} करें",
   "approvals.change.userRole": "{name}: {from} से {to}",
   "approvals.change.userArea": "{name}: क्षेत्र {from} से {to}",

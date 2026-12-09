@@ -9,7 +9,7 @@ import {
   TextField,
   type ApiResult,
 } from "@tracex/ui";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 
 import type { AdminApi } from "../api";
 import type { FailureResult } from "../api/resultKeys";
@@ -603,10 +603,15 @@ function SetupCodePanel({
 }) {
   const [copy, setCopy] = useState<"idle" | "done" | "failed">("idle");
   const heading = useRef<HTMLHeadingElement>(null);
+  // Panels can show together (one per late answer), so each title has its own id.
+  const titleId = useId();
   // The Approve button is gone by now, so focus would be lost. The heading takes it: a screen reader
-  // reads the title, and the panel comes into view (on a phone it sits below the fold).
+  // reads the title, and the panel comes into view (on a phone it sits below the fold). It never takes
+  // focus from a field the officer is typing in: only from the page body or the Approve button.
   useEffect(() => {
-    heading.current?.focus();
+    const active = document.activeElement;
+    const free = !active || active === document.body || active.closest("[data-approve-origin]");
+    if (free) heading.current?.focus();
     heading.current?.scrollIntoView?.({ block: "start" });
   }, []);
   const copyCode = async () => {
@@ -618,8 +623,8 @@ function SetupCodePanel({
     }
   };
   return (
-    <section className="admin-setup" aria-labelledby="admin-setup-title">
-      <h3 id="admin-setup-title" ref={heading} tabIndex={-1}>
+    <section className="admin-setup" aria-labelledby={titleId}>
+      <h3 id={titleId} ref={heading} tabIndex={-1}>
         {t("approvals.setup.title", lang, { name })}
       </h3>
       <p className="admin-body">
@@ -729,12 +734,19 @@ function ChangeDetail({
       change_hash: item.change_hash,
     });
     if (!mounted.current) {
-      if (result.kind === "ok" && result.data.setup) {
-        setupHandoffFor(api).set({
-          setup: result.data.setup,
-          name: item.subject?.display_name ?? String(record(item.new_value).display_name ?? ""),
-          reissue: item.kind === "SETUP_REISSUE",
-        });
+      const name = item.subject?.display_name ?? String(record(item.new_value).display_name ?? "");
+      if (result.kind === "ok") {
+        if (result.data.setup)
+          setupHandoffFor(api).add({
+            id: item.change_id,
+            setup: result.data.setup,
+            name,
+            reissue: item.kind === "SETUP_REISSUE",
+          });
+      } else if (result.kind !== "sessionExpired") {
+        // A late failure must not vanish: the officer is told to check the list. After sign-out the
+        // answer is dropped by the client, so nothing about it reaches the next person.
+        setupHandoffFor(api).addNotice({ id: item.change_id, name });
       }
       return;
     }
@@ -837,6 +849,7 @@ function ChangeDetail({
               variant="primary"
               icon="confirm"
               disabled={busy}
+              data-approve-origin=""
               onClick={() => setStep("confirm")}
             >
               {t("approvals.approve", lang)}
@@ -851,7 +864,13 @@ function ChangeDetail({
         <div className="admin-form">
           <p>{t("approvals.approve.confirm", lang)}</p>
           <div className="admin-actions">
-            <Button variant="primary" icon="confirm" disabled={busy} onClick={() => void approve()}>
+            <Button
+              variant="primary"
+              icon="confirm"
+              disabled={busy}
+              data-approve-origin=""
+              onClick={() => void approve()}
+            >
               {t("approvals.approve.yes", lang)}
             </Button>
             <Button variant="secondary" disabled={busy} onClick={() => setStep("view")}>
@@ -1076,7 +1095,10 @@ export function ApprovalsPage({ api, lang, role, userId }: ApprovalsPageProps) {
   const [stateChoice, setStateChoice] = useState<StateChoice>("PENDING");
   const wantsAreas = tabs.includes("changes");
   const handoff = setupHandoffFor(api);
-  const held = useSyncExternalStore(handoff.subscribe, handoff.get);
+  const held = useSyncExternalStore(handoff.subscribe, handoff.list);
+  const lateNotices = useSyncExternalStore(handoff.subscribe, handoff.notices);
+  // Leaving Approvals ends every held code and note; they are not kept for a later visit.
+  useEffect(() => () => handoff.clear(), [handoff]);
 
   useEffect(() => {
     if (!wantsAreas) return;
@@ -1134,15 +1156,24 @@ export function ApprovalsPage({ api, lang, role, userId }: ApprovalsPageProps) {
   return (
     <div className="admin-page">
       <h2 className="admin-panel-title">{t("approvals.title", lang)}</h2>
-      {held ? (
+      {held.map((h) => (
         <SetupCodePanel
+          key={h.id}
           lang={lang}
-          setup={held.setup}
-          name={held.name}
-          reissue={held.reissue}
-          onDismiss={handoff.clear}
+          setup={h.setup}
+          name={h.name}
+          reissue={h.reissue}
+          onDismiss={() => handoff.dismiss(h.id)}
         />
-      ) : null}
+      ))}
+      {lateNotices.map((n) => (
+        <div key={n.id} role="status">
+          <Message kind="error">{t("approvals.late.failed", lang, { name: n.name })}</Message>
+          <Button variant="secondary" onClick={() => handoff.dismissNotice(n.id)}>
+            {t("approvals.late.dismiss", lang)}
+          </Button>
+        </div>
+      ))}
       <div className="admin-switch" role="group" aria-label={t("approvals.title", lang)}>
         {tabs.map(choice)}
       </div>
