@@ -29,14 +29,18 @@ export function App({ api: given, lang: initialLang = "en" }: AppProps) {
   useEffect(() => api.session.subscribe(setState), [api]);
 
   useEffect(() => {
-    if (!state) clearTrackedUploads();
     if (state) {
       everSignedIn.current = true;
       choseSignOut.current = false;
       setSessionEnded(false);
     }
-    // Signed out after being signed in, and not by the sign-out button: say the session ended.
-    else if (everSignedIn.current && !choseSignOut.current) setSessionEnded(true);
+    // Signed out after being signed in (sign-out button or session end): forget the tracked upload IDs.
+    // Never on the first signed-out render: a reload signs the person out, and the IDs must stay for the next sign-in.
+    else if (everSignedIn.current) {
+      clearTrackedUploads();
+      // Not by the sign-out button: say the session ended.
+      if (!choseSignOut.current) setSessionEnded(true);
+    }
   }, [state]);
 
   useEffect(() => {

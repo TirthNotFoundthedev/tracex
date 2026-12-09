@@ -369,40 +369,42 @@ test("forgets a batch when it finishes", async () => {
 });
 
 test("works when session storage is blocked", async () => {
-  const blocked = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+  // jsdom's storage object does not inherit from the global `Storage`, so spy on its own prototype.
+  const storage = Object.getPrototypeOf(window.sessionStorage) as Storage;
+  const getter = vi.spyOn(storage, "getItem").mockImplementation(() => {
     throw new Error("blocked");
   });
-  const setter = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+  const setter = vi.spyOn(storage, "setItem").mockImplementation(() => {
+    throw new Error("blocked");
+  });
+  const remover = vi.spyOn(storage, "removeItem").mockImplementation(() => {
     throw new Error("blocked");
   });
   try {
-    const { api } = page({ "GET /uploads": json(200, { items: [batch()], next_cursor: null }) });
-    renderPage(<UploadPage api={api} lang="en" pollMs={100000} />);
+    const id = "11111111-1111-4111-8111-111111111111";
+    const { api, calls } = page({
+      "GET /uploads": json(200, { items: [batch()], next_cursor: null }),
+      [`GET /uploads/${id}`]: json(200, batch({ status: "DONE" })),
+    });
+    renderPage(<UploadPage api={api} lang="en" pollMs={10} />);
     expect(await screen.findByText("statement.pdf")).toBeTruthy();
+    // The unfinished batch is still polled, and its status moves on, with no storage at all.
+    expect(await screen.findByText("Done")).toBeTruthy();
+    expect(calls.some((c) => c.path === `/uploads/${id}`)).toBe(true);
   } finally {
-    blocked.mockRestore();
+    getter.mockRestore();
     setter.mockRestore();
+    remover.mockRestore();
   }
 });
 
 test("a rejected-outcome check keeps a tracked batch that is not on the first page", async () => {
-  window.sessionStorage.clear();
-  let lists = 0;
-  const tracked = batch({ batch_id: OLD_ID, file_name: "old.pdf", status: "WAITING" });
-  const original = batch({ file_name: "notes.pdf", byte_count: 1, status: "DONE" });
+  // The tracked batch is old: it is not in the newest 50, so only its stored ID brings it into view.
+  window.sessionStorage.setItem(STORE_KEY, JSON.stringify([OLD_ID]));
+  const newest = batch({ batch_id: "newest", file_name: "newest.pdf", status: "DONE" });
   const { api } = page({
-    "GET /uploads": ({ url }) => {
-      if (new URL(url).searchParams.has("cursor")) {
-        return json(200, { items: [original], next_cursor: null });
-      }
-      lists++;
-      // First read: the tracked batch is listed. Later reads: 50 newer uploads push it out.
-      return json(200, {
-        items: lists === 1 ? [tracked, original] : [original],
-        next_cursor: null,
-      });
-    },
-    [`GET /uploads/${OLD_ID}`]: json(200, tracked),
+    "GET /uploads": json(200, { items: [newest], next_cursor: null }),
+    [`GET /uploads/${OLD_ID}`]: json(200, batch({ batch_id: OLD_ID, file_name: "old.pdf" })),
     "POST /uploads": json(500),
   });
   renderPage(<UploadPage api={api} lang="en" pollMs={100000} />);
@@ -414,7 +416,10 @@ test("a rejected-outcome check keeps a tracked batch that is not on the first pa
   await waitFor(() =>
     expect(screen.queryByRole("button", { name: "Check what is saved" })).toBeNull(),
   );
+  // The check read only the first page; the row that is not on it stays, with its status.
   expect(screen.getByText("old.pdf")).toBeTruthy();
+  expect(screen.getByText("newest.pdf")).toBeTruthy();
+  expect(screen.getByText("Waiting")).toBeTruthy();
 });
 
 test("the first read keeps the list order and puts a stored older batch last, without a repeat", async () => {
