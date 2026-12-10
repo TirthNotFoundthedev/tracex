@@ -193,7 +193,7 @@ Users and seed as in `api-access-control.md` section 7. "Tamper" tests use a sup
 | U49 | Decode a cursor | It does not decode to a `seq` or an id; another reader's, expired or altered cursor gives 422 |
 | U50 | Engine promotes and withdraws links in a rerun; a decision is recorded | LINK_PROMOTED and LINK_WITHDRAWN rows written from the transition records; LINK_CONFIRMED committed with the decision, before the engine call |
 | U51 | Read grants, pending changes and access requests | GRANT_VIEWED, CHANGE_VIEWED, ACCESS_REQUEST_VIEWED with the ids shown |
-| U53 | A run is requested while an outbox row is unacknowledged; a decision while a run is RUNNING | 409 `RUN_IN_PROGRESS` each; no state change |
+| U53 | A run is requested while an outbox row is unacknowledged; a decision while a run is RUNNING | The run: 409 `DECISIONS_NOT_DELIVERED` (nothing to poll); the decision: 409 `RUN_IN_PROGRESS`; no state change |
 | U54 | A transition record whose `from` differs from the Postgres state; a forged `decision_id` written straight to Neo4j | Record rejected and alerted; the forged change reverted, ENGINE_DIVERGENCE_REVERTED written, no LINK_* decision row |
 | U55 | charu reads with `event_group` VIEWED, CONFIRMED, REJECTED, REQUESTED, APPROVED, UPLOADED, and an unknown value | Only rows of the events in that group (section 7); 422 for the unknown value; pages and cursors work per group |
 | U56 | charu reads with `event_group` VIEWED and `event_type` LINK_CONFIRMED; deepak with a group whose only rows are in C-301 | Empty page for the mismatch; for deepak the same empty page as a non-existent value |
