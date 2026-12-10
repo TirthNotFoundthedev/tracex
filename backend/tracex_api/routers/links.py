@@ -26,13 +26,15 @@ from tracex_api.views import (
     entity_row,
     explanation_payload,
     facts_for_links_of,
+    grant_far_entity,
+    granted_link_facts,
     hidden_or_404,
     link_cases,
     link_detail,
     link_facts,
     link_summaries,
     one_link_facts,
-    page_slice,
+    page_after,
     stubs_for,
 )
 
@@ -76,11 +78,16 @@ def list_links(
         raise invalid("entity_type", "invalid_enum")
     if entity_id is not None:
         entity = entity_row(ctx, entity_id)
-        if entity is None or not ctx.me.can_view_case(
-            str(entity["case_id"]), str(entity["district_id"])
-        ):
-            raise ctx.not_found(entity_id, resolved=str(entity["id"]) if entity else None)
-        facts = facts_for_links_of(ctx, [entity_id])
+        if entity is None:
+            raise ctx.not_found(entity_id)
+        if ctx.me.can_view_case(str(entity["case_id"]), str(entity["district_id"])):
+            facts = facts_for_links_of(ctx, [entity_id])
+        else:
+            # The far side of a grant has the one granted link, as in the entity read.
+            grant = grant_far_entity(ctx, entity_id)
+            if grant is None:
+                raise ctx.not_found(entity_id, resolved=str(entity["id"]))
+            facts = [granted_link_facts(ctx, grant)]
     else:
         rows = many(
             ctx.conn,
@@ -93,13 +100,14 @@ def list_links(
     visible = [f for f in visible if f.row["state"] in wanted]
     if entity_type:
         visible = [f for f in visible if f.row["entity_type"] == entity_type]
-    chunk, token = page_slice(
+    chunk, token = page_after(
         ctx,
         visible,
         limit,
         cursor,
         {"state": state, "entity_type": entity_type, "entity": entity_id},
         "links",
+        lambda f: (f.row["updated_at"], f.link_id),
     )
     stubs = stubs_for(ctx, stub_facts)
     cases = [c for f in list(chunk) + stub_facts for c in link_cases(f)]

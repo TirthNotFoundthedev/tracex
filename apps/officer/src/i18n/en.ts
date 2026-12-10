@@ -96,6 +96,8 @@ export const en = {
   "also.caseLine": "Case {number}, {title}",
   "also.whyLinked": "See why these are linked",
   "also.checkThis": "Check this",
+  "also.loadingMore": "Loading more cases.",
+  "also.showMore": "Show more cases",
   "also.empty": "There are no other cases to show.",
   "also.emptyHint": "It is only in this case so far. Go back to the case to see its other items.",
 

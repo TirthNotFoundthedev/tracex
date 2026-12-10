@@ -91,6 +91,8 @@ export const hi: Record<keyof typeof en, string> = {
   "also.caseLine": "मामला {number}, {title}",
   "also.whyLinked": "देखें कि ये क्यों जुड़े हैं",
   "also.checkThis": "इसे जाँचें",
+  "also.loadingMore": "और मामले लोड हो रहे हैं।",
+  "also.showMore": "और मामले दिखाएँ",
   "also.empty": "दिखाने के लिए कोई और मामला नहीं है।",
   "also.emptyHint":
     "अभी यह सिर्फ़ इसी मामले में है। इसकी बाकी चीज़ें देखने के लिए मामले पर वापस जाएँ।",

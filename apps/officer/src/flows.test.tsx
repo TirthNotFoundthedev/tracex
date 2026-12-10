@@ -913,7 +913,9 @@ describe("one primary button per page, and empty states", () => {
   });
 
   test("an item with no other cases says why and what next", async () => {
-    const api = mockApi(baseTable("INVESTIGATOR", entityDetail([linkSummary("REJECTED")])));
+    const api = mockApi(
+      baseTable("INVESTIGATOR", { ...entityDetail([linkSummary("REJECTED")]), link_count: 0 }),
+    );
     render(<App fetchImpl={api.fetch} />);
     await signIn();
     fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
@@ -2234,5 +2236,71 @@ describe("D113: a decision on a link that changed is refused in plain words", ()
     expect(reads(api, "/links/L-1/explanation")).toBe(2);
     expect(api.calls.filter((c) => c.path === "/links/L-1/confirm")).toHaveLength(1);
     expect(screen.queryByText(/You confirmed this link/)).toBeNull();
+  });
+});
+
+describe("D4 F4: Also appears in pages past the 50 links of the entity read", () => {
+  const detail = () => ({
+    ...entityDetail([linkSummary("AUTO", "L-1")]),
+    link_count: 3,
+  });
+  const cards = () => screen.queryAllByRole("button", { name: /See why these are linked/ });
+
+  async function open(table: Record<string, Handler>) {
+    const api = mockApi({ ...baseTable("INVESTIGATOR", detail()), ...table });
+    render(<App fetchImpl={api.fetch} />);
+    await signIn();
+    fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
+    await screen.findByText("Also appears in", { selector: "h1" });
+    return api;
+  }
+
+  test("links that the entity read could not hold are reached with Show more", async () => {
+    const api = await open({
+      "GET /links": ({ query }) =>
+        query.includes("cursor=p2")
+          ? ok({ items: [linkSummary("AUTO", "L-3")], stubs: [], next_cursor: null, total: 3 })
+          : ok({
+              items: [linkSummary("AUTO", "L-1"), linkSummary("AUTO", "L-2")],
+              stubs: [],
+              next_cursor: "p2",
+              total: 3,
+            }),
+    });
+    await waitFor(() => expect(cards()).toHaveLength(2));
+    expect(api.calls.some((c) => c.path === "/links" && c.query.includes("entity_id=E-1"))).toBe(
+      true,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Show more cases" }));
+    await waitFor(() => expect(cards()).toHaveLength(3));
+    expect(screen.queryByRole("button", { name: "Show more cases" })).toBeNull();
+  });
+
+  test("a page that fails is shown with a retry, and the links already shown stay", async () => {
+    let failing = true;
+    await open({
+      "GET /links": () =>
+        failing
+          ? { status: 500 }
+          : ok({ items: [linkSummary("AUTO", "L-2")], stubs: [], next_cursor: null, total: 2 }),
+    });
+    await screen.findByRole("button", { name: en["state.tryAgain"] });
+    expect(cards()).toHaveLength(1);
+    failing = false;
+    fireEvent.click(screen.getByRole("button", { name: en["state.tryAgain"] }));
+    await waitFor(() => expect(cards()).toHaveLength(2));
+  });
+
+  test("a read that holds every link makes no list call", async () => {
+    const api = mockApi(baseTable("INVESTIGATOR", entityDetail([linkSummary("AUTO", "L-1")])));
+    render(<App fetchImpl={api.fetch} />);
+    await signIn();
+    fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
+    await screen.findByText("Also appears in", { selector: "h1" });
+    expect(api.calls.some((c) => c.path === "/links")).toBe(false);
   });
 });

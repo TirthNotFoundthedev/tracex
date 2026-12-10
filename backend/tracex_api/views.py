@@ -9,7 +9,7 @@ never reach a serializer: a redacted link becomes a stub, a hidden one does not 
 import copy
 import re
 import uuid
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -65,6 +65,18 @@ def canonical_filters(filters: dict[str, Any]) -> str:
     return "|".join(f"{k}={filters[k]}" for k in sorted(filters) if filters[k] is not None)
 
 
+def _open_page_cursor(ctx: Ctx, cursor: str, bound: str) -> dict[str, Any]:
+    """Open a list cursor and check it is bound to this reader, route and filters (422 if not)."""
+    invalid_cursor = ApiError("VALIDATION_FAILED", [{"field": "cursor", "code": "invalid_cursor"}])
+    try:
+        payload = open_cursor(ctx.state.settings.cursor_key, cursor, ctx.now())
+    except CursorError as exc:
+        raise invalid_cursor from exc
+    if payload.get("b") != bound:
+        raise invalid_cursor
+    return payload
+
+
 def page_slice[T](
     ctx: Ctx,
     items: Sequence[T],
@@ -77,13 +89,8 @@ def page_slice[T](
     offset = 0
     bound = f"{ctx.me.user_id}|{route}|{canonical_filters(filters)}"
     if cursor is not None:
-        try:
-            payload = open_cursor(ctx.state.settings.cursor_key, cursor, ctx.now())
-        except CursorError as exc:
-            raise ApiError(
-                "VALIDATION_FAILED", [{"field": "cursor", "code": "invalid_cursor"}]
-            ) from exc
-        if payload.get("b") != bound or not isinstance(payload.get("o"), int):
+        payload = _open_page_cursor(ctx, cursor, bound)
+        if not isinstance(payload.get("o"), int):
             raise ApiError("VALIDATION_FAILED", [{"field": "cursor", "code": "invalid_cursor"}])
         offset = int(payload["o"])
     chunk = items[offset : offset + limit]
@@ -92,6 +99,50 @@ def page_slice[T](
         seal_cursor(ctx.state.settings.cursor_key, {"b": bound, "o": offset + limit}, ctx.now())
         if more
         else None
+    )
+    return chunk, token
+
+
+def page_after[T](
+    ctx: Ctx,
+    items: Sequence[T],
+    limit: int,
+    cursor: str | None,
+    filters: dict[str, Any],
+    route: str,
+    position: Callable[[T], tuple[datetime, str]],
+) -> tuple[Sequence[T], str | None]:
+    """Paging for a list ordered by `(updated_at desc, id)`. The cursor holds the position of the
+    last row shown, not a count of rows, so a row withdrawn or decided that was already shown
+    cannot make the next page skip a row. Known limit: a row not shown yet that is decided between
+    two pages gets a new `updated_at`, moves in front of the cursor, and is missed by the next page
+    (a missed link, never a wrong one; the next full read shows it)."""
+    ordered = sorted(items, key=lambda item: position(item)[1])
+    ordered.sort(key=lambda item: position(item)[0], reverse=True)
+    bound = f"{ctx.me.user_id}|{route}|{canonical_filters(filters)}"
+    if cursor is not None:
+        payload = _open_page_cursor(ctx, cursor, bound)
+        try:
+            last_at = datetime.fromisoformat(str(payload["t"]))
+            last_id = str(payload["i"])
+        except (KeyError, ValueError) as exc:
+            raise ApiError(
+                "VALIDATION_FAILED", [{"field": "cursor", "code": "invalid_cursor"}]
+            ) from exc
+        ordered = [
+            item
+            for item in ordered
+            if position(item)[0] < last_at
+            or (position(item)[0] == last_at and position(item)[1] > last_id)
+        ]
+    chunk = ordered[:limit]
+    if len(ordered) <= limit:
+        return chunk, None
+    last_at, last_id = position(chunk[-1])
+    token = seal_cursor(
+        ctx.state.settings.cursor_key,
+        {"b": bound, "t": last_at.isoformat(), "i": last_id},
+        ctx.now(),
     )
     return chunk, token
 
@@ -214,6 +265,12 @@ def facts_for_links_of(ctx: Ctx, entity_ids: Sequence[str]) -> list[LinkFacts]:
         (keys, keys),
     )
     return link_facts(ctx, rows)
+
+
+def granted_link_facts(ctx: Ctx, grant: Row) -> LinkFacts:
+    """The one link a grant opens, as the entity read and the link list both show it."""
+    row = need(link_row(ctx, str(grant["link_id"])))
+    return link_facts(ctx, [row])[0]
 
 
 def counts_as_connection(f: LinkFacts) -> bool:
