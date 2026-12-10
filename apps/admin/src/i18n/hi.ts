@@ -118,6 +118,8 @@ export const hi: Record<keyof typeof en, string> = {
   "upload.retry": "फिर कोशिश करें",
   "upload.possibleAcceptance":
     "नई बैच में आपकी फ़ाइलें हो सकती हैं। फिर से फ़ाइलें चुनने से पहले अपलोड सूची देखें।",
+  "upload.pollStopped":
+    "आपकी फ़ाइलें भेज दी गई हैं और सुरक्षित हैं। हम यह जाँच पूरी नहीं कर पाए कि वे पढ़ी गईं या नहीं। फिर से कोशिश करें।",
   "upload.empty": "अभी कोई फ़ाइल अपलोड नहीं हुई।",
   "upload.files": "फ़ाइलें",
   "upload.case.hint": "मौजूदा मामला नंबर लिखें या नया।",

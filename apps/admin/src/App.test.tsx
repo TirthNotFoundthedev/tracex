@@ -475,3 +475,52 @@ test("the audit log opened from the menu marks the signed-in person's own rows (
   // The time is exact to the second.
   expect(within(table).getAllByText(/:07$/).length).toBeGreaterThan(0);
 });
+
+const UPLOAD_KEY = "tracex.admin.unfinishedUploads";
+const OLD_BATCH = "33333333-3333-4333-8333-333333333333";
+
+test("a reload keeps the stored unfinished upload IDs: after sign-in the old batch is tracked again", async () => {
+  // A reload signs the person out (tokens are in memory only), so the first render is signed out.
+  window.sessionStorage.setItem(UPLOAD_KEY, JSON.stringify([OLD_BATCH]));
+  const api = setup(
+    () => json(200, person("ADMIN")),
+    (url) => {
+      if (url.endsWith(`/uploads/${OLD_BATCH}`)) {
+        return json(200, {
+          batch_id: OLD_BATCH,
+          file_name: "old.pdf",
+          file_sha256: "a".repeat(64),
+          byte_count: 10,
+          status: "WAITING",
+          created_at: "2026-03-12T14:05:00Z",
+        });
+      }
+      if (url.includes("/uploads")) return json(200, { items: [], next_cursor: null });
+      return undefined;
+    },
+  );
+  await signIn(api);
+  expect(window.sessionStorage.getItem(UPLOAD_KEY)).toBe(JSON.stringify([OLD_BATCH]));
+  await screen.findByRole("navigation", { name: /Main sections/i });
+  fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+  expect(await screen.findByText("old.pdf")).toBeTruthy();
+});
+
+test("sign out clears the stored unfinished upload IDs", async () => {
+  const api = setup(() => json(200, person("ADMIN")));
+  await signIn(api);
+  await screen.findByRole("navigation", { name: /Main sections/i });
+  window.sessionStorage.setItem(UPLOAD_KEY, JSON.stringify([OLD_BATCH]));
+  fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+  await waitFor(() =>
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Sign in"),
+  );
+  expect(window.sessionStorage.getItem(UPLOAD_KEY)).toBeNull();
+});
+
+test("a session the server ends clears the stored unfinished upload IDs", async () => {
+  window.sessionStorage.setItem(UPLOAD_KEY, JSON.stringify([OLD_BATCH]));
+  await signIn(setup(() => json(401, { code: "UNAUTHENTICATED" })));
+  expect(await screen.findByText("Your session has ended. Please sign in again.")).toBeTruthy();
+  expect(window.sessionStorage.getItem(UPLOAD_KEY)).toBeNull();
+});
