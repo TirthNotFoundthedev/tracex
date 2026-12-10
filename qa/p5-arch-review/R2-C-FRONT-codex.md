@@ -1,4 +1,5 @@
 # R2 C-FRONT (Codex)
+
 Verdict: SERIOUS PROBLEMS
 
 ## Connection findings (most severe first)

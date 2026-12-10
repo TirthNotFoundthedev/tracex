@@ -53,14 +53,14 @@ When done, reply with only: the report path, the verdict, and the count of block
 
 ## Divisions (round 1, Codex gpt-6.2-sol)
 
-| Id | Name | Paths |
-|---|---|---|
-| D1 | Engine intake | `backend/tracex_engine/extract`, `normalize`, `ingest`, top-level `backend/tracex_engine/*.py` |
-| D2 | Engine core | `backend/tracex_engine/matching`, `scoring`, `graph` |
-| D3 | API | `backend/tracex_api` (routers, auth, policy, audit, engine bridge, migrations) |
-| D4 | Officer app | `apps/officer` |
-| D5 | Admin app | `apps/admin` |
-| D6 | UI kit | `packages/ui` |
-| D7 | Tooling | `data-kit`, `e2e`, `docker`, `docker-compose.yml`, `.github/workflows`, `eslint.config.js` |
+| Id  | Name          | Paths                                                                                          |
+| --- | ------------- | ---------------------------------------------------------------------------------------------- |
+| D1  | Engine intake | `backend/tracex_engine/extract`, `normalize`, `ingest`, top-level `backend/tracex_engine/*.py` |
+| D2  | Engine core   | `backend/tracex_engine/matching`, `scoring`, `graph`                                           |
+| D3  | API           | `backend/tracex_api` (routers, auth, policy, audit, engine bridge, migrations)                 |
+| D4  | Officer app   | `apps/officer`                                                                                 |
+| D5  | Admin app     | `apps/admin`                                                                                   |
+| D6  | UI kit        | `packages/ui`                                                                                  |
+| D7  | Tooling       | `data-kit`, `e2e`, `docker`, `docker-compose.yml`, `.github/workflows`, `eslint.config.js`     |
 
 Round 2 (connection review, Codex gpt-6.2-sol and Claude Sonnet 5.5 each, separately) reads all round 1 reports and reviews only the seams between divisions. Round 3: Claude Opus 5.5 gives a thumbs up or down per report.

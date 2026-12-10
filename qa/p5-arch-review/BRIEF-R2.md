@@ -7,12 +7,14 @@ Two independent reviewers (one Codex, one Claude Sonnet) get the same scope and 
 ## Scopes
 
 **C-BACK (backend connections)**
+
 - D1 intake → D2 engine core: `CaseRecords`, `SourceRef`, attribution codes, stable entity IDs across later batches, normalized keys shared between blocking, flags and evidence.
 - D1/D2 engine → D3 API: `engine_bridge`, `EngineGateway`, run exclusion and per-link decision serialization across workers and restarts, outbox / replay / reconcile, thresholds passed to runs, explanation payloads and file/line citations, upload readiness vs case graph existence.
 - D2 → D7 data-kit: `engine-result/1`, what the scorer can and cannot detect (e.g. an entity ID moving to another identity, skipped blocks).
 - Level up: follow one upload end to end: file → API → ingest → graph → matching run → link state in Postgres → audit row. Find what breaks only when the parts run together.
 
 **C-FRONT (frontend connections)**
+
 - D3 API ↔ `contracts/openapi.yaml` ↔ D4 officer / D5 admin: does the contract match the routes and the client types? Auth refresh, logout, account switch with requests in flight (both D4 and D5 found this: find the shared root cause), `expected_state` / evidence revision on decisions, paging parity, 403/404/409/422 handling, setup code one-time response, polling.
 - D4/D5 ↔ D6 `packages/ui`: shared components, wording catalog parity with API evidence keys, duplicated logic that should live in one place (or one place that should not be shared).
 - D7 `e2e` and CI: which cross-boundary flows have no test.
