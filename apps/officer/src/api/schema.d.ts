@@ -737,7 +737,7 @@ export interface paths {
     put?: never;
     /**
      * Start a matching run over all cases
-     * @description Runs are batch and jurisdiction-blind. The scope is by upload batch (`batch_ids`, or every batch not yet run); new input is matched against all loaded cases. The run reads `thresholds_version` once at start. **Guard:** a run starts only when the decision outbox has no unacknowledged row, and while a run is RUNNING the four decision operations answer 409 `RUN_IN_PROGRESS`; both directions use the same code. The engine returns transition records; the API rejects any record whose `from` state does not equal the Postgres state, and otherwise writes the link rows and audit rows (LINK_AUTO_CREATED, LINK_SUGGESTED, LINK_DEMOTED, LINK_PROMOTED, LINK_WITHDRAWN, SYSTEM actor). A WITHDRAWN link keeps its row in state WITHDRAWN (never deleted, never readable, not block-listed). The response and the run record expose totals of AUTO and SUGGESTED created only: no LOW count, no per-case or per-pair counts.
+     * @description Runs are batch and jurisdiction-blind. The scope is by upload batch (`batch_ids`, or every batch not yet run); new input is matched against all loaded cases. The run reads `thresholds_version` once at start. **Guard:** a run starts only when the decision outbox has no unacknowledged row (the start retries delivery first; if a row still cannot be delivered it answers 409 `DECISIONS_NOT_DELIVERED`, which is not a running job and has none to poll), and while a run is RUNNING the four decision operations answer 409 `RUN_IN_PROGRESS`; a RUNNING run gives `RUN_IN_PROGRESS` in both directions, and `DECISIONS_NOT_DELIVERED` is used at run start only. The engine returns transition records; the API rejects any record whose `from` state does not equal the Postgres state, and otherwise writes the link rows and audit rows (LINK_AUTO_CREATED, LINK_SUGGESTED, LINK_DEMOTED, LINK_PROMOTED, LINK_WITHDRAWN, SYSTEM actor). A WITHDRAWN link keeps its row in state WITHDRAWN (never deleted, never readable, not block-listed). The response and the run record expose totals of AUTO and SUGGESTED created only: no LOW count, no per-case or per-pair counts.
      */
     post: operations["startMatchingRun"];
     delete?: never;
@@ -1067,6 +1067,7 @@ export interface components {
       | "PENDING_EXISTS"
       | "LAST_APPROVER"
       | "RUN_IN_PROGRESS"
+      | "DECISIONS_NOT_DELIVERED"
       | "VALIDATION_FAILED"
       | "TOO_MANY_REQUESTS"
       | "NOT_READY"
@@ -1356,11 +1357,18 @@ export interface components {
     };
     ConfirmLinkRequest: {
       expected_state?: components["schemas"]["LinkState"];
+      expected_updated_at?: components["schemas"]["ExpectedUpdatedAt"];
     };
+    /**
+     * Format: date-time
+     * @description The `updated_at` of the link detail (and of its explanation) the caller was shown. When sent, a decision is refused with 409 `STATE_MISMATCH` unless the link still has that `updated_at`, so a decision is never taken on evidence that a matching run has since replaced. Clients should always send it; a missing value skips only this check.
+     */
+    ExpectedUpdatedAt: string;
     LinkReasonRequest: {
       /** @description Stored on the link history only; never in the audit log. */
       reason: string;
       expected_state?: components["schemas"]["LinkState"];
+      expected_updated_at?: components["schemas"]["ExpectedUpdatedAt"];
     };
     Explanation: components["schemas"]["explanation.schema"];
     /** @enum {string} */
@@ -1482,7 +1490,7 @@ export interface components {
       /** @description An existing or new case number; the ADMIN cannot list cases. */
       case_number: string;
       district_id: components["schemas"]["Uuid"];
-      /** @description PDF, Word, Excel, text or images. */
+      /** @description Text or CSV only. A file name must be one of `fir`, `notes`, `sdr`, `cdr` or `bank`, optionally followed by `-` and digits, with the extension `.txt` or `.csv`, and at most 2,000,000 bytes (a 422 `files` error carries `too_large` or `too_many`). Any other file fails the batch with `UNKNOWN_FILE_NAME`. */
       files: string[];
     };
     /** @enum {string} */
@@ -1493,8 +1501,10 @@ export interface components {
       file_sha256: string;
       byte_count: number;
       document_count?: number;
+      /** @description Rows or lines of a DONE file the reader could not use. The rest of the file was read. Zero for every other status. */
+      skipped_row_count?: number;
       status: components["schemas"]["BatchStatus"];
-      /** @description Reason code for FAILED; the app renders it in words. */
+      /** @description Reason code for FAILED; the app renders it in words. Known codes are `UNKNOWN_FILE_NAME`, `TOO_LARGE`, `NOT_UTF8`, `DUPLICATE_FILE`, `ENTITY_ID_CONFLICT`, `UNREADABLE_FILE` and `INGEST_ERROR`. */
       error_code?: string | null;
       /** Format: date-time */
       created_at: string;
@@ -2446,6 +2456,11 @@ export interface components {
       clamp_adjustment: components["schemas"]["adjustment_clamp"];
       /** @description Only from, to, at and reason_code. The actor and the free-text reason stay on the link history and are never in this payload. */
       history: components["schemas"]["history_entry"][];
+      /**
+       * Format: date-time
+       * @description Added by the API, never by the engine: the `updated_at` of the link when this was read. It equals `updated_at` of the link detail, so a client can tell two reads of different moments apart and name it as `expected_updated_at` in a decision.
+       */
+      updated_at?: string;
       /** @description Added by the API, never by the engine: true when any value in this payload was masked. */
       masked?: boolean;
       /** @description Every check of this entity type that ran, in a fixed order (engine-matching spec section 7). A check never changes the score. Facts about one record are in `sides`; the API drops the side of a record whose case the viewer may not see, and drops a check whose outcome depends on that record unless the outcome is FOUND or AGREE (which an item or failed gate already shows). Side sources are lines of that record's own case and are not part of the cited-line set. */
@@ -2951,7 +2966,7 @@ export interface components {
         "application/json": components["schemas"]["Error"];
       };
     };
-    /** @description The state does not allow it (invalid transition, stale hash, cooldown, last approver, run in progress), or the request waited too long for a lock (`BUSY`, with `Retry-After`; nothing was applied and the same request can be sent again). A request that was saved is never answered `BUSY`, and a refused request whose audit row could not be written answers 500, not `BUSY`. */
+    /** @description The state does not allow it (invalid transition, stale hash, cooldown, last approver, run in progress, or a saved decision not yet delivered to the matching engine at run start), or the request waited too long for a lock (`BUSY`, with `Retry-After`; nothing was applied and the same request can be sent again). A request that was saved is never answered `BUSY`, and a refused request whose audit row could not be written answers 500, not `BUSY`. */
     Conflict: {
       headers: {
         [name: string]: unknown;
