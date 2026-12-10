@@ -144,7 +144,16 @@ export function MatchingPage({
       if (result.kind === "tryAgainShortly") await refresh();
       return;
     }
-    setRunning(result.data);
+    if (result.data.status === "RUNNING") {
+      setRunning(result.data);
+    } else {
+      setOutcome(
+        result.data.status === "SUCCEEDED"
+          ? { kind: "finished", run: result.data }
+          : { kind: "failed" },
+      );
+      await refresh({ runId: result.data.run_id });
+    }
   };
 
   if (load.state === "loading") return <Loading label={t("loading.default", lang)} />;
@@ -199,6 +208,7 @@ export function MatchingPage({
       ) : null}
       {checking ? <Loading label={t("loading.default", lang)} /> : null}
       {unknown && checkFailure ? <FailureView result={checkFailure} lang={lang} /> : null}
+      {starting ? <Loading label={t("loading.default", lang)} slowAfterMs={slowAfterMs} /> : null}
       {running ? (
         <Message kind="info">
           <span>{t("matching.running", lang)}</span> <span>{t("matching.noStop", lang)}</span>
