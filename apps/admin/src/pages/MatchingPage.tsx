@@ -109,6 +109,8 @@ export function MatchingPage({
           setProblem(result);
           return;
         }
+        // A working check clears an earlier failed one; the run id is kept the whole time.
+        setProblem(undefined);
         if (result.data.status === "RUNNING") {
           setPollTick((n) => n + 1);
           return;
