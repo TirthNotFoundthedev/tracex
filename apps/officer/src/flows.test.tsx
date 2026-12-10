@@ -261,6 +261,60 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("officer flow", () => {
+  // One strength rule for both apps (D90, D102): CONFIRMED and AUTO read Strong whatever the band; a waiting link follows its band.
+  const strengthCases = [
+    { state: "CONFIRMED", band: "MEDIUM", words: "Strong match", title: "Why these are linked" },
+    { state: "SUGGESTED", band: "HIGH", words: "Strong match", title: "Why these are linked" },
+    {
+      state: "SUGGESTED",
+      band: "MEDIUM",
+      words: "Possible match. Please check.",
+      title: "Please check this link",
+    },
+  ] as const;
+  test.each(strengthCases)(
+    "a $state $band link reads $words on the card and the explanation page",
+    async ({ state, band, words, title }) => {
+      const summary = { ...linkSummary(state), band };
+      const api = mockApi({
+        ...baseTable("INVESTIGATOR", entityDetail([summary])),
+        "GET /links/L-1": ok({ ...linkDetail(state, []), band }),
+        "GET /links/L-1/explanation": ok({ ...explanation, state, band }),
+      });
+      render(<App fetchImpl={api.fetch} />);
+      await signIn();
+      click(/Case 24\/118/);
+      fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+      fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
+      expect(await screen.findByText(words)).toBeTruthy();
+      fireEvent.click(
+        await screen.findByRole("button", { name: /See why these are linked|Check this/ }),
+      );
+      await screen.findByRole("heading", { level: 2, name: "Why we think so" });
+      expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(title);
+      expect(screen.getByText(words)).toBeTruthy();
+    },
+  );
+  test.each(["CONFIRMED", "AUTO"] as const)(
+    "a failed check still shows on a %s HIGH link",
+    async (state) => {
+      const api = await openLink({
+        ...baseTable("INVESTIGATOR", entityDetail([linkSummary(state)])),
+        "GET /links/L-1": ok(linkDetail(state, [])),
+        "GET /links/L-1/explanation": ok({
+          ...explanation,
+          state,
+          gates: {
+            passed: false,
+            failed: [{ gate: "G5", template_key: "match.gate.low_extraction", records: [1] }],
+          },
+        }),
+      });
+      expect(api).toBeTruthy();
+      expect(screen.getByText("Strong match")).toBeTruthy();
+      expect(screen.getByText("Needs officer review: one record was hard to read.")).toBeTruthy();
+    },
+  );
   test("sign in, my cases, case, item, also appears in, why linked", async () => {
     const api = await openLink({
       ...baseTable("INVESTIGATOR", entityDetail([linkSummary("AUTO")])),
