@@ -3513,7 +3513,7 @@ components:
           items:
             type: string
             format: binary
-          description: PDF, Word, Excel, text or images.
+          description: Text or CSV only. A file name must be one of `fir`, `notes`, `sdr`, `cdr` or `bank`, optionally followed by `-` and digits, with the extension `.txt` or `.csv`, and at most 2,000,000 bytes (a 422 `files` error carries `too_large` or `too_many`). Any other file fails the batch with `UNKNOWN_FILE_NAME`.
     BatchStatus:
       type: string
       enum:
@@ -3545,6 +3545,10 @@ components:
         document_count:
           type: integer
           minimum: 0
+        skipped_row_count:
+          type: integer
+          minimum: 0
+          description: Rows or lines of a DONE file the reader could not use. The rest of the file was read. Zero for every other status.
         status:
           $ref: "#/components/schemas/BatchStatus"
         error_code:
@@ -3552,7 +3556,7 @@ components:
             - string
             - "null"
           pattern: ^[A-Z_]+$
-          description: Reason code for FAILED; the app renders it in words.
+          description: Reason code for FAILED; the app renders it in words. Known codes are `UNKNOWN_FILE_NAME`, `TOO_LARGE`, `NOT_UTF8`, `DUPLICATE_FILE`, `ENTITY_ID_CONFLICT`, `UNREADABLE_FILE` and `INGEST_ERROR`.
         created_at:
           type: string
           format: date-time

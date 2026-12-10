@@ -3,6 +3,7 @@
 import hashlib
 import logging
 import uuid
+from collections import Counter
 from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Query, UploadFile
@@ -42,6 +43,7 @@ from tracex_api.policy import ROLES, can_read_user
 from tracex_api.routers.auth import user_out
 from tracex_api.views import as_uuid, page_slice
 from tracex_engine.graph import EntityIdConflict
+from tracex_engine.ingest import split_lines
 from tracex_engine.matching import ThresholdsError
 from tracex_engine.scoring import RULESET_VERSION, Thresholds
 
@@ -62,6 +64,7 @@ def batch_out(b: Row, shown_status: str | None = None) -> dict[str, Any]:
         "file_sha256": b["file_sha256"],
         "byte_count": b["byte_count"],
         "document_count": b["document_count"],
+        "skipped_row_count": b["skipped_row_count"],
         "status": shown_status or b["status"],
         "error_code": None if shown_status else b["error_code"],
         "created_at": iso(b["created_at"]),
@@ -121,11 +124,14 @@ def _publish_case(
             records = ingest_case(conn, state.engine, case, committed)
             names = {name for _, name in pending}
             unreadable = unreadable_files(records) & names
-            readable = [key for key, name in pending if name not in unreadable]
-            conn.execute(
-                "UPDATE upload_batches SET status = 'DONE', document_count = 1 WHERE id = ANY(%s)",
-                (readable,),
-            )
+            skipped = Counter(e.source.file for e in records.errors)
+            for key, name in pending:
+                if name not in unreadable:
+                    conn.execute(
+                        "UPDATE upload_batches SET status = 'DONE', document_count = 1, "
+                        "skipped_row_count = %s WHERE id = %s",
+                        (skipped[name], key),
+                    )
             _fail_batches(
                 conn, [key for key, name in pending if name in unreadable], "UNREADABLE_FILE"
             )
@@ -191,7 +197,7 @@ def _store_document(
         (uuid.UUID(case_id), doc_type_of(file_name), batch, file_name),
     )
     doc = need(doc)
-    for number, line in enumerate(text.splitlines(), start=1):
+    for number, line in enumerate(split_lines(text), start=1):
         conn.execute(
             "INSERT INTO document_lines (document_id, line_no, text) VALUES (%s, %s, %s)",
             (doc["id"], number, line),

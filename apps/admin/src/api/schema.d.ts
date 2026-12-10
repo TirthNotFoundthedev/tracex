@@ -1483,7 +1483,7 @@ export interface components {
       /** @description An existing or new case number; the ADMIN cannot list cases. */
       case_number: string;
       district_id: components["schemas"]["Uuid"];
-      /** @description PDF, Word, Excel, text or images. */
+      /** @description Text or CSV only. A file name must be one of `fir`, `notes`, `sdr`, `cdr` or `bank`, optionally followed by `-` and digits, with the extension `.txt` or `.csv`, and at most 2,000,000 bytes (a 422 `files` error carries `too_large` or `too_many`). Any other file fails the batch with `UNKNOWN_FILE_NAME`. */
       files: string[];
     };
     /** @enum {string} */
@@ -1494,8 +1494,10 @@ export interface components {
       file_sha256: string;
       byte_count: number;
       document_count?: number;
+      /** @description Rows or lines of a DONE file the reader could not use. The rest of the file was read. Zero for every other status. */
+      skipped_row_count?: number;
       status: components["schemas"]["BatchStatus"];
-      /** @description Reason code for FAILED; the app renders it in words. */
+      /** @description Reason code for FAILED; the app renders it in words. Known codes are `UNKNOWN_FILE_NAME`, `TOO_LARGE`, `NOT_UTF8`, `DUPLICATE_FILE`, `ENTITY_ID_CONFLICT`, `UNREADABLE_FILE` and `INGEST_ERROR`. */
       error_code?: string | null;
       /** Format: date-time */
       created_at: string;
