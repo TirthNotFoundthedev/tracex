@@ -1,5 +1,5 @@
 import { Button, Loading, Message, TextField } from "@tracex/ui";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { isValidReason, REASON_MAX, REASON_MIN, type OfficerClient } from "../api/client";
 import type { FailureResult } from "../api/resultKeys";
@@ -49,6 +49,14 @@ export function AskForAccess({ stubId, from }: { stubId: string; from: string | 
   const [fieldError, setFieldError] = useState<MessageKey>();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<FailureResult>();
+  // A slow submit must not pull the officer back to the receipt after they left this form.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   async function send() {
     const trimmed = reason.trim();
@@ -58,6 +66,7 @@ export function AskForAccess({ stubId, from }: { stubId: string; from: string | 
     setFailure(undefined);
     setBusy(true);
     const result = await client.createAccessRequest({ stub_id: stubId, reason: trimmed });
+    if (!mounted.current) return;
     setBusy(false);
     if (result.kind === "ok") {
       nav.replace(paths.sent(stubId, from));
@@ -145,22 +154,39 @@ export function AskForAccess({ stubId, from }: { stubId: string; from: string | 
   );
 }
 
-/** O11 */
-export function RequestSent({ from }: { from: string | undefined }) {
+/**
+ * O11: the receipt is a page of its own that can be opened from history or under another account, so it checks
+ * that this officer has a waiting request for the item before it says "Request sent".
+ */
+export function RequestSent({ stubId, from }: { stubId: string; from: string | undefined }) {
   const { client, tt } = useApp();
   const nav = useNav();
+  const [stub, reloadStub] = useLoad(() => client.getStub(stubId), stubId);
+  const back = (
+    <Button variant="primary" onClick={() => void backToCase(client, from, nav)}>
+      {tt("sent.back")}
+    </Button>
+  );
 
   return (
     <Screen title={tt("access.title")}>
-      <Message kind="success">{tt("sent.message")}</Message>
-      <p className="tx-body">{tt("sent.who")}</p>
-      <p className="tx-body">{tt("sent.where")}</p>
-      <p className="tx-body">{tt("sent.expires")}</p>
-      <div className="tx-actions">
-        <Button variant="primary" onClick={() => void backToCase(client, from, nav)}>
-          {tt("sent.back")}
-        </Button>
-      </div>
+      <Await loaded={stub} onRetry={reloadStub}>
+        {(item) =>
+          item.access_request.status === "PENDING" ? (
+            <>
+              <Message kind="success">{tt("sent.message")}</Message>
+              <p className="tx-body">{tt("sent.who")}</p>
+              <p className="tx-body">{tt("sent.where")}</p>
+              <p className="tx-body">{tt("sent.expires")}</p>
+              <div className="tx-actions">{back}</div>
+            </>
+          ) : (
+            <Message kind="info" action={back}>
+              {tt("sent.none")}
+            </Message>
+          )
+        }
+      </Await>
     </Screen>
   );
 }
