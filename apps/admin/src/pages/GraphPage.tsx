@@ -172,7 +172,10 @@ function GraphWork({ api, lang }: { api: AdminApi; lang: Language }) {
         api={api}
         lang={lang}
         linkId={linkId}
-        onBack={() => setLinkId(undefined)}
+        onBack={() => {
+          if (network.state === "ready") void showNetwork(network.data.center_entity_id);
+          setLinkId(undefined);
+        }}
         onOpen={setLinkId}
       />
     );
