@@ -3,11 +3,13 @@ import { useEffect, useRef, useState } from "react";
 
 import "./app.css";
 import { createApi, type AdminApi } from "./api";
+import { clearTrackedUploads } from "./pages/uploadTracking";
 import { SignIn } from "./SignIn";
 import { Shell } from "./Shell";
 import { safeTarget } from "./router";
 import { t, type Language } from "./i18n";
 import type { SessionState } from "./api/session";
+import { setupHandoffFor } from "./api/setupHandoff";
 
 interface AppProps {
   /** Tests pass a session over a fake `fetch`; the real app builds its own from `VITE_API_URL`. */
@@ -27,14 +29,24 @@ export function App({ api: given, lang: initialLang = "en" }: AppProps) {
 
   useEffect(() => api.session.subscribe(setState), [api]);
 
+  // A setup code held in memory goes with the session that made it.
+  useEffect(() => {
+    if (!state) setupHandoffFor(api).clear();
+  }, [api, state]);
+
   useEffect(() => {
     if (state) {
       everSignedIn.current = true;
       choseSignOut.current = false;
       setSessionEnded(false);
     }
-    // Signed out after being signed in, and not by the sign-out button: say the session ended.
-    else if (everSignedIn.current && !choseSignOut.current) setSessionEnded(true);
+    // Signed out after being signed in (sign-out button or session end): forget the tracked upload IDs.
+    // Never on the first signed-out render: a reload signs the person out, and the IDs must stay for the next sign-in.
+    else if (everSignedIn.current) {
+      clearTrackedUploads();
+      // Not by the sign-out button: say the session ended.
+      if (!choseSignOut.current) setSessionEnded(true);
+    }
   }, [state]);
 
   useEffect(() => {

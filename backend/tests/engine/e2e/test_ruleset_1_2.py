@@ -3,7 +3,8 @@
 Person and org links must not change: `party_links_ruleset_1_1.json` holds every person and org
 edge (state, score, band, failed gates, evidence kinds and contributions) that the ruleset 1.1
 engine (main at 6c10606) stored on the same kit after b01 and after b02. The 1.2 engine must
-store exactly the same set. Only identifier links move: one identical value alone becomes
+store exactly the same set, except the 7 noise-group pairs that D106 (TIR-134) lowered
+or dropped. Only identifier links move: one identical value alone becomes
 SUGGESTED at 65.
 """
 
@@ -62,4 +63,6 @@ def test_one_identical_identifier_alone_is_never_auto(run_b02: KitRun) -> None:
         if kinds == {"ID_EXACT"}:
             assert edge.score == 65 and edge.state.value == "SUGGESTED", edge.pair
     # Measured for TIR-101: 117 AUTO / 7 SUGGESTED under ruleset 1.1.
-    assert Counter(e.state.value for e in edges) == {"AUTO": 21, "SUGGESTED": 103}
+    # D106 (TIR-134): the account C-150:00008 / C-162:00013 lost its owner agreement (AUTO 95 to
+    # SUGGESTED 71) because its person link was a common-name noise pair: AUTO 21 to 20.
+    assert Counter(e.state.value for e in edges) == {"AUTO": 20, "SUGGESTED": 104}
