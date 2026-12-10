@@ -8,15 +8,43 @@ import { FailureView } from "../components/FailureView";
 import { dateTime } from "../format";
 import { t, type Language, type MessageKey } from "../i18n";
 
+import { readTrackedUploads, writeTrackedUploads } from "./uploadTracking";
 import { useOutcomeCheck } from "./useOutcomeCheck";
 
 type Batch = components["schemas"]["UploadBatch"];
+const isUnfinished = (batch: Batch) => batch.status === "WAITING" || batch.status === "READING";
+
+/** Known rows keep their place and their newer status; rows only seen in `incoming` are added after them. */
+function mergeById(known: Batch[], incoming: Batch[]): Batch[] {
+  const ids = new Set(known.map((batch) => batch.batch_id));
+  const added: Batch[] = [];
+  for (const batch of incoming) {
+    if (ids.has(batch.batch_id)) continue;
+    ids.add(batch.batch_id);
+    added.push(batch);
+  }
+  return [...known, ...added];
+}
+
 type Place = { id: string; name: string };
 type Field = "case" | "district" | "files";
 
 /** The contract allows 1 to 20 files in one upload. */
 const MAX_FILES = 20;
-const ACCEPT = ".pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,image/*";
+/** The API reads only text and CSV (contract `UploadRequest.files`). Other formats would fail after upload. */
+const ACCEPT = ".txt,.csv";
+const MAX_FILE_BYTES = 2_000_000;
+const FILE_NAME = /^(?:fir|notes|sdr|cdr|bank)(?:-\d+)?\.(?:txt|csv)$/;
+
+const FAILED_KEY: Record<string, { key: MessageKey; retry: boolean }> = {
+  UNKNOWN_FILE_NAME: { key: "upload.failed.name", retry: true },
+  TOO_LARGE: { key: "upload.failed.large", retry: true },
+  NOT_UTF8: { key: "upload.failed.utf8", retry: true },
+  DUPLICATE_FILE: { key: "upload.failed.duplicate", retry: false },
+  ENTITY_ID_CONFLICT: { key: "upload.failed.identity", retry: false },
+  UNREADABLE_FILE: { key: "upload.failed.unreadable", retry: true },
+  INGEST_ERROR: { key: "upload.failed.ingest", retry: false },
+};
 
 const STATUS_KEY: Record<Exclude<Batch["status"], "FAILED">, MessageKey> = {
   WAITING: "upload.status.waiting",
@@ -35,6 +63,12 @@ const FIELD_LABEL: Record<Field, MessageKey> = {
   district: "upload.district",
   files: "upload.files",
 };
+
+function failedText(batch: Batch, lang: Language): string {
+  const known = batch.error_code ? FAILED_KEY[batch.error_code] : undefined;
+  if (!known) return t("upload.failed.row", lang);
+  return known.retry ? `${t(known.key, lang)} ${t("upload.retryHint", lang)}` : t(known.key, lang);
+}
 
 type Load =
   | { state: "loading" }
@@ -61,9 +95,12 @@ export function UploadPage({ api, lang, pollMs = 3000 }: UploadPageProps) {
   const [files, setFiles] = useState<File[]>([]);
   const [missing, setMissing] = useState<Field[]>([]);
   const [tooMany, setTooMany] = useState(false);
+  const [badFiles, setBadFiles] = useState<{ name: string; key: MessageKey }[]>([]);
   const [problem, setProblem] = useState<FailureResult | undefined>();
   const [sending, setSending] = useState(false);
   const [sentTo, setSentTo] = useState<string | undefined>();
+  const [pollFailure, setPollFailure] = useState<FailureResult | undefined>();
+  const [pollTick, setPollTick] = useState(0);
 
   const [attempted, setAttempted] = useState<{ head: string | undefined; files: File[] }>();
   const [possibleUpload, setPossibleUpload] = useState(false);
@@ -93,8 +130,8 @@ export function UploadPage({ api, lang, pollMs = 3000 }: UploadPageProps) {
         cursor = result.data.next_cursor ?? undefined;
         if (boundary >= 0 || !cursor) {
           if (boundary < 0 && attempted.head) return { kind: "serverError" };
-          const visible = new Set(firstPage.map((batch) => batch.batch_id));
-          setBatches([...firstPage, ...matches.filter((batch) => !visible.has(batch.batch_id))]);
+          const found = firstPage;
+          setBatches((old) => mergeById(old, [...found, ...matches]));
           if (matches.length > 0) {
             setFiles([]);
             setPossibleUpload(true);
@@ -113,7 +150,20 @@ export function UploadPage({ api, lang, pollMs = 3000 }: UploadPageProps) {
     ]);
     if (places.kind !== "ok") return setLoad({ state: "failed", result: places });
     if (uploads.kind !== "ok") return setLoad({ state: "failed", result: uploads });
-    setBatches(uploads.data.items);
+    // Unfinished batches from earlier in this session may be older than the newest 50: read them by ID.
+    const listed = new Set(uploads.data.items.map((batch) => batch.batch_id));
+    const remembered = await Promise.all(
+      readTrackedUploads()
+        .filter((id) => !listed.has(id))
+        .map((id) => api.client.getUpload(id)),
+    );
+    for (const result of remembered) {
+      if (result.kind !== "ok" && result.kind !== "notFound") {
+        return setLoad({ state: "failed", result });
+      }
+    }
+    const older = remembered.flatMap((result) => (result.kind === "ok" ? [result.data] : []));
+    setBatches((old) => mergeById(mergeById(old, uploads.data.items), older));
     setLoad({
       state: "ready",
       places: places.data.items.flatMap((state) =>
@@ -126,20 +176,35 @@ export function UploadPage({ api, lang, pollMs = 3000 }: UploadPageProps) {
     void refresh();
   }, [refresh]);
 
-  const unfinished = batches.some((b) => b.status === "WAITING" || b.status === "READING");
+  const unfinished = batches.some(isUnfinished);
   useEffect(() => {
-    if (!unfinished || unknown) return;
+    // Only batches this page has loaded replace the stored list, so a failed load never erases it.
+    if (load.state !== "ready") return;
+    writeTrackedUploads(batches.filter(isUnfinished).map((batch) => batch.batch_id));
+  }, [batches, load.state]);
+  useEffect(() => {
+    if (!unfinished || unknown || pollFailure) return;
     let cancelled = false;
     const timer = setTimeout(() => {
-      void api.client.listUploads({ limit: 50 }).then((result) => {
-        if (!cancelled && result.kind === "ok") setBatches(result.data.items);
+      void Promise.all(
+        batches.filter(isUnfinished).map((batch) => api.client.getUpload(batch.batch_id)),
+      ).then((results) => {
+        if (cancelled) return;
+        const failure = results.find((result) => result.kind !== "ok");
+        if (failure) setPollFailure(failure);
+        const updated = new Map(
+          results.flatMap((result) =>
+            result.kind === "ok" ? [[result.data.batch_id, result.data] as const] : [],
+          ),
+        );
+        setBatches((old) => old.map((batch) => updated.get(batch.batch_id) ?? batch));
       });
     }, pollMs);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [api, unfinished, batches, pollMs, unknown]);
+  }, [api, unfinished, batches, pollMs, unknown, pollFailure, pollTick]);
 
   const submit = async () => {
     if (sending || unknown) return;
@@ -152,8 +217,17 @@ export function UploadPage({ api, lang, pollMs = 3000 }: UploadPageProps) {
     if (files.length === 0) absent.push("files");
     setMissing(absent);
     setTooMany(false);
+    setBadFiles([]);
     if (absent.length > 0) return;
     if (files.length > MAX_FILES) return setTooMany(true);
+    const bad = files.flatMap((file) =>
+      !FILE_NAME.test(file.name)
+        ? [{ name: file.name, key: "upload.badName" as MessageKey }]
+        : file.size > MAX_FILE_BYTES
+          ? [{ name: file.name, key: "upload.badSize" as MessageKey }]
+          : [],
+    );
+    if (bad.length > 0) return setBadFiles(bad);
 
     setAttempted({ head: batches[0]?.batch_id, files });
     setSending(true);
@@ -164,6 +238,13 @@ export function UploadPage({ api, lang, pollMs = 3000 }: UploadPageProps) {
     });
     setSending(false);
     if (result.kind === "invalid") {
+      const code = result.fieldErrors.find((e) => e.field.split(".").at(-1) === "files")?.code;
+      if (code === "too_large" || code === "too_many") {
+        setBadFiles([
+          { name: "", key: code === "too_large" ? "upload.badSizeAny" : "upload.tooMany" },
+        ]);
+        return;
+      }
       const named = result.fieldErrors
         .map((error) => FIELD_OF[error.field.split(".").at(-1) ?? ""])
         .filter((field): field is Field => field !== undefined);
@@ -215,12 +296,30 @@ export function UploadPage({ api, lang, pollMs = 3000 }: UploadPageProps) {
         />
       ) : null}
       {checking ? <Loading label={t("loading.default", lang)} /> : null}
+      {pollFailure ? (
+        <>
+          <Message kind="error">{t("upload.pollStopped", lang)}</Message>
+          <FailureView
+            result={pollFailure}
+            lang={lang}
+            onRetry={() => {
+              setPollFailure(undefined);
+              setPollTick((tick) => tick + 1);
+            }}
+          />
+        </>
+      ) : null}
       {unknown && checkFailure ? <FailureView result={checkFailure} lang={lang} /> : null}
       {possibleUpload ? (
         <Message kind="info">{t("upload.possibleAcceptance", lang)}</Message>
       ) : null}
       {sentTo ? <Message kind="success">{t("upload.sent", lang, { case: sentTo })}</Message> : null}
       {tooMany ? <Message kind="error">{t("upload.tooMany", lang)}</Message> : null}
+      {badFiles.map((bad, index) => (
+        <Message key={`${bad.name}-${index}`} kind="error">
+          {t(bad.key, lang, { name: bad.name })}
+        </Message>
+      ))}
       <form
         className="admin-form"
         onSubmit={(event) => {
@@ -294,8 +393,10 @@ export function UploadPage({ api, lang, pollMs = 3000 }: UploadPageProps) {
               header: t("common.status", lang),
               cell: (b) =>
                 b.status === "FAILED"
-                  ? `${t("upload.failed.row", lang)} ${t("upload.retryHint", lang)}`
-                  : t(STATUS_KEY[b.status], lang),
+                  ? failedText(b, lang)
+                  : b.status === "DONE" && (b.skipped_row_count ?? 0) > 0
+                    ? `${t("upload.status.done", lang)}. ${t("upload.skipped", lang, { n: b.skipped_row_count ?? 0 })}`
+                    : t(STATUS_KEY[b.status], lang),
             },
             {
               id: "date",

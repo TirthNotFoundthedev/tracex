@@ -1468,7 +1468,7 @@ paths:
         - ingest
       operationId: startMatchingRun
       summary: Start a matching run over all cases
-      description: "Runs are batch and jurisdiction-blind. The scope is by upload batch (`batch_ids`, or every batch not yet run); new input is matched against all loaded cases. The run reads `thresholds_version` once at start. **Guard:** a run starts only when the decision outbox has no unacknowledged row, and while a run is RUNNING the four decision operations answer 409 `RUN_IN_PROGRESS`; both directions use the same code. The engine returns transition records; the API rejects any record whose `from` state does not equal the Postgres state, and otherwise writes the link rows and audit rows (LINK_AUTO_CREATED, LINK_SUGGESTED, LINK_DEMOTED, LINK_PROMOTED, LINK_WITHDRAWN, SYSTEM actor). A WITHDRAWN link keeps its row in state WITHDRAWN (never deleted, never readable, not block-listed). The response and the run record expose totals of AUTO and SUGGESTED created only: no LOW count, no per-case or per-pair counts."
+      description: "Runs are batch and jurisdiction-blind. The scope is by upload batch (`batch_ids`, or every batch not yet run); new input is matched against all loaded cases. The run reads `thresholds_version` once at start. **Guard:** a run starts only when the decision outbox has no unacknowledged row (the start retries delivery first; if a row still cannot be delivered it answers 409 `DECISIONS_NOT_DELIVERED`, which is not a running job and has none to poll), and while a run is RUNNING the four decision operations answer 409 `RUN_IN_PROGRESS`; a RUNNING run gives `RUN_IN_PROGRESS` in both directions, and `DECISIONS_NOT_DELIVERED` is used at run start only. The engine returns transition records; the API rejects any record whose `from` state does not equal the Postgres state, and otherwise writes the link rows and audit rows (LINK_AUTO_CREATED, LINK_SUGGESTED, LINK_DEMOTED, LINK_PROMOTED, LINK_WITHDRAWN, SYSTEM actor). A WITHDRAWN link keeps its row in state WITHDRAWN (never deleted, never readable, not block-listed). The response and the run record expose totals of AUTO and SUGGESTED created only: no LOW count, no per-case or per-pair counts."
       x-required-role: ADMIN
       x-jurisdiction: system-wide (A/A/A); the response carries system-wide totals only
       x-audit-event: MATCHING_RUN_STARTED
@@ -2191,7 +2191,7 @@ components:
             code: NOT_FOUND
             message_key: error.not_found
     Conflict:
-      description: The state does not allow it (invalid transition, stale hash, cooldown, last approver, run in progress), or the request waited too long for a lock (`BUSY`, with `Retry-After`; nothing was applied and the same request can be sent again). A request that was saved is never answered `BUSY`, and a refused request whose audit row could not be written answers 500, not `BUSY`.
+      description: The state does not allow it (invalid transition, stale hash, cooldown, last approver, run in progress, or a saved decision not yet delivered to the matching engine at run start), or the request waited too long for a lock (`BUSY`, with `Retry-After`; nothing was applied and the same request can be sent again). A request that was saved is never answered `BUSY`, and a refused request whose audit row could not be written answers 500, not `BUSY`.
       content:
         application/json:
           schema:
@@ -2337,6 +2337,7 @@ components:
         - PENDING_EXISTS
         - LAST_APPROVER
         - RUN_IN_PROGRESS
+        - DECISIONS_NOT_DELIVERED
         - VALIDATION_FAILED
         - TOO_MANY_REQUESTS
         - NOT_READY
@@ -3520,7 +3521,7 @@ components:
           items:
             type: string
             format: binary
-          description: PDF, Word, Excel, text or images.
+          description: Text or CSV only. A file name must be one of `fir`, `notes`, `sdr`, `cdr` or `bank`, optionally followed by `-` and digits, with the extension `.txt` or `.csv`, and at most 2,000,000 bytes (a 422 `files` error carries `too_large` or `too_many`). Any other file fails the batch with `UNKNOWN_FILE_NAME`.
     BatchStatus:
       type: string
       enum:
@@ -3552,6 +3553,10 @@ components:
         document_count:
           type: integer
           minimum: 0
+        skipped_row_count:
+          type: integer
+          minimum: 0
+          description: Rows or lines of a DONE file the reader could not use. The rest of the file was read. Zero for every other status.
         status:
           $ref: "#/components/schemas/BatchStatus"
         error_code:
@@ -3559,7 +3564,7 @@ components:
             - string
             - "null"
           pattern: ^[A-Z_]+$
-          description: Reason code for FAILED; the app renders it in words.
+          description: Reason code for FAILED; the app renders it in words. Known codes are `UNKNOWN_FILE_NAME`, `TOO_LARGE`, `NOT_UTF8`, `DUPLICATE_FILE`, `ENTITY_ID_CONFLICT`, `UNREADABLE_FILE` and `INGEST_ERROR`.
         created_at:
           type: string
           format: date-time
