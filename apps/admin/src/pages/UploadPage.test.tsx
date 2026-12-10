@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { t } from "../i18n";
 import { DISTRICT, fakeApi, json, renderPage, type Routes } from "../testing";
@@ -37,7 +37,7 @@ function page(over: Routes = {}) {
   });
 }
 
-function pick(name = "notes.pdf") {
+function pick(name = "notes.txt") {
   const input = document.querySelector('input[type="file"]') as HTMLInputElement;
   const file = new File(["x"], name, { type: "application/pdf" });
   fireEvent.change(input, { target: { files: [file] } });
@@ -57,7 +57,11 @@ test("shows the title, the accepted types in words and an empty list", async () 
   const { api } = page();
   renderPage(<UploadPage api={api} lang="en" />);
   await ready();
-  expect(screen.getByText("PDF, Word, Excel, text, images")).toBeTruthy();
+  expect(
+    screen.getByText(
+      "Text or CSV files up to 2 MB. Name each file fir, notes, sdr, cdr or bank, with .txt or .csv.",
+    ),
+  ).toBeTruthy();
   expect(await screen.findByText("No files uploaded yet.")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Upload files" })).toBeTruthy();
 });
@@ -71,7 +75,7 @@ test("lists earlier uploads with their status in words and a reason for a failed
         batch({ batch_id: "3", file_name: "scan.png", status: "DONE", document_count: 2 }),
         batch({
           batch_id: "4",
-          file_name: "bad.doc",
+          file_name: "cdr.csv",
           status: "FAILED",
           error_code: "INGEST_ERROR",
         }),
@@ -86,7 +90,7 @@ test("lists earlier uploads with their status in words and a reason for a failed
   expect(screen.getByText("Done")).toBeTruthy();
   expect(
     screen.getByText(
-      "Could not read: the file could not be opened. Choose the file again to try it again.",
+      "The system could not finish reading this file. The file may be fine. No people, numbers or links from it were added to the case. The file text is kept on the upload record. Try again later, or ask support.",
     ),
   ).toBeTruthy();
   // The contract returns no retry or open route, so the page offers none.
@@ -95,12 +99,12 @@ test("lists earlier uploads with their status in words and a reason for a failed
 
 test("uploading sends the case number, the area and the files as a form", async () => {
   const { api, calls } = page({
-    "POST /uploads": json(202, { batches: [batch({ file_name: "notes.pdf" })] }),
+    "POST /uploads": json(202, { batches: [batch({ file_name: "notes.txt" })] }),
   });
   renderPage(<UploadPage api={api} lang="en" />);
   await ready();
   fillCase();
-  pick("notes.pdf");
+  pick("notes.txt");
   fireEvent.click(screen.getByRole("button", { name: "Upload files" }));
   await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
   const post = calls.find((c) => c.method === "POST");
@@ -108,43 +112,43 @@ test("uploading sends the case number, the area and the files as a form", async 
   expect(post?.path).toBe("/uploads");
   expect(form.get("case_number")).toBe("31/207");
   expect(form.get("district_id")).toBe(DISTRICT);
-  expect((form.getAll("files")[0] as File).name).toBe("notes.pdf");
+  expect((form.getAll("files")[0] as File).name).toBe("notes.txt");
   expect(await screen.findByText("Files sent to case 31/207.")).toBeTruthy();
 });
 
 test("every picked file is listed with a Remove button, and only the kept files are sent", async () => {
   const { api, calls } = page({
-    "POST /uploads": json(202, { batches: [batch({ file_name: "a.pdf" })] }),
+    "POST /uploads": json(202, { batches: [batch({ file_name: "notes-1.txt" })] }),
   });
   renderPage(<UploadPage api={api} lang="en" />);
   await ready();
   fillCase();
-  pick("a.pdf");
-  pick("b.pdf");
-  pick("c.pdf");
+  pick("notes-1.txt");
+  pick("notes-2.txt");
+  pick("notes-3.txt");
   expect(screen.getAllByRole("listitem")).toHaveLength(3);
-  fireEvent.click(screen.getByRole("button", { name: "Remove b.pdf" }));
+  fireEvent.click(screen.getByRole("button", { name: "Remove notes-2.txt" }));
   expect(screen.getAllByRole("listitem")).toHaveLength(2);
   fireEvent.click(screen.getByRole("button", { name: "Upload files" }));
   await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
   const form = calls.find((c) => c.method === "POST")?.init.body as FormData;
-  expect(form.getAll("files").map((f) => (f as File).name)).toEqual(["a.pdf", "c.pdf"]);
+  expect(form.getAll("files").map((f) => (f as File).name)).toEqual(["notes-1.txt", "notes-3.txt"]);
   expect(await screen.findByText("Files sent to case 31/207.")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Remove a.pdf" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Remove notes-1.txt" })).toBeNull();
 });
 
 test("choosing a failed file again sends it again through the same route", async () => {
   const { api, calls } = page({
     "GET /uploads": json(200, {
-      items: [batch({ file_name: "bad.doc", status: "FAILED", error_code: "INGEST_ERROR" })],
+      items: [batch({ file_name: "cdr.csv", status: "FAILED", error_code: "INGEST_ERROR" })],
       next_cursor: null,
     }),
-    "POST /uploads": json(202, { batches: [batch({ file_name: "bad.doc" })] }),
+    "POST /uploads": json(202, { batches: [batch({ file_name: "cdr.csv" })] }),
   });
   renderPage(<UploadPage api={api} lang="en" />);
   await ready();
   fillCase();
-  pick("bad.doc");
+  pick("cdr.csv");
   fireEvent.click(screen.getByRole("button", { name: "Upload files" }));
   await waitFor(() => expect(calls.filter((c) => c.method === "POST")).toHaveLength(1));
 });
@@ -166,7 +170,7 @@ test("more than 20 files is refused before sending", async () => {
   renderPage(<UploadPage api={api} lang="en" />);
   await ready();
   fillCase();
-  for (let i = 0; i < 21; i++) pick(`f${i}.pdf`);
+  for (let i = 0; i < 21; i++) pick(`notes-${i}.txt`);
   fireEvent.click(screen.getByRole("button", { name: "Upload files" }));
   expect(await screen.findByText("You can upload up to 20 files at a time.")).toBeTruthy();
   expect(calls.some((c) => c.method === "POST")).toBe(false);
@@ -254,9 +258,9 @@ test("a failed file row reads as full sentences in Hindi, each ending with the d
     "GET /uploads": json(200, { items: [batch({ status: "FAILED" })], next_cursor: null }),
   });
   renderPage(<UploadPage api={api} lang="hi" />);
-  const row = await screen.findByText(/पढ़ नहीं सके/);
+  const row = await screen.findByText(/पूरा पढ़ नहीं सका/);
   expect(row.textContent).toBe(
-    "पढ़ नहीं सके: फ़ाइल खुल नहीं सकी। फिर कोशिश करने के लिए फ़ाइल दोबारा चुनें।",
+    "सिस्टम इस फ़ाइल को पूरा पढ़ नहीं सका। फ़ाइल सही हो सकती है। बाद में फिर कोशिश करें, या सहायता माँगें।",
   );
   expect(row.textContent).not.toContain(".");
   // The Hindi text differs from the English text for the keys this row uses.
@@ -267,7 +271,7 @@ test.each(["absent", "accepted"])(
   "checks for uploads created after the original list before permitting another submit (%s)",
   async (state) => {
     let reads = 0;
-    const original = batch({ file_name: "notes.pdf", byte_count: 1, status: "DONE" });
+    const original = batch({ file_name: "notes.txt", byte_count: 1, status: "DONE" });
     const { api, calls } = page({
       "GET /uploads": ({ url }) => {
         if (new URL(url).searchParams.has("cursor")) {
@@ -301,11 +305,196 @@ test.each(["absent", "accepted"])(
       expect(screen.queryByRole("button", { name: "Check what is saved" })).toBeNull(),
     );
     expect(submit.disabled).toBe(state === "accepted");
-    expect(screen.queryByRole("button", { name: "Remove notes.pdf" }) !== null).toBe(
+    expect(screen.queryByRole("button", { name: "Remove notes.txt" }) !== null).toBe(
       state === "absent",
     );
   },
 );
+
+test("a file the API would always fail is stopped before sending", async () => {
+  const { api, calls } = page();
+  renderPage(<UploadPage api={api} lang="en" />);
+  await ready();
+  fillCase();
+  pick("report.pdf");
+  fireEvent.click(screen.getByRole("button", { name: "Upload files" }));
+  expect(
+    await screen.findByText(
+      "report.pdf: use the name fir, notes, sdr, cdr or bank (a number may follow), with .txt or .csv.",
+    ),
+  ).toBeTruthy();
+  expect(calls.some((c) => c.method === "POST")).toBe(false);
+});
+
+test("a file over 2 MB is stopped before sending", async () => {
+  const { api, calls } = page();
+  renderPage(<UploadPage api={api} lang="en" />);
+  await ready();
+  fillCase();
+  const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+  const big = new File(["x"], "notes.txt", { type: "text/plain" });
+  Object.defineProperty(big, "size", { value: 2_000_001 });
+  fireEvent.change(input, { target: { files: [big] } });
+  fireEvent.click(screen.getByRole("button", { name: "Upload files" }));
+  expect(
+    await screen.findByText("notes.txt is larger than 2 MB. Choose a smaller file."),
+  ).toBeTruthy();
+  expect(calls.some((c) => c.method === "POST")).toBe(false);
+});
+
+test.each([
+  ["UNKNOWN_FILE_NAME", "The file name is not accepted."],
+  ["TOO_LARGE", "The file is larger than 2 MB."],
+  ["NOT_UTF8", "The file is not UTF-8 text."],
+  ["DUPLICATE_FILE", "A file with this name is already in the case."],
+  [
+    "ENTITY_ID_CONFLICT",
+    "The file would change existing records. No people, numbers or links from it were added to the case. The file text is kept on the upload record. Ask support to check the case.",
+  ],
+  [
+    "UNREADABLE_FILE",
+    "No rows could be read, so no records from this file were added to the case. The file text is kept on the upload record. Check the file.",
+  ],
+])("explains upload failure %s", async (code, message) => {
+  const { api } = page({
+    "GET /uploads": json(200, {
+      items: [batch({ status: "FAILED", error_code: code })],
+      next_cursor: null,
+    }),
+  });
+  renderPage(<UploadPage api={api} lang="en" />);
+  expect(await screen.findByText(new RegExp(`^${message.replace(/\./g, "\\.")}`))).toBeTruthy();
+});
+
+test("explains a failed upload in Hindi", async () => {
+  const { api } = page({
+    "GET /uploads": json(200, {
+      items: [batch({ status: "FAILED", error_code: "ENTITY_ID_CONFLICT" })],
+      next_cursor: null,
+    }),
+  });
+  renderPage(<UploadPage api={api} lang="hi" />, "hi");
+  expect(
+    await screen.findByText(
+      "फ़ाइल से पुराने रिकॉर्ड बदल जाएँगे। इसके कोई लोग, नंबर या कड़ियाँ मामले में नहीं जोड़ी गईं। फ़ाइल का टेक्स्ट अपलोड रिकॉर्ड में रखा है। मामले की जाँच के लिए सहायता माँगें।",
+    ),
+  ).toBeTruthy();
+});
+
+test("a partly read file says how many rows were skipped", async () => {
+  const { api } = page({
+    "GET /uploads": json(200, {
+      items: [batch({ status: "DONE", skipped_row_count: 3 })],
+      next_cursor: null,
+    }),
+  });
+  renderPage(<UploadPage api={api} lang="en" />);
+  expect(
+    await screen.findByText("Done. Rows that could not be read: 3. They were skipped."),
+  ).toBeTruthy();
+});
+
+test("a single skipped row reads correctly in English and Hindi", async () => {
+  const items = [batch({ status: "DONE", skipped_row_count: 1 })];
+  const en = page({ "GET /uploads": json(200, { items, next_cursor: null }) });
+  renderPage(<UploadPage api={en.api} lang="en" />);
+  expect(
+    await screen.findByText("Done. Rows that could not be read: 1. They were skipped."),
+  ).toBeTruthy();
+  cleanup();
+  const hi = page({ "GET /uploads": json(200, { items, next_cursor: null }) });
+  renderPage(<UploadPage api={hi.api} lang="hi" />, "hi");
+  expect(
+    await screen.findByText("पूरा हुआ. जो पंक्तियाँ पढ़ नहीं सके: 1। उन्हें छोड़ दिया गया।"),
+  ).toBeTruthy();
+});
+
+test("a 422 too_large names no file and reads correctly", async () => {
+  const { api } = page({
+    "POST /uploads": json(422, {
+      code: "VALIDATION_ERROR",
+      field_errors: [{ field: "body.files", code: "too_large" }],
+    }),
+  });
+  renderPage(<UploadPage api={api} lang="en" />);
+  await ready();
+  fillCase();
+  pick();
+  fireEvent.click(screen.getByRole("button", { name: "Upload files" }));
+  expect(
+    await screen.findByText("A file is larger than 2 MB. Choose a smaller file."),
+  ).toBeTruthy();
+});
+
+// D114: failure wording says only what is true about stored data.
+describe("failure wording and stored data (D114)", () => {
+  const shows = async (code: string | null, lang: "en" | "hi", text: string) => {
+    const { api } = page({
+      "GET /uploads": json(200, {
+        items: [batch({ status: "FAILED", error_code: code })],
+        next_cursor: null,
+      }),
+    });
+    renderPage(<UploadPage api={api} lang={lang} />, lang);
+    expect(await screen.findByText(text)).toBeTruthy();
+    cleanup();
+  };
+
+  test("an identity conflict says no case data was added and the text is kept (EN, HI)", async () => {
+    await shows(
+      "ENTITY_ID_CONFLICT",
+      "en",
+      "The file would change existing records. No people, numbers or links from it were added to the case. The file text is kept on the upload record. Ask support to check the case.",
+    );
+    await shows(
+      "ENTITY_ID_CONFLICT",
+      "hi",
+      "फ़ाइल से पुराने रिकॉर्ड बदल जाएँगे। इसके कोई लोग, नंबर या कड़ियाँ मामले में नहीं जोड़ी गईं। फ़ाइल का टेक्स्ट अपलोड रिकॉर्ड में रखा है। मामले की जाँच के लिए सहायता माँगें।",
+    );
+  });
+
+  test("an unreadable file says no records were added and the text is kept (EN, HI)", async () => {
+    await shows(
+      "UNREADABLE_FILE",
+      "en",
+      "No rows could be read, so no records from this file were added to the case. The file text is kept on the upload record. Check the file. Choose the file again to try it again.",
+    );
+    await shows(
+      "UNREADABLE_FILE",
+      "hi",
+      "कोई पंक्ति पढ़ नहीं सके, इसलिए इस फ़ाइल का कोई रिकॉर्ड मामले में नहीं जोड़ा गया। फ़ाइल का टेक्स्ट अपलोड रिकॉर्ड में रखा है। फ़ाइल जाँचें। फिर कोशिश करने के लिए फ़ाइल दोबारा चुनें।",
+    );
+  });
+
+  test("name, size, UTF-8 and duplicate failures say nothing from this file was saved", async () => {
+    await shows(
+      "TOO_LARGE",
+      "en",
+      "The file is larger than 2 MB. Nothing from this file was saved. Choose the file again to try it again.",
+    );
+    await shows(
+      "DUPLICATE_FILE",
+      "en",
+      "A file with this name is already in the case. Nothing from this file was saved.",
+    );
+    await shows(
+      "TOO_LARGE",
+      "hi",
+      "फ़ाइल 2 MB से बड़ी है। इस फ़ाइल का कुछ भी सेव नहीं हुआ। फिर कोशिश करने के लिए फ़ाइल दोबारा चुनें।",
+    );
+  });
+
+  test("a server fault does not blame the file (EN, HI)", async () => {
+    const en =
+      "The system could not finish reading this file. The file may be fine. No people, numbers or links from it were added to the case. The file text is kept on the upload record. Try again later, or ask support.";
+    await shows("INGEST_ERROR", "en", en);
+    await shows(
+      "INGEST_ERROR",
+      "hi",
+      "सिस्टम इस फ़ाइल को पूरा पढ़ नहीं सका। फ़ाइल सही हो सकती है। इसके कोई लोग, नंबर या कड़ियाँ मामले में नहीं जोड़ी गईं। फ़ाइल का टेक्स्ट अपलोड रिकॉर्ड में रखा है। बाद में फिर कोशिश करें, या सहायता माँगें।",
+    );
+  });
+});
 
 test("keeps checking an unfinished batch by ID after a temporary failure", async () => {
   const id = "11111111-1111-4111-8111-111111111111";
