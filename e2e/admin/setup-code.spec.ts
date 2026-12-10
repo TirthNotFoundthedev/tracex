@@ -13,7 +13,8 @@ test("T-014: the approving senior alone gets the setup code for a new user", asy
   baseURL,
 }) => {
   const suffix = Date.now().toString(36);
-  const username = `walk${suffix}`;
+  // Long on purpose: a sign-in name has no spaces, so it must wrap at 375px (TIR-23).
+  const username = `walk${suffix}`.padEnd(28, "x");
   const displayName = `Walk User ${suffix}`;
   const url = baseURL ?? adminOrigin;
   const consoleOutput: string[] = [];
@@ -63,6 +64,13 @@ test("T-014: the approving senior alone gets the setup code for a new user", asy
   const codeElement = approverPage.locator(".admin-setup__code");
   await expect(codeElement).toBeVisible();
   const setupCode = (await codeElement.innerText()).trim();
+  await approverPage.setViewportSize({ width: 375, height: 812 });
+  const phone = await approverPage.evaluate(() => ({
+    innerWidth: window.innerWidth,
+    scrollWidth: document.documentElement.scrollWidth,
+  }));
+  expect(phone.scrollWidth).toBeLessThanOrEqual(phone.innerWidth);
+  await approverPage.setViewportSize({ width: 1280, height: 720 });
   expect(setupCode).not.toBe("");
   await expect(page.getByText(setupCode, { exact: true })).toHaveCount(0);
   expect(page.url()).not.toContain(setupCode);
