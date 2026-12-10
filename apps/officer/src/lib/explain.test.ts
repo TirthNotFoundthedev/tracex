@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
-import { renderTemplate } from "./explain";
+import type { components } from "../api/schema";
+import { panelContent, renderTemplate } from "./explain";
 
 describe("reason sentences show values the way an officer reads them", () => {
   test("names and places are written with capitals", () => {
@@ -33,5 +34,30 @@ describe("reason sentences show values the way an officer reads them", () => {
     expect(
       renderTemplate("match.evidence.id_exact", { id_label: "PHONE", value: "9000046120" }, "en"),
     ).toBe("The same phone number 90000 46120 appears in both cases.");
+  });
+});
+
+describe("evidence sources keep the document they come from", () => {
+  test("two documents with the same label, page and line are two sources", () => {
+    const source = (document_id: string) => ({
+      case_id: "C-1",
+      document_id,
+      line: 4,
+      page: 2,
+      document_type: "NOTE",
+      case_number: "24/118",
+    });
+    const item = {
+      template_key: "match.evidence.id_exact",
+      params: { id_label: "PHONE", value: "9000046120" },
+      sources: [source("D-1"), source("D-2"), source("D-1")],
+    };
+    const explanation = {
+      records: [],
+      gates: { passed: true, failed: [] },
+      support: [{ items: [item] }],
+      against: [],
+    } as unknown as components["schemas"]["Explanation"];
+    expect(panelContent(explanation, "en", {}, "paper").sources).toHaveLength(2);
   });
 });

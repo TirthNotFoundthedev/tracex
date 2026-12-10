@@ -7,6 +7,7 @@ import { useApp } from "../app-context";
 import { Await, Screen } from "../components/Screen";
 import { FailureView } from "../components/FailureView";
 import { formatDate } from "../lib/format";
+import { listAllMine } from "../lib/accessRequests";
 import { useLoad } from "../lib/useLoad";
 import { paths, useNav } from "../router";
 
@@ -30,14 +31,21 @@ export function Cases() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreFailure, setMoreFailure] = useState<FailureResult>();
   const [approved, setApproved] = useState<AccessRequestMine[]>([]);
+  const [approvedFailure, setApprovedFailure] = useState<FailureResult>();
+  const [approvedEpoch, setApprovedEpoch] = useState(0);
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     let current = true;
-    void client.listAccessRequests({ scope: "mine", status: "APPROVED" }).then((result) => {
-      if (!current || result.kind !== "ok") return;
+    setApprovedFailure(undefined);
+    void listAllMine(client, "APPROVED").then((result) => {
+      if (!current) return;
+      if (result.kind !== "ok") {
+        setApprovedFailure(result);
+        return;
+      }
       setApproved(
-        result.data.items.filter(
+        result.data.filter(
           (item): item is AccessRequestMine =>
             item.view === "MINE" && item.grant?.status === "ACTIVE",
         ),
@@ -46,7 +54,7 @@ export function Cases() {
     return () => {
       current = false;
     };
-  }, [client]);
+  }, [client, approvedEpoch]);
 
   const retry = () => setEpoch((n) => n + 1);
 
@@ -72,6 +80,9 @@ export function Cases() {
 
   return (
     <Screen title={tt("cases.title")} showTrail={false} showBack={false}>
+      {approvedFailure ? (
+        <FailureView result={approvedFailure} onRetry={() => setApprovedEpoch((n) => n + 1)} />
+      ) : null}
       {approved
         .filter((request) => !dismissed.has(request.request_id) && request.grant)
         .map((request) => (

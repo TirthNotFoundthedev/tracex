@@ -73,6 +73,7 @@ export const en = {
   "case.group.account": "Bank accounts ({n})",
   "case.group.vehicle": "Vehicles ({n})",
   "case.groupEmpty": "None in this case.",
+  "case.groupMore": "More items are available. Choose Show more below.",
   "case.alsoIn.one": "Also in 1 case",
   "case.alsoIn.other": "Also in {n} cases",
   "case.onlyHere": "Only in this case",
@@ -186,6 +187,7 @@ export const en = {
   "sent.where": "You will see the answer on My cases and on the item.",
   "sent.expires": "A request ends after 7 days with no answer. You can then ask again.",
   "sent.back": "Back to this case",
+  "sent.none": "You have no waiting request for this item.",
 
   // O12 States
   "state.loading": "Loading...",

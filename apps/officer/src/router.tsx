@@ -24,7 +24,13 @@ export type Route =
   | { name: "unknown" };
 
 export function parseRoute(pathname: string, search: string): Route {
-  const parts = pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  let parts: string[];
+  try {
+    parts = pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  } catch (error) {
+    if (error instanceof URIError) return { name: "unknown" };
+    throw error;
+  }
   const from = new URLSearchParams(search).get("from") ?? undefined;
   const [a, b, c] = parts;
   if (parts.length === 0 || (a === "cases" && parts.length === 1)) return { name: "home" };
