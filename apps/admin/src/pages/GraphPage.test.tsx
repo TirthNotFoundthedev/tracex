@@ -577,3 +577,23 @@ test("the panel row of a confirmed medium-band link reads Strong match; a waitin
   expect(confirmed.textContent).not.toContain("Possible match");
   expect(waiting.textContent).toContain("Possible match");
 });
+
+test("returning from a link reloads the network before showing it again", async () => {
+  let reads = 0;
+  open(
+    routes({
+      [`GET /entities/${E1}/graph`]: () =>
+        json(200, reads++ === 0 ? graph() : graph({ edges: [] })),
+      [`GET /links/${LINK}`]: json(404),
+      [`GET /links/${LINK}/explanation`]: json(404),
+    }),
+  );
+  await showNetwork();
+  fireEvent.click(nodeEl(E1));
+  const panel = await screen.findByRole("region", { name: "Selected item" });
+  fireEvent.click(within(panel).getAllByRole("button", { name: /See why/ })[0] as HTMLElement);
+  await screen.findByText("We could not find this. Go back and try again.");
+  fireEvent.click(screen.getByRole("button", { name: "Back to the list" }));
+  await waitFor(() => expect(reads).toBe(2));
+  await waitFor(() => expect(document.querySelector(`[data-edge="${LINK}"]`)).toBeNull());
+});
