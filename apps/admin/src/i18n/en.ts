@@ -103,6 +103,8 @@ export const en = {
   "upload.retry": "Try again",
   "upload.possibleAcceptance":
     "New batches may include your files. Check the upload list before selecting files again.",
+  "upload.pollStopped":
+    "Your files were sent and are safe. We could not finish checking if they were read. Try again.",
   "upload.empty": "No files uploaded yet.",
   "upload.files": "Files",
   "upload.case.hint": "Write an existing case number or a new one.",
