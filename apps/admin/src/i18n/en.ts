@@ -92,14 +92,34 @@ export const en = {
   "upload.district": "Police area",
   "upload.drop": "Drop files here or",
   "upload.choose": "Choose files",
-  "upload.types": "PDF, Word, Excel, text, images",
+  "upload.types":
+    "Text or CSV files up to 2 MB. Name each file fir, notes, sdr, cdr or bank, with .txt or .csv.",
   "upload.submit": "Upload files",
   "upload.col.file": "File",
   "upload.col.case": "Case",
   "upload.status.waiting": "Waiting",
   "upload.status.reading": "Reading",
   "upload.status.done": "Done",
-  "upload.failed.row": "Could not read: the file could not be opened.",
+  "upload.failed.row":
+    "The system could not finish reading this file. The file may be fine. Try again later, or ask support.",
+  "upload.failed.ingest":
+    "The system could not finish reading this file. The file may be fine. No people, numbers or links from it were added to the case. The file text is kept on the upload record. Try again later, or ask support.",
+  "upload.failed.name":
+    "The file name is not accepted. Use fir, notes, sdr, cdr or bank, with .txt or .csv. Nothing from this file was saved.",
+  "upload.failed.large": "The file is larger than 2 MB. Nothing from this file was saved.",
+  "upload.failed.utf8":
+    "The file is not UTF-8 text. Save it as UTF-8. Nothing from this file was saved.",
+  "upload.failed.duplicate":
+    "A file with this name is already in the case. Nothing from this file was saved.",
+  "upload.failed.identity":
+    "The file would change existing records. No people, numbers or links from it were added to the case. The file text is kept on the upload record. Ask support to check the case.",
+  "upload.failed.unreadable":
+    "No rows could be read, so no records from this file were added to the case. The file text is kept on the upload record. Check the file.",
+  "upload.badName":
+    "{name}: use the name fir, notes, sdr, cdr or bank (a number may follow), with .txt or .csv.",
+  "upload.badSize": "{name} is larger than 2 MB. Choose a smaller file.",
+  "upload.badSizeAny": "A file is larger than 2 MB. Choose a smaller file.",
+  "upload.skipped": "Rows that could not be read: {n}. They were skipped.",
   "upload.retry": "Try again",
   "upload.possibleAcceptance":
     "New batches may include your files. Check the upload list before selecting files again.",
