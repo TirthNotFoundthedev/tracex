@@ -161,6 +161,19 @@ body {
   overflow-wrap: anywhere;
 }
 
+/*
+ * The before and after boxes wrap each label and value in a row div, so a row is one grid cell. Two
+ * shrinkable columns let a long unbroken value wrap inside its cell instead of widening the page.
+ */
+.admin-compare__side .admin-values {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.admin-values__row {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
 .admin-pending {
   border: var(--border-2) dashed var(--color-line);
   padding: var(--space-3);

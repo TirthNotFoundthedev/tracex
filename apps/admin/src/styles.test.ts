@@ -45,6 +45,13 @@ test("long sign-in names in the before and after boxes wrap, so a phone has no s
   expect(rule(".admin-values {")).toMatch(
     /grid-template-columns:\s*max-content minmax\(0,\s*1fr\)/,
   );
+  // The before and after boxes put each label and value in a row div, which is the grid cell.
+  expect(rule(".admin-compare__side .admin-values {")).toMatch(
+    /grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/,
+  );
+  const row = rule(".admin-values__row {");
+  expect(row).toMatch(/min-inline-size:\s*0/);
+  expect(row).toMatch(/overflow-wrap:\s*anywhere/);
 });
 
 test("the three score zones wrap or stack on a phone", () => {
