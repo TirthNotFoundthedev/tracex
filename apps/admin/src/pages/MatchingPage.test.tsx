@@ -1,10 +1,13 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 
 import { fakeApi, json, renderPage, type Routes } from "../testing";
 import { MatchingPage } from "./MatchingPage";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const RUN = "33333333-3333-4333-8333-333333333333";
 
@@ -228,3 +231,95 @@ test.each(["unchanged", "RUNNING", "SUCCEEDED"])(
     expect(start.disabled).toBe(status !== "unchanged");
   },
 );
+
+test("a poll error clears itself once the next status check works", async () => {
+  let polls = 0;
+  const { api } = page({
+    "POST /matching/runs": json(202, run({ status: "RUNNING", finished_at: null })),
+    [`GET /matching/runs/${RUN}`]: () =>
+      polls++ === 0 ? json(503) : json(200, run({ status: "RUNNING", finished_at: null })),
+  });
+  renderPage(<MatchingPage api={api} lang="en" pollMs={5} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Start matching" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+  // Still running, and the earlier error is no longer shown.
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Try again" })).toBeNull());
+  expect(screen.getByText("Matching is running...")).toBeTruthy();
+});
+
+test("a completed start response shows its result without polling", async () => {
+  const { api, calls } = page({
+    "POST /matching/runs": json(202, run({ suggested_created: 9 })),
+  });
+  renderPage(<MatchingPage api={api} lang="en" pollMs={60_000} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Start matching" }));
+  expect(
+    await screen.findByText(
+      "Matching finished. 9 possible matches are waiting for officers to check.",
+    ),
+  ).toBeTruthy();
+  expect(calls.some((call) => call.path === `/matching/runs/${RUN}`)).toBe(false);
+  expect(screen.queryByText("Matching is running...")).toBeNull();
+});
+
+test("a failed terminal start response is shown without polling", async () => {
+  const { api, calls } = page({
+    "POST /matching/runs": json(202, run({ status: "FAILED", error_code: "ENGINE_ERROR" })),
+  });
+  renderPage(<MatchingPage api={api} lang="en" pollMs={60_000} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Start matching" }));
+  expect(
+    await screen.findByText("The run did not finish. Nothing was changed. Try again."),
+  ).toBeTruthy();
+  expect(calls.some((call) => call.path === `/matching/runs/${RUN}`)).toBe(false);
+});
+
+test("while the start request is open it shows loading, then the slow line after 10 seconds", async () => {
+  let finish: (response: Response) => void = () => undefined;
+  const { api } = page({
+    "POST /matching/runs": (() =>
+      new Promise<Response>((resolve) => {
+        finish = resolve;
+      })) as unknown as Routes[string],
+  });
+  renderPage(<MatchingPage api={api} lang="en" pollMs={60_000} />);
+  const start = await screen.findByRole("button", { name: "Start matching" });
+  vi.useFakeTimers();
+  fireEvent.click(start);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(screen.getByText("Loading...")).toBeTruthy();
+  expect(screen.queryByText("This is taking long. Please wait or try again.")).toBeNull();
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(screen.getByText("This is taking long. Please wait or try again.")).toBeTruthy();
+  finish(json(202, run({ suggested_created: 9 })));
+  await vi.advanceTimersByTimeAsync(0);
+  vi.useRealTimers();
+  await screen.findByText(
+    "Matching finished. 9 possible matches are waiting for officers to check.",
+  );
+  expect(screen.queryByText("Loading...")).toBeNull();
+  expect(screen.queryByText("This is taking long. Please wait or try again.")).toBeNull();
+});
+
+test("a failed list reload after a completed start keeps the success message", async () => {
+  let reads = 0;
+  const { api } = page({
+    "GET /matching/runs": () => {
+      reads++;
+      return reads === 1 ? json(200, { items: [run()], next_cursor: null }) : json(503);
+    },
+    "POST /matching/runs": json(202, run({ suggested_created: 9 })),
+  });
+  renderPage(<MatchingPage api={api} lang="en" pollMs={60_000} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Start matching" }));
+  expect(
+    await screen.findByText(
+      "Matching finished. 9 possible matches are waiting for officers to check.",
+    ),
+  ).toBeTruthy();
+  await waitFor(() => expect(reads).toBeGreaterThan(1));
+  expect(
+    screen.getByText("Matching finished. 9 possible matches are waiting for officers to check."),
+  ).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Start matching" })).toBeTruthy();
+});
