@@ -324,9 +324,13 @@ export const en = {
   "approvals.setup.once": "This code will not be shown again. Copy it and send it to {name} now.",
   "approvals.setup.valid": "Valid until {date}.",
   "approvals.setup.reissueNote": "The old code no longer works.",
+  "approvals.setup.dismiss": "I have sent the code",
   "approvals.setup.copy": "Copy the code",
   "approvals.setup.copied": "Copied. Send it to the user now.",
   "approvals.setup.copyFailed": "The code could not be copied. Select it and copy it by hand.",
+  "approvals.late.failed":
+    "We do not know if the change for {name} was approved. The answer did not arrive. Open Changes and check its status.",
+  "approvals.late.dismiss": "I have read this",
   "approvals.change.userActive": "Turn {state} {name}",
   "approvals.change.userRole": "{name}: {from} to {to}",
   "approvals.change.userArea": "{name}: area {from} to {to}",
