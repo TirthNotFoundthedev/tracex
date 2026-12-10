@@ -187,11 +187,11 @@ Reopening a rejected link is done here and nowhere else. The officer app never l
 
 **Where the filter sits.** Directly under the page title, above the Type / Area filters, as a three-choice status switch with the label "Show" (D43):
 ```
-Show:  [ (check) Waiting (14) ]  [ Rejected (3) ]  [ Undone (2) ]
+Show:  [ (check) Waiting (14) ]  [ Rejected ]  [ Undone ]
 ```
-It is a row of buttons, 44px high, 8px apart. The chosen one has a solid 2px `action` border, bold text and a check icon; the other has a `line` border and no icon, so the choice is readable in grayscale. Default is "Waiting". All three counts are always visible. The choice is kept in the page address so Back returns to it. Type and Area filters apply to both choices; "Waiting more than 7 days" is hidden under Rejected and Undone.
+It is a row of buttons, 44px high, 8px apart. The chosen one has a solid 2px `action` border, bold text and a check icon; the other has a `line` border and no icon, so the choice is readable in grayscale. Default is "Waiting". The queue reads and audits only the list the reviewer opens (D111). A count shows only on the open tab, and only when no Type, Area or age filter is active and the list answer carries a total, for example "Waiting (14)". The other tabs show plain names with no count badge: "Rejected", "Undone". The example row above shows the open, unfiltered tab; the other two names carry no number. The choice is kept in the page address so Back returns to it. Type and Area filters apply to both choices; "Waiting more than 7 days" is hidden under Rejected and Undone.
 
-**Counts.** Counts include only links the viewer may see (access spec: rows the viewer may not see do not exist for them). A count never reveals a hidden link.
+**Counts.** The Rejected and Undone totals, and the Waiting total while another tab is open, are not shown: reading them would need extra list requests, and each one writes an audit entry for links the reviewer never saw (D69, D71, D111). If product wants them back, the API needs a count-only answer with its own audit meaning. An address with an invalid escape, such as `/review/%`, shows the not-found view with `[Back to the list]` and makes no API call. Counts include only links the viewer may see (access spec: rows the viewer may not see do not exist for them). A count never reveals a hidden link.
 
 **Rejected table.** Line above it: "These links were rejected. A supervisor can reopen them." Columns: Item, Case A, Case B, Rejected by (name, then the plain role label from DESIGN_RULES 7a), Rejected on ("12 Mar 2026"), Reason (wraps, never cut with "..."; full text in Open), `[Open]`. Default sort: Rejected on, newest first. No strength badge (the link is no longer a link). "Show more" after 50 rows. The reason is always present (it is required when rejecting).
 
@@ -218,7 +218,7 @@ It is a row of buttons, 44px high, 8px apart. The chosen one has a solid 2px `ac
 "Yes, reopen" is primary here because reopening loses nothing: the link only returns to the queue and can be rejected again. "No, go back" is outlined. The reason is required (access spec 3.1). It is kept in the link history, not in the audit log. Empty field: "Please write your reason." beside the field, and "Yes, reopen" does not act.
 
 **After reopen.** The message stays on the page: "(check) You reopened this link. It is back in 'Links to check'." with `[ * Open it ]` and `[ Back to the list ]`. The link:
-- leaves the Rejected (or Undone) filter at once; that count goes down by 1, Waiting count up by 1;
+- leaves the Rejected (or Undone) filter at once; the open tab's count, if shown, falls by 1 and the list is read again; the Waiting tab shows its count when the reviewer opens it (D111);
 - appears under Waiting as a Possible match (dashed `check` border, alert-triangle, "Possible match. Please check.") with a second tag "(rotate-ccw) Reopened" beside the badge, so it is not mistaken for a new link;
 - in A3b shows "Reopened by Charu Singh on 14 Mar 2026. Earlier it was rejected (or undone) by Meena Rao on 12 Mar 2026." and "Matching runs do not change this link. Only a person can." (D37: a reopened link is never changed by a rerun, so its strength stays as it was);
 - takes the normal decisions again: `[ * Confirm they are the same ]` `[ Reject this link ]` (Reject with its second step, O7), for roles that may decide it.
@@ -235,7 +235,7 @@ There is no Undo for a reopen; to reverse it a supervisor rejects the link again
 | Investigating officer, Officer (can see the link, lack the role) | not part of the admin panel; if reached: "Only a supervisor can reopen a link." | none |
 A missing button always comes with its line (DESIGN_RULES 5), never a greyed button.
 
-**Administrator view (D29).** The filter shows all three counts. In place of the table: a message "You can see how many links are waiting, rejected or undone. Case details are for officers with access." and a counts-only summary: Waiting, Rejected, Undone, Reopened this month. No `[Open]`, no case numbers, no names.
+**Administrator view (D29).** The filter follows the same count rule (D111). In place of the table: a message "You can see how many links are waiting, rejected or undone. Case details are for officers with access." and a counts-only summary: Waiting, Rejected, Undone, Reopened this month. No `[Open]`, no case numbers, no names.
 
 **Empty state.** "No rejected links. Links that officers reject will appear here." If filters hide everything: "Nothing found. Check the filters or try fewer words." with `[Clear filters]`.
 

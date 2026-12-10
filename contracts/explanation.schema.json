@@ -118,6 +118,11 @@
       },
       "description": "Only from, to, at and reason_code. The actor and the free-text reason stay on the link history and are never in this payload."
     },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Added by the API, never by the engine: the `updated_at` of the link when this was read. It equals `updated_at` of the link detail, so a client can tell two reads of different moments apart and name it as `expected_updated_at` in a decision."
+    },
     "masked": {
       "type": "boolean",
       "description": "Added by the API, never by the engine: true when any value in this payload was masked."

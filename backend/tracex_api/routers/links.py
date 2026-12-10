@@ -8,7 +8,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
 
-from tracex_api.context import OFFICER, Ctx, authed_ctx, endpoint
+from tracex_api.context import OFFICER, Ctx, authed_ctx, endpoint, iso
 from tracex_api.db import many, need, one
 from tracex_api.engine_bridge import (
     close_grants_if_needed,
@@ -51,12 +51,14 @@ ENTITY_TYPES = ("PERSON", "ORG", "PHONE", "ACCOUNT", "VEHICLE")
 class ConfirmBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     expected_state: str | None = None
+    expected_updated_at: str | None = None
 
 
 class ReasonBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(min_length=3, max_length=1000)
     expected_state: str | None = None
+    expected_updated_at: str | None = None
 
 
 @endpoint(router, "GET", "/links", policy=OFFICER, audit_event="LINKS_LISTED")
@@ -185,6 +187,9 @@ def _decide(ctx: Ctx, link_id: str, action: str) -> dict[str, Any]:
         raise ApiError("INVALID_TRANSITION")
     if isinstance(expected, str) and expected != state_now:
         raise ApiError("STATE_MISMATCH")
+    seen_at = raw.get("expected_updated_at") if isinstance(raw, dict) else None
+    if seen_at is not None and seen_at != iso(f.row["updated_at"]):
+        raise ApiError("STATE_MISMATCH")
     lock_admission(ctx.conn)
     if run_in_progress(ctx.conn):
         raise ApiError("RUN_IN_PROGRESS")
@@ -193,6 +198,8 @@ def _decide(ctx: Ctx, link_id: str, action: str) -> dict[str, Any]:
     locked = one(ctx.conn, "SELECT * FROM links WHERE link_id = %s FOR UPDATE", (f.row["link_id"],))
     locked = need(locked)
     if locked["state"] != state_now:
+        raise ApiError("STATE_MISMATCH")
+    if seen_at is not None and seen_at != iso(locked["updated_at"]):
         raise ApiError("STATE_MISMATCH")
     decision_id = uuid.uuid4()
     now = ctx.now()

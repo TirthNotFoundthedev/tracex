@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 
 import "./app.css";
 import { createApi, type AdminApi } from "./api";
+import { clearTrackedUploads } from "./pages/uploadTracking";
 import { SignIn } from "./SignIn";
 import { Shell } from "./Shell";
 import { safeTarget } from "./router";
@@ -39,8 +40,13 @@ export function App({ api: given, lang: initialLang = "en" }: AppProps) {
       choseSignOut.current = false;
       setSessionEnded(false);
     }
-    // Signed out after being signed in, and not by the sign-out button: say the session ended.
-    else if (everSignedIn.current && !choseSignOut.current) setSessionEnded(true);
+    // Signed out after being signed in (sign-out button or session end): forget the tracked upload IDs.
+    // Never on the first signed-out render: a reload signs the person out, and the IDs must stay for the next sign-in.
+    else if (everSignedIn.current) {
+      clearTrackedUploads();
+      // Not by the sign-out button: say the session ended.
+      if (!choseSignOut.current) setSessionEnded(true);
+    }
   }, [state]);
 
   useEffect(() => {
