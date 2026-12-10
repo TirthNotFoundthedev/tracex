@@ -47,7 +47,10 @@ export {
 export {
   Badge,
   StrengthBadge,
+  strengthOf,
   type BadgeProps,
+  type LinkStrengthBand,
+  type LinkStrengthState,
   type Strength,
   type StrengthBadgeProps,
 } from "./components/strength";
