@@ -350,8 +350,11 @@ def start_run(ctx: Ctx = Depends(authed_ctx)) -> dict[str, Any]:
     if outbox_pending(ctx.conn):
         replay_outbox(ctx.state, ctx.conn)  # commits, so it runs before the admission lock
     lock_admission(ctx.conn)
-    if run_in_progress(ctx.conn) or outbox_pending(ctx.conn):
+    if run_in_progress(ctx.conn):
         raise ApiError("RUN_IN_PROGRESS")
+    if outbox_pending(ctx.conn):
+        # A decision the engine has not taken is not a run: the admin must not wait for a job.
+        raise ApiError("DECISIONS_NOT_DELIVERED")
     try:
         limits = validate_thresholds(ctx.conn)
     except ThresholdsError:
