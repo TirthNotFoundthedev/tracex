@@ -1,13 +1,24 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { t } from "../i18n";
 import { fakeApi, json, renderPage, type Answer, type Routes } from "../testing";
 import type { Role } from "../nav";
 import { dateTime } from "../format";
+import { setupHandoffFor } from "../api/setupHandoff";
 import { ApprovalsPage } from "./ApprovalsPage";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+/** The held code is dropped at its end date, so a test with a fixed end date needs the clock before it. */
+function pinClock() {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-01T10:00:00Z"));
+}
 
 const ME = "10000000-0000-4000-8000-000000000001";
 const OTHER = "20000000-0000-4000-8000-000000000002";
@@ -1165,4 +1176,271 @@ test.each(["approve", "deny"])("checks the saved change after an ambiguous %s", 
   expect(screen.queryByRole("button", { name: "Refuse this change" })).toBeNull();
   expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
   expect(reads).toBe(2);
+});
+
+test("an approval that answers after the officer left the detail still shows its setup code", async () => {
+  pinClock();
+  let answer: (response: Response) => void = () => {};
+  setup("SENIOR", {
+    "GET /pending-changes": page([createChange()]),
+    "GET /jurisdictions": districtList,
+    [`POST /pending-changes/${CHG}/approve`]: () =>
+      new Promise<Response>((resolve) => {
+        answer = resolve;
+      }) as unknown as Response,
+  });
+  await openChanges();
+  await approveFirst("Add user Sunil Rao");
+  fireEvent.click(screen.getByRole("button", { name: "Back to the list" }));
+  await act(async () => answer(withSetup(createChange())));
+  expect(await screen.findByText(CODE)).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Setup code for Sunil Rao" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "I have sent the code" }));
+  expect(document.body.textContent).not.toContain("K7QM");
+});
+
+test("after approving, the status row agrees with the success message", async () => {
+  seniorWith([createChange()], withSetup(createChange()));
+  await openChanges();
+  await approveFirst("Add user Sunil Rao");
+  await screen.findByText("You approved this change. It is now in effect.");
+  expect(screen.queryByText("Waiting for a senior officer")).toBeNull();
+  expect(screen.getByText("Approved")).toBeTruthy();
+});
+
+// ---------------------------------------------------------------- late setup codes (G8b review)
+
+const CODE_2 = "ZZ99-AAAA-BBBB-CCCC-DDDD-EE";
+const lateAnswers = () => {
+  const answers: Record<string, (response: Response) => void> = {};
+  const route = (id: string) =>
+    (() =>
+      new Promise<Response>((resolve) => {
+        answers[id] = resolve;
+      })) as unknown as Answer;
+  return { answers, route };
+};
+const sunil = createChange();
+const priya = createChange({
+  change_id: CHG2,
+  new_value: { ...(sunil.new_value as object), username: "priya", display_name: "Priya Nair" },
+});
+const withCode = (base: Record<string, unknown>, code: string) =>
+  json(200, {
+    ...base,
+    state: "APPROVED",
+    setup: { code, expires_at: "2026-12-03T14:05:00Z" },
+  });
+
+async function approveAndLeave(label: string) {
+  await approveFirst(label);
+  fireEvent.click(screen.getByRole("button", { name: "Back to the list" }));
+}
+
+test("two approvals that both answer late keep both setup codes", async () => {
+  pinClock();
+  const { answers, route } = lateAnswers();
+  setup("SENIOR", {
+    "GET /pending-changes": page([sunil, priya]),
+    "GET /jurisdictions": districtList,
+    [`POST /pending-changes/${CHG}/approve`]: route(CHG),
+    [`POST /pending-changes/${CHG2}/approve`]: route(CHG2),
+  });
+  await openChanges();
+  await approveAndLeave("Add user Sunil Rao");
+  await approveAndLeave("Add user Priya Nair");
+  await act(async () => answers[CHG]?.(withCode(sunil, CODE)));
+  await act(async () => answers[CHG2]?.(withCode(priya, CODE_2)));
+  expect(await screen.findByText(CODE)).toBeTruthy();
+  expect(screen.getByText(CODE_2)).toBeTruthy();
+  const ids = screen.getAllByRole("heading", { level: 3 }).map((h) => h.id);
+  expect(ids.every(Boolean)).toBe(true);
+  expect(new Set(ids).size).toBe(ids.length);
+  fireEvent.click(
+    screen.getAllByRole("button", { name: "I have sent the code" })[0] as HTMLElement,
+  );
+  expect(screen.queryByText(CODE)).toBeNull();
+  expect(screen.getByText(CODE_2)).toBeTruthy();
+});
+
+test("a late answer that failed tells the officer to check the list, in English and Hindi", async () => {
+  for (const lang of ["en", "hi"] as const) {
+    cleanup();
+    const { answers, route } = lateAnswers();
+    const fake = fakeApi({
+      "GET /pending-changes": page([sunil]),
+      "GET /jurisdictions": districtList,
+      [`POST /pending-changes/${CHG}/approve`]: route(CHG),
+    });
+    renderPage(<ApprovalsPage api={fake.api} lang={lang} role="SENIOR" userId={ME} />, lang);
+    fireEvent.click(
+      await screen.findByRole("button", { name: lang === "en" ? /Changes/ : /बदलाव/ }),
+    );
+    const open = (await screen.findAllByRole("button", { name: /Sunil Rao|सुनील/ }))[0];
+    fireEvent.click(open as HTMLElement);
+    fireEvent.click(screen.getByRole("button", { name: t("approvals.approve", lang) }));
+    fireEvent.click(screen.getByRole("button", { name: t("approvals.approve.yes", lang) }));
+    fireEvent.click(screen.getByRole("button", { name: t("state.backToList", lang) }));
+    await act(async () => answers[CHG]?.(json(503)));
+    const text = t("approvals.late.failed", lang, { name: "Sunil Rao" });
+    expect(await screen.findByText(text)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: t("approvals.late.dismiss", lang) }));
+    expect(screen.queryByText(text)).toBeNull();
+  }
+});
+
+test("a code stays when the officer leaves Approvals and comes back (D110)", async () => {
+  pinClock();
+  const { answers, route } = lateAnswers();
+  const fake = fakeApi({
+    "GET /pending-changes": page([sunil]),
+    "GET /jurisdictions": districtList,
+    [`POST /pending-changes/${CHG}/approve`]: route(CHG),
+  });
+  const view = renderPage(<ApprovalsPage api={fake.api} lang="en" role="SENIOR" userId={ME} />);
+  await openChanges();
+  await approveAndLeave("Add user Sunil Rao");
+  await act(async () => answers[CHG]?.(withCode(sunil, CODE)));
+  expect(await screen.findByText(CODE)).toBeTruthy();
+  view.unmount();
+  renderPage(<ApprovalsPage api={fake.api} lang="en" role="SENIOR" userId={ME} />);
+  await screen.findByRole("heading", { name: "Approvals" });
+  expect(screen.getByText(CODE)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: t("approvals.setup.dismiss", "en") }));
+  expect(screen.queryByText(CODE)).toBeNull();
+});
+
+test("a code held before Approvals opens is still shown under StrictMode", async () => {
+  const fake = fakeApi({ "GET /pending-changes": page([]), "GET /jurisdictions": districtList });
+  setupHandoffFor(fake.api).add({
+    id: CHG,
+    name: "Sunil Rao",
+    reissue: false,
+    setup: { code: CODE, expires_at: "2099-01-01T00:00:00Z" },
+  });
+  renderPage(
+    <StrictMode>
+      <ApprovalsPage api={fake.api} lang="en" role="SENIOR" userId={ME} />
+    </StrictMode>,
+  );
+  await screen.findByRole("heading", { name: "Approvals" });
+  expect(screen.getByText(CODE)).toBeTruthy();
+});
+
+test("a code that appears while focus is in a field is announced without taking focus", async () => {
+  const fake = fakeApi({ "GET /pending-changes": page([]), "GET /jurisdictions": districtList });
+  renderPage(<ApprovalsPage api={fake.api} lang="en" role="SENIOR" userId={ME} />);
+  await screen.findByRole("heading", { name: "Approvals" });
+  const field = document.createElement("input");
+  document.body.appendChild(field);
+  field.focus();
+  act(() =>
+    setupHandoffFor(fake.api).add({
+      id: CHG,
+      name: "Sunil Rao",
+      reissue: false,
+      setup: { code: CODE, expires_at: "2099-01-01T00:00:00Z" },
+    }),
+  );
+  const title = await screen.findByRole("heading", { name: "Setup code for Sunil Rao" });
+  expect(title.closest('[aria-live="polite"]')).not.toBeNull();
+  expect(document.activeElement).toBe(field);
+  field.remove();
+});
+
+test("a held code is dropped at its own end date", async () => {
+  const fake = fakeApi({
+    "GET /pending-changes": page([]),
+    "GET /jurisdictions": districtList,
+  });
+  renderPage(<ApprovalsPage api={fake.api} lang="en" role="SENIOR" userId={ME} />);
+  await screen.findByRole("heading", { name: "Approvals" });
+  vi.useFakeTimers();
+  try {
+    const soon = new Date(Date.now() + 10 * 60_000).toISOString();
+    act(() =>
+      setupHandoffFor(fake.api).add({
+        id: CHG,
+        name: "Sunil Rao",
+        reissue: false,
+        setup: { code: CODE, expires_at: soon },
+      }),
+    );
+    expect(screen.getByText(CODE)).toBeTruthy();
+    act(() => void vi.advanceTimersByTime(10 * 60_000 - 1));
+    expect(screen.getByText(CODE)).toBeTruthy();
+    act(() => void vi.advanceTimersByTime(1));
+    expect(screen.queryByText(CODE)).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a late code panel does not take focus from a field the officer is typing in", async () => {
+  const fake = fakeApi({ "GET /pending-changes": page([]), "GET /jurisdictions": districtList });
+  renderPage(<ApprovalsPage api={fake.api} lang="en" role="SENIOR" userId={ME} />);
+  await screen.findByRole("heading", { name: "Approvals" });
+  const field = document.createElement("input");
+  document.body.appendChild(field);
+  field.focus();
+  act(() =>
+    setupHandoffFor(fake.api).add({
+      id: CHG,
+      name: "Sunil Rao",
+      reissue: false,
+      setup: { code: CODE, expires_at: "2099-01-01T00:00:00Z" },
+    }),
+  );
+  const heading = await screen.findByRole("heading", { name: "Setup code for Sunil Rao" });
+  expect(document.activeElement).toBe(field);
+  expect(document.activeElement).not.toBe(heading);
+  field.remove();
+});
+
+test("a late code panel takes focus when nothing is focused", async () => {
+  const fake = fakeApi({ "GET /pending-changes": page([]), "GET /jurisdictions": districtList });
+  renderPage(<ApprovalsPage api={fake.api} lang="en" role="SENIOR" userId={ME} />);
+  await screen.findByRole("heading", { name: "Approvals" });
+  (document.activeElement as HTMLElement | null)?.blur();
+  act(() =>
+    setupHandoffFor(fake.api).add({
+      id: CHG,
+      name: "Sunil Rao",
+      reissue: false,
+      setup: { code: CODE, expires_at: "2099-01-01T00:00:00Z" },
+    }),
+  );
+  const heading = await screen.findByRole("heading", { name: "Setup code for Sunil Rao" });
+  await waitFor(() => expect(document.activeElement).toBe(heading));
+});
+
+test("a setup code never reaches storage, the address, the console or any other request", async () => {
+  pinClock();
+  const consoles = (["log", "info", "warn", "error", "debug"] as const).map((m) =>
+    vi.spyOn(console, m).mockImplementation(() => {}),
+  );
+  const setItem = vi.spyOn(Storage.prototype, "setItem");
+  const href = window.location.href;
+  const { answers, route } = lateAnswers();
+  const { calls } = setup("SENIOR", {
+    "GET /pending-changes": page([sunil]),
+    "GET /jurisdictions": districtList,
+    [`POST /pending-changes/${CHG}/approve`]: route(CHG),
+  });
+  await openChanges();
+  await approveAndLeave("Add user Sunil Rao");
+  await act(async () => answers[CHG]?.(withCode(sunil, CODE)));
+  expect(await screen.findByText(CODE)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Copy the code" }));
+  fireEvent.click(screen.getByRole("button", { name: "I have sent the code" }));
+  expect(setItem).not.toHaveBeenCalled();
+  expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain("K7QM");
+  expect(window.location.href).toBe(href);
+  for (const spy of consoles) expect(spy).not.toHaveBeenCalled();
+  for (const call of calls) {
+    expect(call.path).not.toContain("K7QM");
+    expect(String(call.init.body ?? "")).not.toContain("K7QM");
+  }
+  expect(calls.some((c) => c.path.includes("audit"))).toBe(false);
+  vi.restoreAllMocks();
 });
