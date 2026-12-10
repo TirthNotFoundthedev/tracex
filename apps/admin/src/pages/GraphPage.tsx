@@ -8,6 +8,7 @@ import {
   TextField,
   type GraphEdge,
   type GraphNode,
+  strengthOf,
 } from "@tracex/ui";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 
@@ -17,7 +18,6 @@ import type { components } from "../api/schema";
 import { FailureView } from "../components/FailureView";
 import { t, type Language } from "../i18n";
 import type { Role } from "../nav";
-import { strengthOf } from "../strength";
 import { LinkPanel } from "./LinkPanel";
 
 type EntitySummary = components["schemas"]["EntitySummary"];
@@ -172,7 +172,10 @@ function GraphWork({ api, lang }: { api: AdminApi; lang: Language }) {
         api={api}
         lang={lang}
         linkId={linkId}
-        onBack={() => setLinkId(undefined)}
+        onBack={() => {
+          if (network.state === "ready") void showNetwork(network.data.center_entity_id);
+          setLinkId(undefined);
+        }}
         onOpen={setLinkId}
       />
     );

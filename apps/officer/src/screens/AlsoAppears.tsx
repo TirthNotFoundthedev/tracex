@@ -1,4 +1,4 @@
-import { Button, EmptyState, RestrictedCard, StrengthBadge, useUi } from "@tracex/ui";
+import { Button, EmptyState, RestrictedCard, StrengthBadge, strengthOf, useUi } from "@tracex/ui";
 import { useEffect, useState } from "react";
 
 import type { components } from "../api/schema";
@@ -41,22 +41,25 @@ function CaseCard({
   const { t: shared } = useUi();
   const nav = useNav();
   const other = link.ends.find((end) => end.entity.entity_id !== entityId) ?? link.ends[0];
-  const possible = link.state === "SUGGESTED";
+  const strength = strengthOf(link.state, link.band);
+  // Button wording is workflow, not strength: it asks for a check while the link waits for review. The summary has no allowed_actions, so the state is read here.
+  // eslint-disable-next-line tracex/no-suggested-state-comparison -- button wording follows workflow state, not strength
+  const waiting = link.state === "SUGGESTED";
   const reason = renderTemplate(link.main_reason.template_key, link.main_reason.params, lang);
   const caseNumber = other?.case.case_number ?? "";
   const line = other?.case.title
     ? tt("also.caseLine", { number: caseNumber, title: other.case.title })
     : shared("evidence.case", { case: caseNumber });
   return (
-    <section className="officer-card" data-kind={possible ? "possible" : "strong"}>
-      <StrengthBadge strength={possible ? "possible" : "strong"} />
+    <section className="officer-card" data-kind={strength}>
+      <StrengthBadge strength={strength} />
       <p className="officer-card__title">{line}</p>
       {reason ? <p className="tx-body">{reason}</p> : null}
       <Button
         variant={primary ? "primary" : "secondary"}
         onClick={() => nav.go(paths.link(link.link_id, entityId))}
       >
-        {tt(possible ? "also.checkThis" : "also.whyLinked")}
+        {tt(waiting ? "also.checkThis" : "also.whyLinked")}
       </Button>
     </section>
   );

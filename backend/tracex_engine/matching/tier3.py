@@ -33,7 +33,14 @@ from tracex_engine.ingest import SourceRef
 from tracex_engine.matching.blocking import MAX_BLOCK, Pair, canonical, linkable_party
 from tracex_engine.matching.corpus import Corpus
 from tracex_engine.matching.evidence import Context, tier1_used_values
-from tracex_engine.matching.flags import HUB, MULTI_USER, SHARED, ValueKey, identifier_flags
+from tracex_engine.matching.flags import (
+    HUB,
+    MULTI_USER,
+    SHARED,
+    ValueKey,
+    frequent_keys,
+    identifier_flags,
+)
 from tracex_engine.scoring import EvidenceItem, Source
 
 MIN_K = 2
@@ -65,7 +72,7 @@ class _Prepared:
     def __init__(self, corpus: Corpus) -> None:
         self.corpus = corpus
         self.index = NetworkIndex(corpus.graphs)
-        self.flags = identifier_flags(corpus)
+        self.flags = identifier_flags(corpus, frequent=frequent_keys(corpus))
         self._networks: dict[str, Network] = {}
 
     def _flagged(self, key: ValueKey, excluded: frozenset[str]) -> bool:

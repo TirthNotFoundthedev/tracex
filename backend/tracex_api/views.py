@@ -509,6 +509,7 @@ def explanation_payload(ctx: Ctx, f: LinkFacts) -> dict[str, Any]:
                 for source in side["sources"]:
                     fix_source(source)
     payload["state"] = row["state"]
+    payload["updated_at"] = iso(row["updated_at"])
     payload["history"] = [
         {
             "from": h["from_state"],

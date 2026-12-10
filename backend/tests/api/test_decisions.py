@@ -111,8 +111,8 @@ def test_ac15_and_ac25_rejected_pair_stays_blocked_then_reopens_to_confirmed(
 
 def test_u53_run_and_decisions_refuse_each_other(world: World) -> None:
     """D49: a run is refused while an outbox row stays unacknowledged after one retry (here the
-    engine refuses it: the edge is not AUTO), and a decision while a run is
-    RUNNING; both answer 409 RUN_IN_PROGRESS and change nothing."""
+    engine refuses it: the edge is not AUTO) and answers 409 DECISIONS_NOT_DELIVERED; a decision
+    while a run is RUNNING answers 409 RUN_IN_PROGRESS; both change nothing."""
     api = world.api
     pair = person_link(world, "C-101", "C-102")
     with api.owner() as conn:
@@ -125,7 +125,7 @@ def test_u53_run_and_decisions_refuse_each_other(world: World) -> None:
         )
         conn.commit()
     run = api.post("hari", "/matching/runs", {})
-    assert (run.status_code, run.json()["code"]) == (409, "RUN_IN_PROGRESS")
+    assert (run.status_code, run.json()["code"]) == (409, "DECISIONS_NOT_DELIVERED")
     with api.owner() as conn:
         conn.execute("UPDATE decision_outbox SET acked_at = now()")
         conn.execute(
