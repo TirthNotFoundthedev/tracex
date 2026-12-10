@@ -87,17 +87,39 @@ export const hi: Record<keyof typeof en, string> = {
   "upload.district": "थाना क्षेत्र",
   "upload.drop": "फ़ाइलें यहाँ छोड़ें या",
   "upload.choose": "फ़ाइलें चुनें",
-  "upload.types": "PDF, Word, Excel, टेक्स्ट, तस्वीरें",
+  "upload.types":
+    "2 MB तक की टेक्स्ट या CSV फ़ाइलें। हर फ़ाइल का नाम fir, notes, sdr, cdr या bank रखें, और .txt या .csv लगाएँ।",
   "upload.submit": "फ़ाइलें अपलोड करें",
   "upload.col.file": "फ़ाइल",
   "upload.col.case": "मामला",
   "upload.status.waiting": "प्रतीक्षा में",
   "upload.status.reading": "पढ़ी जा रही है",
   "upload.status.done": "पूरा हुआ",
-  "upload.failed.row": "पढ़ नहीं सके: फ़ाइल खुल नहीं सकी।",
+  "upload.failed.row":
+    "सिस्टम इस फ़ाइल को पूरा पढ़ नहीं सका। फ़ाइल सही हो सकती है। बाद में फिर कोशिश करें, या सहायता माँगें।",
+  "upload.failed.ingest":
+    "सिस्टम इस फ़ाइल को पूरा पढ़ नहीं सका। फ़ाइल सही हो सकती है। इसके कोई लोग, नंबर या कड़ियाँ मामले में नहीं जोड़ी गईं। फ़ाइल का टेक्स्ट अपलोड रिकॉर्ड में रखा है। बाद में फिर कोशिश करें, या सहायता माँगें।",
+  "upload.failed.name":
+    "फ़ाइल का नाम मान्य नहीं है। fir, notes, sdr, cdr या bank रखें, और .txt या .csv लगाएँ। इस फ़ाइल का कुछ भी सेव नहीं हुआ।",
+  "upload.failed.large": "फ़ाइल 2 MB से बड़ी है। इस फ़ाइल का कुछ भी सेव नहीं हुआ।",
+  "upload.failed.utf8":
+    "फ़ाइल UTF-8 टेक्स्ट नहीं है। इसे UTF-8 में सेव करें। इस फ़ाइल का कुछ भी सेव नहीं हुआ।",
+  "upload.failed.duplicate":
+    "इस नाम की फ़ाइल मामले में पहले से है। इस फ़ाइल का कुछ भी सेव नहीं हुआ।",
+  "upload.failed.identity":
+    "फ़ाइल से पुराने रिकॉर्ड बदल जाएँगे। इसके कोई लोग, नंबर या कड़ियाँ मामले में नहीं जोड़ी गईं। फ़ाइल का टेक्स्ट अपलोड रिकॉर्ड में रखा है। मामले की जाँच के लिए सहायता माँगें।",
+  "upload.failed.unreadable":
+    "कोई पंक्ति पढ़ नहीं सके, इसलिए इस फ़ाइल का कोई रिकॉर्ड मामले में नहीं जोड़ा गया। फ़ाइल का टेक्स्ट अपलोड रिकॉर्ड में रखा है। फ़ाइल जाँचें।",
+  "upload.badName":
+    "{name}: नाम fir, notes, sdr, cdr या bank रखें (उसके बाद संख्या आ सकती है), और .txt या .csv लगाएँ।",
+  "upload.badSize": "{name} 2 MB से बड़ी है। छोटी फ़ाइल चुनें।",
+  "upload.badSizeAny": "कोई फ़ाइल 2 MB से बड़ी है। छोटी फ़ाइल चुनें।",
+  "upload.skipped": "जो पंक्तियाँ पढ़ नहीं सके: {n}। उन्हें छोड़ दिया गया।",
   "upload.retry": "फिर कोशिश करें",
   "upload.possibleAcceptance":
     "नई बैच में आपकी फ़ाइलें हो सकती हैं। फिर से फ़ाइलें चुनने से पहले अपलोड सूची देखें।",
+  "upload.pollStopped":
+    "आपकी फ़ाइलें भेज दी गई हैं और सुरक्षित हैं। हम यह जाँच पूरी नहीं कर पाए कि वे पढ़ी गईं या नहीं। फिर से कोशिश करें।",
   "upload.empty": "अभी कोई फ़ाइल अपलोड नहीं हुई।",
   "upload.files": "फ़ाइलें",
   "upload.case.hint": "मौजूदा मामला नंबर लिखें या नया।",
@@ -305,9 +327,13 @@ export const hi: Record<keyof typeof en, string> = {
   "approvals.setup.once": "यह कोड दोबारा नहीं दिखाया जाएगा। इसे कॉपी करें और अभी {name} को भेजें।",
   "approvals.setup.valid": "{date} तक मान्य।",
   "approvals.setup.reissueNote": "पुराना कोड अब काम नहीं करेगा।",
+  "approvals.setup.dismiss": "मैंने कोड भेज दिया है",
   "approvals.setup.copy": "कोड कॉपी करें",
   "approvals.setup.copied": "कॉपी हो गया। इसे अभी उपयोगकर्ता को भेजें।",
   "approvals.setup.copyFailed": "कोड कॉपी नहीं हो सका। उसे चुनकर हाथ से कॉपी करें।",
+  "approvals.late.failed":
+    "हमें नहीं पता कि {name} का बदलाव मंज़ूर हुआ या नहीं। जवाब नहीं आया। बदलाव खोलें और उसकी स्थिति देखें।",
+  "approvals.late.dismiss": "मैंने यह पढ़ लिया",
   "approvals.change.userActive": "{name} को {state} करें",
   "approvals.change.userRole": "{name}: {from} से {to}",
   "approvals.change.userArea": "{name}: क्षेत्र {from} से {to}",

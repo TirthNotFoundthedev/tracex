@@ -7,6 +7,7 @@ import {
   Select,
   StrengthBadge,
   Table,
+  strengthOf,
 } from "@tracex/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -17,7 +18,6 @@ import { FailureView } from "../components/FailureView";
 import { renderTemplate, groupPhone } from "../explain";
 import { dateOnly } from "../format";
 import { t, type AnyMessageKey, type Language } from "../i18n";
-import { strengthOf } from "../strength";
 import { usePageSize } from "../pageSize";
 import { LinkPanel } from "./LinkPanel";
 
@@ -54,7 +54,6 @@ interface ReviewQueuePageProps {
   navigate: (to: string) => void;
 }
 
-type Counts = Record<State, number>;
 type Load =
   | { state: "loading" }
   | { state: "failed"; result: FailureResult }
@@ -62,10 +61,17 @@ type Load =
       state: "ready";
       items: Item[];
       next: string | null;
-      counts: Counts;
       /** The API's count for this list; absent when the API leaves it out. */
       total: number | undefined;
     };
+
+function safeDecode(text: string): string | undefined {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * A3 Review queue. The status switch, the Type and Area filters and the waiting-time filter all live in the
@@ -74,9 +80,10 @@ type Load =
  */
 export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQueuePageProps) {
   const params = useMemo(() => new URLSearchParams(search), [search]);
-  const linkId = path.startsWith(`${BASE}/`)
-    ? decodeURIComponent(path.slice(BASE.length + 1))
-    : undefined;
+  // An address that does not decode (`/review/%`) names no link; it shows the ordinary not-found view.
+  const rawId = path.startsWith(`${BASE}/`) ? path.slice(BASE.length + 1) : undefined;
+  const linkId = rawId === undefined ? undefined : safeDecode(rawId);
+  const malformed = rawId !== undefined && linkId === undefined;
   const state: State = SHOW[params.get("show") ?? ""] ?? "SUGGESTED";
   const entityType = TYPES.find(([type]) => type === params.get("type"))?.[0];
   const area = params.get("area") ?? undefined;
@@ -117,31 +124,22 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
     setLoad({ state: "loading" });
     setMore(false);
     setMoreFailure(undefined);
-    const [list, waiting, rejected, undone] = await Promise.all([
-      api.client.listReviewQueue(queryFor()),
-      api.client.listReviewQueue({ state: "SUGGESTED", limit: 1 }),
-      api.client.listReviewQueue({ state: "REJECTED", limit: 1 }),
-      api.client.listReviewQueue({ state: "UNDONE", limit: 1 }),
-    ]);
+    // Only the open list is read. Count-only reads of the other tabs would write audit rows for links the
+    // reviewer never saw (D69, D71); a tab shows its count once it is the open one.
+    const list = await api.client.listReviewQueue(queryFor());
     if (mine !== generation.current) return;
-    for (const result of [list, waiting, rejected, undone]) {
-      if (result.kind !== "ok") return setLoad({ state: "failed", result });
-    }
-    const totalOf = (page: typeof waiting) =>
-      page.kind === "ok" ? (page.data.total ?? page.data.items.length) : 0;
-    const items = list.kind === "ok" ? list.data.items : [];
+    if (list.kind !== "ok") return setLoad({ state: "failed", result: list });
     setLoad({
       state: "ready",
-      items,
-      next: list.kind === "ok" ? list.data.next_cursor : null,
-      total: list.kind === "ok" ? list.data.total : undefined,
-      counts: { SUGGESTED: totalOf(waiting), REJECTED: totalOf(rejected), UNDONE: totalOf(undone) },
+      items: list.data.items,
+      next: list.data.next_cursor,
+      total: list.data.total,
     });
   }, [api, queryFor]);
 
   useEffect(() => {
-    if (!linkId) void refresh();
-  }, [refresh, linkId]);
+    if (!linkId && !malformed) void refresh();
+  }, [refresh, linkId, malformed]);
 
   useEffect(() => {
     void api.client.listJurisdictions().then((result) => {
@@ -172,6 +170,19 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
   const back = () => navigate(`${BASE}${here}`);
   const openLink = (id: string) => navigate(`${BASE}/${encodeURIComponent(id)}${here}`);
 
+  if (malformed) {
+    return (
+      <div className="admin-page">
+        <FailureView result={{ kind: "notFound" }} lang={lang} />
+        <div className="admin-actions">
+          <Button variant="secondary" onClick={back}>
+            {t("queue.backToList", lang)}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   if (linkId) {
     const ready = load.state === "ready" ? load : undefined;
     const ids = ready?.items.map((item) => item.link_id) ?? [];
@@ -198,9 +209,9 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
     );
   }
 
-  const counts = load.state === "ready" ? load.counts : undefined;
-  // A count shows only once the lists have arrived; while loading or after a failure the button has just
-  // its word, so a missing answer never reads as "nothing waiting".
+  // The open tab shows its count once its list has arrived, and only when no filter narrows the list.
+  // Other tabs, a list still loading and a failure show just the word, so a missing answer never reads as
+  // "nothing waiting".
   const choice = (which: State, key: AnyMessageKey, plainKey: AnyMessageKey) => (
     <Button
       key={which}
@@ -209,11 +220,14 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
       aria-pressed={state === which}
       onClick={() => go({ show: which })}
     >
-      {counts ? t(key, lang, { n: counts[which] }) : t(plainKey, lang)}
+      {state === which && openTotal !== undefined
+        ? t(key, lang, { n: openTotal })
+        : t(plainKey, lang)}
     </Button>
   );
 
   const filtered = Boolean(entityType || area || old);
+  const openTotal = load.state === "ready" && !filtered ? load.total : undefined;
   const loadMore = async (cursor: string) => {
     const mine = generation.current;
     setMore(true);

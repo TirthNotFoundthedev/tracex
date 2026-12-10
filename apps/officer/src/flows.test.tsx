@@ -201,6 +201,18 @@ const stub = (status = "NONE") => ({
   message_key: "access.stub.connection_exists",
 });
 
+/** A server that keeps the request: the item reads NONE until the POST, then PENDING. */
+function acceptsRequest(): Record<string, Handler> {
+  let sent = false;
+  return {
+    "POST /access-requests": () => {
+      sent = true;
+      return { status: 201, body: { request_id: "R-1", status: "PENDING" } };
+    },
+    "GET /stubs/S-1": () => ok(stub(sent ? "PENDING" : "NONE")),
+  };
+}
+
 function entityDetail(links: unknown[], stubs: unknown[] = []) {
   return {
     ...entity("E-1", "C-1", "98xxxx1234", { link_count: links.length }),
@@ -261,6 +273,79 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("officer flow", () => {
+  test("case groups do not say none when their items are on a later page", async () => {
+    const table = baseTable("INVESTIGATOR", entityDetail([]));
+    table["GET /cases/C-1/entities"] = ok({
+      items: [entity("E-1", "C-1", "98xxxx1234", { group: "UPI" })],
+      next_cursor: "next",
+      case: summary,
+      counts_by_type: { PHONE: 1, VEHICLE: 1 },
+      counts_by_group: { UPI: 1, VEHICLE: 1 },
+    });
+    const api = mockApi(table);
+    render(<App fetchImpl={api.fetch} />);
+    await signIn();
+    fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
+    const vehicles = (await screen.findByRole("heading", { name: "Vehicles (1)" })).parentElement;
+    expect(vehicles).not.toBeNull();
+    expect(within(vehicles as HTMLElement).queryByText("None in this case.")).toBeNull();
+    expect(within(vehicles as HTMLElement).getByText(/more items/i)).toBeTruthy();
+  });
+
+  // One strength rule for both apps (D90, D102): CONFIRMED and AUTO read Strong whatever the band; a waiting link follows its band.
+  const strengthCases = [
+    { state: "CONFIRMED", band: "MEDIUM", words: "Strong match", title: "Why these are linked" },
+    { state: "SUGGESTED", band: "HIGH", words: "Strong match", title: "Why these are linked" },
+    {
+      state: "SUGGESTED",
+      band: "MEDIUM",
+      words: "Possible match. Please check.",
+      title: "Please check this link",
+    },
+  ] as const;
+  test.each(strengthCases)(
+    "a $state $band link reads $words on the card and the explanation page",
+    async ({ state, band, words, title }) => {
+      const summary = { ...linkSummary(state), band };
+      const api = mockApi({
+        ...baseTable("INVESTIGATOR", entityDetail([summary])),
+        "GET /links/L-1": ok({ ...linkDetail(state, []), band }),
+        "GET /links/L-1/explanation": ok({ ...explanation, state, band }),
+      });
+      render(<App fetchImpl={api.fetch} />);
+      await signIn();
+      click(/Case 24\/118/);
+      fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+      fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
+      expect(await screen.findByText(words)).toBeTruthy();
+      fireEvent.click(
+        await screen.findByRole("button", { name: /See why these are linked|Check this/ }),
+      );
+      await screen.findByRole("heading", { level: 2, name: "Why we think so" });
+      expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(title);
+      expect(screen.getByText(words)).toBeTruthy();
+    },
+  );
+  test.each(["CONFIRMED", "AUTO"] as const)(
+    "a failed check still shows on a %s HIGH link",
+    async (state) => {
+      const api = await openLink({
+        ...baseTable("INVESTIGATOR", entityDetail([linkSummary(state)])),
+        "GET /links/L-1": ok(linkDetail(state, [])),
+        "GET /links/L-1/explanation": ok({
+          ...explanation,
+          state,
+          gates: {
+            passed: false,
+            failed: [{ gate: "G5", template_key: "match.gate.low_extraction", records: [1] }],
+          },
+        }),
+      });
+      expect(api).toBeTruthy();
+      expect(screen.getByText("Strong match")).toBeTruthy();
+      expect(screen.getByText("Needs officer review: one record was hard to read.")).toBeTruthy();
+    },
+  );
   test("sign in, my cases, case, item, also appears in, why linked", async () => {
     const api = await openLink({
       ...baseTable("INVESTIGATOR", entityDetail([linkSummary("AUTO")])),
@@ -304,6 +389,7 @@ describe("officer flow", () => {
     await screen.findByText(/You confirmed this link/);
     expect(api.calls.find((call) => call.path === "/links/L-1/confirm")?.body).toEqual({
       expected_state: "SUGGESTED",
+      expected_updated_at: "2026-03-04T10:00:00Z",
     });
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
     expect(screen.getByRole("button", { name: "Back to this case" })).toBeTruthy();
@@ -331,6 +417,7 @@ describe("officer flow", () => {
     expect(api.calls.find((call) => call.path === "/links/L-1/undo")?.body).toEqual({
       reason: "Wrong phone",
       expected_state: "CONFIRMED",
+      expected_updated_at: "2026-03-04T10:00:00Z",
     });
     expect(screen.getByRole("button", { name: "Check this link again" })).toBeTruthy();
   });
@@ -356,6 +443,7 @@ describe("officer flow", () => {
     expect(api.calls.find((call) => call.path === "/links/L-1/reject")?.body).toEqual({
       reason: "Different people",
       expected_state: "SUGGESTED",
+      expected_updated_at: "2026-03-04T10:00:00Z",
     });
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
@@ -438,7 +526,7 @@ describe("other police area", () => {
 
   test("the access request needs 10 to 500 characters and then says it was sent", async () => {
     const api = await openAlso(entityDetail([], [stub()]), {
-      "POST /access-requests": { status: 201, body: { request_id: "R-1", status: "PENDING" } },
+      ...acceptsRequest(),
     });
     fireEvent.click(await screen.findByRole("button", { name: "Ask for access" }));
     const reason = await screen.findByLabelText(/Your reason/);
@@ -679,7 +767,11 @@ describe("reopen, allowed actions, wording and the access form", () => {
     click("Yes, open it again");
     await screen.findByText(/You opened this link again/);
     const post = api.calls.find((call) => call.path === "/links/L-1/reopen");
-    expect(post?.body).toEqual({ reason: "New call record", expected_state: "REJECTED" });
+    expect(post?.body).toEqual({
+      reason: "New call record",
+      expected_state: "REJECTED",
+      expected_updated_at: "2026-03-04T10:00:00Z",
+    });
   });
 
   test("no REOPEN in allowed_actions means no reopen button", async () => {
@@ -1209,7 +1301,7 @@ describe("T-016: small fixes", () => {
       ...baseTable("INVESTIGATOR", entityDetail([])),
       "GET /cases/C-1/entities": ok({
         items: [
-          entity("E-1", "C-1", "98765@upi"),
+          entity("E-1", "C-1", "98765@upi", { group: "UPI" }),
           entity("E-2", "C-1", "98000 11111", { entity_id: "E-2" }),
         ],
         next_cursor: null,
@@ -1257,7 +1349,7 @@ describe("T-017: what happens after a request for access", () => {
   async function toForm() {
     const api = mockApi({
       ...baseTable("INVESTIGATOR", entityDetail([], [stub()])),
-      "POST /access-requests": { status: 201, body: { request_id: "R-1", status: "PENDING" } },
+      ...acceptsRequest(),
     });
     render(<App fetchImpl={api.fetch} />);
     await signIn();
@@ -1294,7 +1386,10 @@ describe("T-017: what happens after a request for access", () => {
 
   test("Hindi: the sent screen says who decides, where the answer shows (My cases) and the 7 days", async () => {
     window.history.replaceState(null, "", "/stubs/S-1/sent?from=E-1");
-    const api = mockApi(baseTable("INVESTIGATOR", entityDetail([], [stub()])));
+    const api = mockApi({
+      ...baseTable("INVESTIGATOR", entityDetail([], [stub("PENDING")])),
+      "GET /stubs/S-1": ok(stub("PENDING")),
+    });
     render(<App fetchImpl={api.fetch} initialLang="hi" />);
     fireEvent.change(screen.getByLabelText(hi["signIn.userId"]), { target: { value: "demo" } });
     fireEvent.change(screen.getByLabelText(hi["signIn.password"]), {
@@ -1591,7 +1686,7 @@ describe("T-005 / T-008 / T-016 on the Hindi screen", () => {
       ...baseTable("INVESTIGATOR", entityDetail([])),
       "GET /cases/C-1/entities": ok({
         items: [
-          entity("E-1", "C-1", "98765@upi"),
+          entity("E-1", "C-1", "98765@upi", { group: "UPI" }),
           entity("E-2", "C-1", "Acme Traders", { type: "ORG" }),
         ],
         next_cursor: null,
@@ -1932,6 +2027,215 @@ describe("a write whose answer was lost (D4 F5)", () => {
     expect(
       api.calls.filter((call) => call.path === "/access-requests" && call.method === "POST"),
     ).toHaveLength(1);
+  });
+});
+
+describe("D4 F6 to F8: receipt, access-request paging, source identity", () => {
+  const mine = (id: string, status: string, extra: Record<string, unknown> = {}) => ({
+    view: "MINE",
+    request_id: id,
+    status,
+    requested_at: "2026-03-01T09:00:00Z",
+    expires_at: "2026-03-08T09:00:00Z",
+    stub: stub("DENIED"),
+    grant: null,
+    ...extra,
+  });
+  const byCursor =
+    (first: unknown[], second: unknown[]): Handler =>
+    ({ query }) =>
+      query.includes("cursor=p2")
+        ? ok({ items: second, next_cursor: null })
+        : ok({ items: first, next_cursor: "p2" });
+
+  async function toCases(table: Record<string, Handler>) {
+    const api = mockApi(table);
+    render(<App fetchImpl={api.fetch} />);
+    await signIn();
+    return api;
+  }
+
+  test("F6: a receipt opened by address says so when this officer has no waiting request", async () => {
+    window.history.replaceState(null, "", "/stubs/S-1/sent?from=E-1");
+    const api = mockApi(baseTable("INVESTIGATOR", entityDetail([], [stub()])));
+    render(<App fetchImpl={api.fetch} />);
+    fireEvent.change(screen.getByLabelText("Your user ID"), { target: { value: "demo" } });
+    fireEvent.change(screen.getByLabelText("Your password"), { target: { value: "secret-pass" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await screen.findByText(en["sent.none"]);
+    expect(screen.queryByText(en["sent.message"])).toBeNull();
+  });
+
+  test("F6: a slow submit does not pull the officer back to the receipt after they left the form", async () => {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const api = mockApi({
+      ...baseTable("INVESTIGATOR", entityDetail([], [stub()])),
+      ...acceptsRequest(),
+    });
+    const slow = ((input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).endsWith("/access-requests") && init?.method === "POST"
+        ? gate.then(() => api.fetch(input, init))
+        : api.fetch(input, init)) as typeof fetch;
+    render(<App fetchImpl={slow} />);
+    await signIn();
+    fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ask for access" }));
+    fireEvent.change(await screen.findByLabelText(/Your reason/), {
+      target: { value: "I need to see the other case." },
+    });
+    click("Send request");
+    act(() => window.history.back()); // the header Back button; Cancel is off while sending
+    await waitFor(() => expect(window.location.pathname).not.toContain("/ask"));
+    release();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(window.location.pathname).not.toContain("/sent");
+  });
+
+  test("F7: an active approval on a later page of requests still shows on My cases", async () => {
+    await toCases({
+      ...baseTable("INVESTIGATOR", entityDetail([])),
+      "GET /access-requests": byCursor(
+        [mine("R-0", "APPROVED", { grant: { status: "EXPIRED", far_entity_id: "F-0" } })],
+        [mine("R-1", "APPROVED", { grant: { status: "ACTIVE", far_entity_id: "F-1" } })],
+      ),
+    });
+    await screen.findByText(en["cases.accessApproved"]);
+  });
+
+  test("F7: a failed read of the approvals is shown with a way to try again", async () => {
+    await toCases({
+      ...baseTable("INVESTIGATOR", entityDetail([])),
+      "GET /access-requests": { status: 500 },
+    });
+    await screen.findByRole("button", { name: en["state.tryAgain"] });
+  });
+
+  test("F7: a refusal note on a later page of requests reaches the refused card", async () => {
+    const api = mockApi({
+      ...baseTable("INVESTIGATOR", entityDetail([], [stub("DENIED")])),
+      "GET /access-requests": byCursor(
+        [mine("R-0", "DENIED", { stub: { ...stub("DENIED"), stub_id: "S-0" } })],
+        [mine("R-1", "DENIED", { decision_note: "Wrong person, please check the name." })],
+      ),
+    });
+    render(<App fetchImpl={api.fetch} />);
+    await signIn();
+    fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
+    await screen.findByText(/Wrong person, please check the name\./);
+  });
+});
+
+describe("D4 F2 / X7: the panel and the decision are tied to one version of the link", () => {
+  const withRevision = (at: string) => ({ ...explanation, updated_at: at });
+  const readyTable = (explanationReply: Handler) => ({
+    ...baseTable("INVESTIGATOR", entityDetail([linkSummary("SUGGESTED")])),
+    "GET /links/L-1": ok(linkDetail("SUGGESTED", ["CONFIRM", "REJECT"])),
+    "GET /links/L-1/explanation": explanationReply,
+    "POST /links/L-1/confirm": ok(linkDetail("CONFIRMED", ["UNDO"])),
+  });
+
+  async function open(table: Record<string, Handler>) {
+    const api = mockApi(table);
+    render(<App fetchImpl={api.fetch} />);
+    await signIn();
+    fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
+    await screen.findByText("Also appears in", { selector: "h1" });
+    fireEvent.click(await screen.findByRole("button", { name: /Check this/ }));
+    return api;
+  }
+
+  test("an explanation from another moment than the detail shows no decision buttons", async () => {
+    await open(readyTable(ok(withRevision("2026-03-05T10:00:00Z"))));
+    await screen.findByRole("button", { name: en["state.tryAgain"] });
+    expect(screen.queryByRole("button", { name: en["why.confirm"] })).toBeNull();
+  });
+
+  test("a read that differs once and then agrees is shown without a failure", async () => {
+    let calls = 0;
+    await open(
+      readyTable(() =>
+        ok(withRevision(++calls === 1 ? "2026-03-05T10:00:00Z" : "2026-03-04T10:00:00Z")),
+      ),
+    );
+    await screen.findByRole("heading", { level: 2, name: "Why we think so" });
+    expect(screen.queryByRole("button", { name: en["state.tryAgain"] })).toBeNull();
+  });
+
+  test("the decision names the revision of the explanation that was shown", async () => {
+    const api = await open(readyTable(ok(withRevision("2026-03-04T10:00:00Z"))));
+    await screen.findByRole("heading", { level: 2, name: "Why we think so" });
+    fireEvent.click(screen.getByRole("button", { name: en["why.confirm"] }));
+    await waitFor(() =>
+      expect(api.calls.find((c) => c.path === "/links/L-1/confirm")?.body).toEqual({
+        expected_state: "SUGGESTED",
+        expected_updated_at: "2026-03-04T10:00:00Z",
+      }),
+    );
+  });
+});
+
+describe("D113: a decision on a link that changed is refused in plain words", () => {
+  const mismatch = {
+    status: 409,
+    body: { code: "STATE_MISMATCH", message_key: "error.state_mismatch" },
+  };
+
+  async function refuse(lang: "en" | "hi") {
+    const api = mockApi({
+      ...baseTable("INVESTIGATOR", entityDetail([linkSummary("SUGGESTED")])),
+      "GET /links/L-1": ok(linkDetail("SUGGESTED", ["CONFIRM", "REJECT"])),
+      "GET /links/L-1/explanation": ok({ ...explanation, updated_at: "2026-03-04T10:00:00Z" }),
+      "POST /links/L-1/confirm": mismatch,
+    });
+    render(<App fetchImpl={api.fetch} initialLang={lang} />);
+    if (lang === "hi") await signInHindi();
+    else await signIn();
+    fireEvent.click(await screen.findByRole("button", { name: /24\/118/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    const t = lang === "hi" ? hi : en;
+    fireEvent.click(await screen.findByRole("button", { name: t["item.showOther"] }));
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: new RegExp(`${t["also.whyLinked"]}|${t["also.checkThis"]}`),
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: t["why.confirm"] }));
+    await screen.findByText(t["state.changedMeanwhile"]);
+    return { api, t };
+  }
+  const reads = (api: ReturnType<typeof mockApi>, path: string) =>
+    api.calls.filter((call) => call.method === "GET" && call.path === path).length;
+
+  test.each(["en", "hi"] as const)(
+    "a 409 STATE_MISMATCH says so in %s, shows no success and does not try again by itself",
+    async (lang) => {
+      const { api, t } = await refuse(lang);
+      expect(screen.queryByText(t["state.changedMeanwhile"])).toBeTruthy();
+      expect(screen.queryByText(/You confirmed this link/)).toBeNull();
+      expect(api.calls.filter((c) => c.path === "/links/L-1/confirm")).toHaveLength(1);
+      expect(reads(api, "/links/L-1")).toBe(1);
+      expect(reads(api, "/links/L-1/explanation")).toBe(1);
+    },
+  );
+
+  test("Try again reads the link and its explanation again and sends nothing", async () => {
+    const { api, t } = await refuse("en");
+    fireEvent.click(screen.getByRole("button", { name: t["state.tryAgain"] }));
+    await waitFor(() => expect(reads(api, "/links/L-1")).toBe(2));
+    expect(reads(api, "/links/L-1/explanation")).toBe(2);
+    expect(api.calls.filter((c) => c.path === "/links/L-1/confirm")).toHaveLength(1);
+    expect(screen.queryByText(/You confirmed this link/)).toBeNull();
   });
 });
 

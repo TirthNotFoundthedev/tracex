@@ -52,7 +52,7 @@ function Routes() {
     case "ask":
       return <AskForAccess stubId={route.stubId} from={route.from} />;
     case "sent":
-      return <RequestSent from={route.from} />;
+      return <RequestSent stubId={route.stubId} from={route.from} />;
     default:
       return <UnknownPage />;
   }

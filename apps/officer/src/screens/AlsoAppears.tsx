@@ -1,14 +1,24 @@
-import { Button, EmptyState, Loading, RestrictedCard, StrengthBadge, useUi } from "@tracex/ui";
+import {
+  Button,
+  EmptyState,
+  Loading,
+  RestrictedCard,
+  StrengthBadge,
+  strengthOf,
+  useUi,
+} from "@tracex/ui";
 import { useEffect, useState } from "react";
 
 import type { components } from "../api/schema";
 import { useApp } from "../app-context";
 import { Await, Screen } from "../components/Screen";
 import { FailureView } from "../components/FailureView";
+import type { FailureResult } from "../api/resultKeys";
 import { restrictedType } from "../lib/entity";
 import { formatDate } from "../lib/format";
 import { renderTemplate } from "../lib/explain";
 import { displayValue } from "../lib/value";
+import { listAllMine } from "../lib/accessRequests";
 import { useEntityLinks } from "../lib/useEntityLinks";
 import { useLoad } from "../lib/useLoad";
 import { paths, useNav } from "../router";
@@ -40,22 +50,25 @@ function CaseCard({
   const { t: shared } = useUi();
   const nav = useNav();
   const other = link.ends.find((end) => end.entity.entity_id !== entityId) ?? link.ends[0];
-  const possible = link.state === "SUGGESTED";
+  const strength = strengthOf(link.state, link.band);
+  // Button wording is workflow, not strength: it asks for a check while the link waits for review. The summary has no allowed_actions, so the state is read here.
+  // eslint-disable-next-line tracex/no-suggested-state-comparison -- button wording follows workflow state, not strength
+  const waiting = link.state === "SUGGESTED";
   const reason = renderTemplate(link.main_reason.template_key, link.main_reason.params, lang);
   const caseNumber = other?.case.case_number ?? "";
   const line = other?.case.title
     ? tt("also.caseLine", { number: caseNumber, title: other.case.title })
     : shared("evidence.case", { case: caseNumber });
   return (
-    <section className="officer-card" data-kind={possible ? "possible" : "strong"}>
-      <StrengthBadge strength={possible ? "possible" : "strong"} />
+    <section className="officer-card" data-kind={strength}>
+      <StrengthBadge strength={strength} />
       <p className="officer-card__title">{line}</p>
       {reason ? <p className="tx-body">{reason}</p> : null}
       <Button
         variant={primary ? "primary" : "secondary"}
         onClick={() => nav.go(paths.link(link.link_id, entityId))}
       >
-        {tt(possible ? "also.checkThis" : "also.whyLinked")}
+        {tt(waiting ? "also.checkThis" : "also.whyLinked")}
       </Button>
     </section>
   );
@@ -118,7 +131,17 @@ function StubCard({
 type EntityDetail = components["schemas"]["EntityDetail"];
 
 /** The cards of one entity read: the links of every page it has, then the restricted markers. */
-function Connections({ entity, notes }: { entity: EntityDetail; notes: Record<string, string> }) {
+function Connections({
+  entity,
+  notes,
+  notesFailure,
+  onRetryNotes,
+}: {
+  entity: EntityDetail;
+  notes: Record<string, string>;
+  notesFailure: FailureResult | undefined;
+  onRetryNotes: () => void;
+}) {
   const { client, tt } = useApp();
   const paged = useEntityLinks(client, entity);
   const links = visibleLinks(paged.links);
@@ -147,6 +170,7 @@ function Connections({ entity, notes }: { entity: EntityDetail; notes: Record<st
           {tt("also.showMore")}
         </Button>
       ) : null}
+      {notesFailure ? <FailureView result={notesFailure} onRetry={onRetryNotes} /> : null}
       <HiddenMatchNote stubs={entity.stubs} />
       {entity.stubs.map((stub) => (
         <StubCard
@@ -174,16 +198,23 @@ export function AlsoAppears({ entityId }: { entityId: string }) {
   const [epoch, setEpoch] = useState(0);
   const [loaded] = useLoad(() => client.getEntity(entityId), `${entityId}|${epoch}`);
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [notesFailure, setNotesFailure] = useState<FailureResult>();
+  const [notesEpoch, setNotesEpoch] = useState(0);
   const detail = loaded.status === "ok" ? loaded.data : undefined;
   const hasDenied = detail?.stubs.some((stub) => stub.access_request.status === "DENIED") ?? false;
 
   useEffect(() => {
     if (!hasDenied) return;
     let current = true;
-    void client.listAccessRequests({ scope: "mine", status: "DENIED" }).then((result) => {
-      if (!current || result.kind !== "ok") return;
+    setNotesFailure(undefined);
+    void listAllMine(client, "DENIED").then((result) => {
+      if (!current) return;
+      if (result.kind !== "ok") {
+        setNotesFailure(result);
+        return;
+      }
       const found: Record<string, string> = {};
-      for (const item of result.data.items) {
+      for (const item of result.data) {
         if (item.view === "MINE" && item.decision_note)
           found[item.stub.stub_id] = item.decision_note;
       }
@@ -192,7 +223,7 @@ export function AlsoAppears({ entityId }: { entityId: string }) {
     return () => {
       current = false;
     };
-  }, [client, hasDenied]);
+  }, [client, hasDenied, notesEpoch]);
 
   return (
     <Screen
@@ -213,7 +244,14 @@ export function AlsoAppears({ entityId }: { entityId: string }) {
       }
     >
       <Await loaded={loaded} onRetry={() => setEpoch((n) => n + 1)}>
-        {(entity) => <Connections entity={entity} notes={notes} />}
+        {(entity) => (
+          <Connections
+            entity={entity}
+            notes={notes}
+            notesFailure={notesFailure}
+            onRetryNotes={() => setNotesEpoch((n) => n + 1)}
+          />
+        )}
       </Await>
     </Screen>
   );

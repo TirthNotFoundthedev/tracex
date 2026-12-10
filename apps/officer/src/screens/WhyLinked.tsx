@@ -7,6 +7,7 @@ import {
   Message,
   ReasonList,
   StrengthBadge,
+  strengthOf,
   useUi,
   type ApiResult,
 } from "@tracex/ui";
@@ -44,13 +45,27 @@ interface Loaded {
   explanation: Explanation;
 }
 
+/**
+ * The detail and the explanation are two reads. A matching run between them gives evidence of one moment beside
+ * actions of another (D4 F2), so they must carry the same `updated_at`. On a mismatch both are read again once;
+ * if they still differ the panel is not shown, and a decision is never offered on evidence that may be old.
+ */
 async function loadBoth(
   getLink: () => Promise<ApiResult<LinkDetail>>,
   getExplanation: () => Promise<ApiResult<Explanation>>,
+  tries = 2,
 ): Promise<ApiResult<Loaded>> {
   const [detail, explanation] = await Promise.all([getLink(), getExplanation()]);
   if (detail.kind !== "ok") return detail;
   if (explanation.kind !== "ok") return explanation;
+  if (
+    explanation.data.updated_at !== undefined &&
+    explanation.data.updated_at !== detail.data.updated_at
+  ) {
+    return tries > 1
+      ? loadBoth(getLink, getExplanation, tries - 1)
+      : { kind: "conflict", code: "STATE_MISMATCH" };
+  }
   return { kind: "ok", data: { detail: detail.data, explanation: explanation.data } };
 }
 
@@ -112,7 +127,11 @@ export function WhyLinked({ linkId, from }: { linkId: string; from: string | und
   }
 
   const title = titleFor(loaded, tt, (both) =>
-    tt(both.detail.state === "SUGGESTED" ? "why.titlePossible" : "why.titleStrong"),
+    tt(
+      strengthOf(both.detail.state, both.detail.band) === "possible"
+        ? "why.titlePossible"
+        : "why.titleStrong",
+    ),
   );
 
   return (
@@ -120,6 +139,8 @@ export function WhyLinked({ linkId, from }: { linkId: string; from: string | und
       <Await loaded={loaded} onRetry={refresh}>
         {({ detail: link, explanation }) => {
           const state = latest?.state ?? link.state;
+          // What this officer was shown: every decision names it, and the API refuses if it has moved on.
+          const seen = { expected_state: state, expected_updated_at: (latest ?? link).updated_at };
           const caseNumbers: Record<string, string> = {};
           for (const end of link.ends) caseNumbers[end.case.case_id] = end.case.case_number;
           const ownCase =
@@ -150,7 +171,7 @@ export function WhyLinked({ linkId, from }: { linkId: string; from: string | und
                     reason={{ label: tt("reject.reasonLabel"), min: REASON_MIN, max: REASON_MAX }}
                     onConfirm={(reason) =>
                       void decide("rejected", () =>
-                        client.rejectLink(linkId, { reason: reason ?? "", expected_state: state }),
+                        client.rejectLink(linkId, { reason: reason ?? "", ...seen }),
                       )
                     }
                     onCancel={() => setView({ name: "panel" })}
@@ -165,7 +186,7 @@ export function WhyLinked({ linkId, from }: { linkId: string; from: string | und
                     reason={{ label: tt("reopen.reasonLabel"), min: REASON_MIN, max: REASON_MAX }}
                     onConfirm={(reason) =>
                       void decide("reopened", () =>
-                        client.reopenLink(linkId, { reason: reason ?? "", expected_state: state }),
+                        client.reopenLink(linkId, { reason: reason ?? "", ...seen }),
                       )
                     }
                     onCancel={() => setView({ name: "panel" })}
@@ -180,7 +201,7 @@ export function WhyLinked({ linkId, from }: { linkId: string; from: string | und
                     reason={{ label: tt("undo.reasonLabel"), min: REASON_MIN, max: REASON_MAX }}
                     onConfirm={(reason) =>
                       void decide("undone", () =>
-                        client.undoLink(linkId, { reason: reason ?? "", expected_state: state }),
+                        client.undoLink(linkId, { reason: reason ?? "", ...seen }),
                       )
                     }
                     onCancel={() => setView({ name: "panel" })}
@@ -227,7 +248,7 @@ export function WhyLinked({ linkId, from }: { linkId: string; from: string | und
 
           const content = panelContent(explanation, lang, caseNumbers, shared("item.case"));
           const allowed = new Set(link.allowed_actions);
-          const suggested = link.state === "SUGGESTED";
+          const strength = strengthOf(link.state, link.band);
           // The API list already encodes role, state and area. The screen follows it and adds no state check.
           const canConfirm = allowed.has("CONFIRM");
           const canReject = allowed.has("REJECT");
@@ -242,7 +263,7 @@ export function WhyLinked({ linkId, from }: { linkId: string; from: string | und
           return (
             <>
               {problem}
-              <StrengthBadge strength={suggested ? "possible" : "strong"} />
+              <StrengthBadge strength={strength} />
               <ul className="tx-plainlist">
                 {link.ends.map((end) => (
                   <li key={end.entity.entity_id}>
@@ -256,13 +277,11 @@ export function WhyLinked({ linkId, from }: { linkId: string; from: string | und
                   </li>
                 ))}
               </ul>
-              {suggested
-                ? content.gates.map((line) => (
-                    <p key={line} className="tx-body">
-                      {line}
-                    </p>
-                  ))
-                : null}
+              {content.gates.map((line) => (
+                <p key={line} className="tx-body">
+                  {line}
+                </p>
+              ))}
               <ReasonList support={content.support} against={content.against} />
               {content.sources.length > 0 ? (
                 <>
@@ -307,9 +326,7 @@ export function WhyLinked({ linkId, from }: { linkId: string; from: string | und
                       icon="confirm"
                       disabled={busy}
                       onClick={() =>
-                        void decide("confirmed", () =>
-                          client.confirmLink(linkId, { expected_state: link.state }),
-                        )
+                        void decide("confirmed", () => client.confirmLink(linkId, seen))
                       }
                     >
                       {tt("why.confirm")}

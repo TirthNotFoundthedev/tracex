@@ -646,6 +646,7 @@ def test_a33_admin_uploads_and_runs_without_seeing_case_data(world: World) -> No
         "document_count",
         "status",
         "error_code",
+        "skipped_row_count",
         "created_at",
     }
     status = api.get("hari", f"/uploads/{batches[0]['batch_id']}").json()["status"]

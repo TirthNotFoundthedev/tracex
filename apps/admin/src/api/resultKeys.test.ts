@@ -61,6 +61,13 @@ describe("result kinds to i18n keys", () => {
     expect(messageKeyFor({ kind: "safetyPause" })).not.toBe(messageKeyFor({ kind: "serverError" }));
   });
 });
+test("an undelivered decision at run start has its own words, not the running-job words", () => {
+  expect(messageKeyFor({ kind: "conflict", code: "DECISIONS_NOT_DELIVERED" })).toBe(
+    "error.decisionsNotDelivered",
+  );
+  expect(messageKeyFor({ kind: "tryAgainShortly" })).not.toBe("error.decisionsNotDelivered");
+});
+
 test("an invalid transition can mean the action is no longer eligible", () => {
   expect(messageKeyFor({ kind: "conflict", code: "INVALID_TRANSITION" })).toBe(
     "error.noLongerEligible",

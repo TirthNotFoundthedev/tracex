@@ -68,6 +68,7 @@ export const hi: Record<keyof typeof en, string> = {
   "case.group.account": "बैंक खाते ({n})",
   "case.group.vehicle": "वाहन ({n})",
   "case.groupEmpty": "इस मामले में कोई नहीं है।",
+  "case.groupMore": "और चीज़ें उपलब्ध हैं। नीचे और दिखाएँ चुनें।",
   "case.alsoIn.one": "1 और मामले में भी है",
   "case.alsoIn.other": "{n} और मामलों में भी है",
   "case.onlyHere": "सिर्फ़ इस मामले में",
@@ -184,6 +185,7 @@ export const hi: Record<keyof typeof en, string> = {
   "sent.where": 'जवाब आपको "मेरे मामले" स्क्रीन पर और इस चीज़ पर दिखेगा।',
   "sent.expires": "7 दिन में जवाब न आए तो अनुरोध खत्म हो जाता है। फिर आप दोबारा माँग सकते हैं।",
   "sent.back": "इस मामले पर वापस जाएँ",
+  "sent.none": "इस चीज़ के लिए आपका कोई अनुरोध इंतज़ार में नहीं है।",
 
   // O12 States
   "state.loading": "लोड हो रहा है...",
