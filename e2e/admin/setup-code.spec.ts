@@ -13,7 +13,8 @@ test("T-014: the approving senior alone gets the setup code for a new user", asy
   baseURL,
 }) => {
   const suffix = Date.now().toString(36);
-  const username = `walk${suffix}`;
+  // Long on purpose: a sign-in name has no spaces, so it must wrap at 375px (TIR-23).
+  const username = `walk${suffix}`.padEnd(60, "x");
   const displayName = `Walk User ${suffix}`;
   const url = baseURL ?? adminOrigin;
   const consoleOutput: string[] = [];
@@ -63,6 +64,24 @@ test("T-014: the approving senior alone gets the setup code for a new user", asy
   const codeElement = approverPage.locator(".admin-setup__code");
   await expect(codeElement).toBeVisible();
   const setupCode = (await codeElement.innerText()).trim();
+  await approverPage.setViewportSize({ width: 375, height: 812 });
+  // The Proposed box holds the long sign-in name, so it must be on screen when we measure.
+  const proposed = approverPage
+    .locator(".admin-compare__side")
+    .filter({ has: approverPage.getByRole("heading", { name: adminEn["approvals.newValue"] }) });
+  await expect(proposed.getByText(username)).toBeVisible();
+  const phone = await approverPage.evaluate(() => ({
+    innerWidth: window.innerWidth,
+    scrollWidth: document.documentElement.scrollWidth,
+    boxes: [...document.querySelectorAll<HTMLElement>(".admin-compare__side")].map((box) => ({
+      scrollWidth: box.scrollWidth,
+      clientWidth: box.clientWidth,
+    })),
+  }));
+  expect(phone.scrollWidth).toBeLessThanOrEqual(phone.innerWidth);
+  expect(phone.boxes.length).toBe(2);
+  for (const box of phone.boxes) expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
+  await approverPage.setViewportSize({ width: 1280, height: 720 });
   expect(setupCode).not.toBe("");
   await expect(page.getByText(setupCode, { exact: true })).toHaveCount(0);
   expect(page.url()).not.toContain(setupCode);
