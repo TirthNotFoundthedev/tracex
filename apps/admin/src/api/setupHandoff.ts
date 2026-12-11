@@ -16,7 +16,7 @@ export const SETUP_CODE_HOLD_MS = 72 * 60 * 60 * 1000;
  */
 export const SETUP_CODE_CLOCK_DOUBT_MS = 5 * 60 * 1000;
 
-/** A setup code whose approval answered after the senior officer had left the detail view (D-F5). */
+/** A setup code from an approval, held in memory until the officer sends it (D110): right after approve, or late. */
 export interface HeldSetup {
   /** The change it belongs to: two late answers never replace each other. */
   id: string;
@@ -46,7 +46,7 @@ export interface SetupHandoff {
 const stores = new WeakMap<AdminApi, SetupHandoff>();
 
 /**
- * Plain memory for answers that arrive after their view is gone. It belongs to the signed-in session (the App
+ * Plain memory for every setup code, whether the answer came before or after its view closed. It belongs to the signed-in session (the App
  * clears it at sign-out; leaving the Approvals page does not, because the API shows a code only once) and is never written to storage, the
  * address, a log or the audit trail. Each code also ends at its own `expires_at`, and at the API's lifetime.
  */

@@ -118,3 +118,34 @@ def test_a_grant_holder_never_sees_the_far_case_in_the_checks(world: World) -> N
     [owners] = [c for c in payload["checks"] if c["check"] == "OWNER_NAMES"]
     assert owners["outcome"] == "AGREE"  # Irfan Khan in both cases: shown by ID_SAME_OWNER
     assert [side["record"] for side in owners["sides"]] == [1 - far]  # the near side stays
+
+
+def _names(outcome: str) -> dict[str, Any]:
+    return {
+        "check": "NAMES",
+        "outcome": outcome,
+        "template_key": f"match.check.names.{outcome.lower()}",
+        "sides": [],
+    }
+
+
+def test_a_viewer_with_both_cases_gets_the_names_check_unchanged() -> None:
+    checks = [_names("DIFFER")]
+
+    assert visible_checks(_ctx("case-near", "case-far"), _facts(), checks, RECORD_CASES) == checks
+
+
+def test_a_viewer_without_one_case_never_learns_if_the_names_are_alike_or_differ() -> None:
+    """T-020 D115: NAMES is side dependent. Every outcome becomes `could not compare`, so the
+    viewer cannot tell alike from different, and the page never reads as a clean bill."""
+    for outcome in ("AGREE", "PARTIAL", "DIFFER", "NO_DATA"):
+        shown = visible_checks(_ctx("case-near"), _facts(), [_names(outcome)], RECORD_CASES)
+
+        assert shown == [
+            {
+                "check": "NAMES",
+                "outcome": "NO_DATA",
+                "template_key": "match.check.names.no_data",
+                "sides": [],
+            }
+        ]
