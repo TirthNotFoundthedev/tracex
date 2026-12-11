@@ -70,6 +70,9 @@ body {
 
 .officer-fact dd {
   margin: 0;
+  min-inline-size: 0;
+  /* A long value with no spaces wraps instead of widening the card past a phone. */
+  overflow-wrap: anywhere;
 }
 
 .officer-card {
