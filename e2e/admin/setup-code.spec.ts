@@ -95,10 +95,17 @@ test("T-014: the approving senior alone gets the setup code for a new user", asy
   );
   expect(adminStorage).not.toContain(setupCode);
 
-  await approverPage.getByRole("button", { name: adminEn["approvals.tab.access"] }).click();
-  await expect(codeElement).toHaveCount(0);
-  await approverPage.getByRole("button", { name: adminEn["approvals.tab.changes"] }).click();
-  await expect(approverPage.getByText(setupCode, { exact: true })).toHaveCount(0);
+  // T-019: the code stays when the approver leaves by "Back to the list" or by the menu.
+  await expect(
+    approverPage.getByRole("button", { name: adminEn["approvals.setup.dismiss"] }),
+  ).toBeVisible();
+  await approverPage.getByRole("button", { name: adminEn["state.backToList"] }).click();
+  await expect(codeElement).toHaveText(setupCode);
+  const menu = approverPage.locator("nav.tx-sidenav");
+  await menu.getByRole("button", { name: adminEn["nav.audit"] }).click();
+  await menu.getByRole("button", { name: adminEn["nav.approvals"] }).click();
+  await expect(codeElement).toHaveText(setupCode);
+  expect(approverPage.url()).not.toContain(setupCode);
 
   await page.goto(officerOrigin);
   await expect(page.getByRole("heading", { name: officerEn["signIn.title"] })).toBeVisible();
@@ -115,6 +122,9 @@ test("T-014: the approving senior alone gets the setup code for a new user", asy
   await page.getByLabel(officerEn["signIn.password"]).fill(password);
   await page.getByRole("button", { name: officerEn["signIn.submit"] }).click();
   await expect(page.getByRole("heading", { name: officerEn["cases.title"] })).toBeVisible();
+
+  await approverPage.getByRole("button", { name: adminEn["approvals.setup.dismiss"] }).click();
+  await expect(codeElement).toHaveCount(0);
 
   const browserStorage = await page.evaluate(() =>
     JSON.stringify({
