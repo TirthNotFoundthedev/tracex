@@ -1,6 +1,6 @@
 # STATE
 
-Last updated: 2026-12-10, session S5, P5 day 8. TIR-23 final review runs as a 3-round architecture review (D102): reports in `qa/p5-arch-review/`. Merged into `main` with the owner's OK: #130-#169 (all G1 to G10 fixes and the docs PR). No review-fix PR is open. Decisions D102-D114. Next: Playwright walks and screenshots on a rebuilt stack, then round 3 (Opus low, thumbs up or down).
+Last updated: 2026-12-11, session S5, P5 day 9. TIR-23 final review is done: 3 rounds, THUMBS UP from the round 3 judge (Opus 5.5, low; `qa/p5-arch-review/ROUND3-opus.md`), no blocking finding. Merged into `main` with the owner's OK: #130-#172 (all fixes, docs, final screenshots in `docs/design/screenshots/p5-final/`). Walks: 15 of 15 Playwright tests green on the rebuilt stack. Decisions D102-D114. Next: P5.2 tester round 2 (TIR-22) when the owner says so.
 
 ## Done
 - PLAN.md approved by the owner (2026-11-11). Governance files in place.
@@ -44,7 +44,9 @@ Before the demo (P6): TIR-111, TIR-113, TIR-116, TIR-117, TIR-118, TIR-119, and 
 - Codex hit its ChatGPT usage limit; the owner chose Sonnet (medium) as fixer and reviewer. On 2026-12-09 the owner allowed Codex gpt-6.1-terra again; its runs crashed twice with a connection error ("Bad Request"), so unfinished Codex work was taken over by Sonnet.
 - Merged into `main` with the owner's OK: #130-#169, one at a time, branch updated first, 4 green checks each (2026-12-10: #169 docs, #156, #159, #167, #160, #161, #166, #168, #163, #164, #157, #158, #162, #165). Conflicts in test files (#167, #161, #164, #162) and in `AlsoAppears.tsx` (#165) were resolved by keeping both sides. Linear TIR-130 to TIR-139 done.
 - Backlog (Linear TIR-140 to TIR-142): make `expected_updated_at` required after admin sends it; admin Users page proposal summary; run inside the request; document label in the shared UI kit; minor engine items.
-- Next: rebuild the stack and re-run the Playwright walks; screenshots (D98, 1280 and 375, EN and HI) for #157-#168; round 3 Opus (low) thumbs up/down over all reports. Backlog TIR-140 to TIR-142 stays open. #158 had no fresh reviewer on its final head (CI green; owner merged).
+- Final walk (2026-12-11): stack rebuilt from main, Playwright 15 of 15 green (T-010 stays an expected failure). Screenshots (D98) merged in #171. The walk found one real defect: the Proposed/Now boxes and `.officer-fact` pushed the page past 375px with a long unbroken name; fixed in #172 (real-browser e2e fails on old CSS, passes on the fix).
+- Round 3 (Opus 5.5 low): THUMBS UP. Not verified by the judge (read only through decisions or not line by line): G1 #135 code, G4 intake, G6 tooling, G10 UI kit, engine tie choice on identifier edges (BACK-codex X1), `Decimal` thresholds (BACK-sonnet), `close_grant` audit when 0 rows moved, retry of skipped links only. New small items for the backlog: admin must show failed checks on every link state like the officer app (TIR-141); `expected_updated_at` sent as a number gives 409, not 422 (TIR-140); Hindi phone Sign out wraps (TIR-141).
+- Next: P5.2 tester round 2 on the fixed build (TIR-22) when the owner says so; backlog TIR-140 to TIR-142.
 
 ## Session S4 (D63-D75), checkpoint 2026-11-28 (eighth)
 - Stopped after `m4-apps` as the owner asked. Open PR: #69 (OPUS_HANDOVER.md, not from an agent; not merged, the owner decides).
