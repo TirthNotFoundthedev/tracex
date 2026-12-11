@@ -148,14 +148,30 @@ body {
 
 .admin-values {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: var(--space-1) var(--space-3);
   margin: 0;
 }
 
 .admin-values dd {
   margin: 0;
+  min-inline-size: 0;
   font-family: var(--font-mono);
+  /* A long sign-in name has no spaces: it wraps instead of pushing the page wider than a phone. */
+  overflow-wrap: anywhere;
+}
+
+/*
+ * The before and after boxes wrap each label and value in a row div, so a row is one grid cell. Two
+ * shrinkable columns let a long unbroken value wrap inside its cell instead of widening the page.
+ */
+.admin-compare__side .admin-values {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.admin-values__row {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 
 .admin-pending {

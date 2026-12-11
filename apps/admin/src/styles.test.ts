@@ -39,6 +39,21 @@ test("the setup code breaks only at its dashes, never inside a group of four", (
   expect(code).not.toMatch(/word-break:\s*break-all/);
 });
 
+test("long sign-in names in the before and after boxes wrap, so a phone has no sideways scroll", () => {
+  expect(rule(".admin-values dd {")).toMatch(/overflow-wrap:\s*anywhere/);
+  expect(rule(".admin-values dd {")).toMatch(/min-inline-size:\s*0/);
+  expect(rule(".admin-values {")).toMatch(
+    /grid-template-columns:\s*max-content minmax\(0,\s*1fr\)/,
+  );
+  // The before and after boxes put each label and value in a row div, which is the grid cell.
+  expect(rule(".admin-compare__side .admin-values {")).toMatch(
+    /grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/,
+  );
+  const row = rule(".admin-values__row {");
+  expect(row).toMatch(/min-inline-size:\s*0/);
+  expect(row).toMatch(/overflow-wrap:\s*anywhere/);
+});
+
 test("the three score zones wrap or stack on a phone", () => {
   expect(rule(".admin-zones {")).toMatch(/flex-wrap:\s*wrap/);
   expect(phone(".admin-zones {")).toMatch(/\.admin-zone\b/);
