@@ -694,10 +694,6 @@ function ChangeDetail({
       mounted.current = false;
     };
   }, []);
-  // The one place the setup code lives (TIR-115). It is plain component state: it goes when this
-  // detail closes, the tab changes or the page changes. Never put it in storage, a URL or a log.
-  const [setup, setSetup] = useState<SetupCode | undefined>();
-
   const [item, setItem] = useState(opened);
   const [codeLost, setCodeLost] = useState(false);
   const { checking, checkFailure, check } = useOutcomeCheck();
@@ -736,17 +732,19 @@ function ChangeDetail({
     const result = await api.client.approveChange(item.change_id, {
       change_hash: item.change_hash,
     });
+    const name = item.subject?.display_name ?? String(record(item.new_value).display_name ?? "");
+    // The code goes to the handoff (memory only) whether or not this view is still open, so leaving it
+    // never drops the only copy (D110, T-019). The Approvals page shows it until "I have sent the code".
+    if (result.kind === "ok" && result.data.setup)
+      setupHandoffFor(api).add({
+        id: item.change_id,
+        setup: result.data.setup,
+        name,
+        reissue: item.kind === "SETUP_REISSUE",
+      });
     if (!mounted.current) {
-      const name = item.subject?.display_name ?? String(record(item.new_value).display_name ?? "");
-      if (result.kind === "ok") {
-        if (result.data.setup)
-          setupHandoffFor(api).add({
-            id: item.change_id,
-            setup: result.data.setup,
-            name,
-            reissue: item.kind === "SETUP_REISSUE",
-          });
-      } else if (result.kind !== "sessionExpired") {
+      if (result.kind === "ok") return;
+      if (result.kind !== "sessionExpired") {
         // A late failure must not vanish: the officer is told to check the list. After sign-out the
         // answer is dropped by the client, so nothing about it reaches the next person.
         setupHandoffFor(api).addNotice({ id: item.change_id, name });
@@ -756,8 +754,6 @@ function ChangeDetail({
     setBusy(false);
     setStep("view");
     if (result.kind !== "ok") return setFailure(result);
-    // Only the approver's answer carries a code (USER_CREATE and SETUP_REISSUE); it is never read again.
-    setSetup(result.data.setup);
     setDone("approved");
     setDecided("APPROVED");
   };
@@ -808,14 +804,6 @@ function ChangeDetail({
         <Message kind="success">
           {t(done === "approved" ? "approvals.done.approved" : "approvals.done.refused", lang)}
         </Message>
-      ) : null}
-      {setup ? (
-        <SetupCodePanel
-          lang={lang}
-          setup={setup}
-          name={item.subject?.display_name ?? String(record(item.new_value).display_name ?? "")}
-          reissue={item.kind === "SETUP_REISSUE"}
-        />
       ) : null}
       {failure ? (
         <ChangeFailure
