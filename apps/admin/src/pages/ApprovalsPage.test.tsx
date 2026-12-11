@@ -830,32 +830,46 @@ test("when copying is refused the code stays on screen to copy by hand", async (
   expect(screen.getByText(CODE)).toBeTruthy();
 });
 
-test("going back clears the code from the page", async () => {
+test("going back keeps the code on the Approvals page until I have sent it (T-019, D110)", async () => {
   seniorWith([createChange()], withSetup(createChange()));
   await openChanges();
   await approveFirst("Add user Sunil Rao");
   await screen.findByText(CODE);
   fireEvent.click(screen.getByRole("button", { name: "Back to the list" }));
+  expect(screen.getByText(CODE)).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Setup code for Sunil Rao" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "I have sent the code" }));
   expect(document.body.textContent).not.toContain("K7QM");
 });
 
-test("changing tab clears the code", async () => {
+test("the code panel has an 'I have sent the code' button right after approving", async () => {
+  seniorWith([createChange()], withSetup(createChange()));
+  await openChanges();
+  await approveFirst("Add user Sunil Rao");
+  await screen.findByText(CODE);
+  fireEvent.click(screen.getByRole("button", { name: "I have sent the code" }));
+  expect(document.body.textContent).not.toContain("K7QM");
+});
+
+test("changing tab keeps the code until I have sent it", async () => {
   seniorWith([createChange()], withSetup(createChange()));
   await openChanges();
   await approveFirst("Add user Sunil Rao");
   await screen.findByText(CODE);
   fireEvent.click(screen.getByRole("button", { name: /Access requests/ }));
-  expect(document.body.textContent).not.toContain("K7QM");
+  expect(screen.getByText(CODE)).toBeTruthy();
   fireEvent.click(await screen.findByRole("button", { name: /Changes/ }));
-  expect(document.body.textContent).not.toContain("K7QM");
+  expect(screen.getByText(CODE)).toBeTruthy();
 });
 
-test("leaving the page clears the code", async () => {
-  seniorWith([createChange()], withSetup(createChange()));
+test("the held code ends with the session: sign-out clears it", async () => {
+  const { api } = seniorWith([createChange()], withSetup(createChange()));
   await openChanges();
   await approveFirst("Add user Sunil Rao");
   await screen.findByText(CODE);
   cleanup();
+  setupHandoffFor(api).clear();
+  expect(setupHandoffFor(api).list()).toHaveLength(0);
   expect(document.body.textContent).not.toContain("K7QM");
 });
 
