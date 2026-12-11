@@ -1,7 +1,9 @@
 import {
+  checkLines,
   en as sharedEn,
   format,
   tShared,
+  type CheckLine,
   type Language,
   type Reason,
   type SharedMessageKey,
@@ -80,6 +82,7 @@ export interface PanelContent {
   support: Reason[];
   against: Reason[];
   gates: string[];
+  checks: CheckLine[];
   sources: Source[];
 }
 
@@ -134,6 +137,7 @@ export function panelContent(
     ),
     against: defined(explanation.against.map((item) => toReason(item as Template))),
     gates: [...new Set(gates)],
+    checks: checkLines(explanation.checks, (key) => renderTemplate(key, {}, lang), titleCase),
     sources,
   };
 }

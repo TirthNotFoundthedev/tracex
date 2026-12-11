@@ -8,6 +8,8 @@ shows a bare "nothing found".
     OWNER_NAMES      AGREE / DIFFER / CONFLICT /      PHONE, ACCOUNT, VEHICLE
                      NO_DATA                          (identical values only)
     BANK             FOUND / NONE / NO_DATA           ACCOUNT
+    NAMES            AGREE / PARTIAL / DIFFER /       PERSON
+                     NO_DATA
     DOB              FOUND / NONE / NO_DATA           PERSON
     AGE              FOUND / NONE / NO_DATA           PERSON
     GENDER           FOUND / NONE / NO_DATA           PERSON
@@ -16,25 +18,30 @@ shows a bare "nothing found".
     LEGIBLE          FOUND / NONE                     every type
     CLUSTER          FOUND / NONE                     every type
 
-A check never changes the score: OWNER_NAMES DIFFER is shown, not counted (name difference
-alone is never opposing evidence, spec section 3.2). Facts about one record sit in `sides`
-(`record` 0 = entity_a, 1 = entity_b) so the API can drop a side the viewer may not see (D43);
-every side source is a line of that record's own case. TRAP_IDENTIFIER never says which other
-cases raised a flag.
+A check never changes the score: OWNER_NAMES and NAMES DIFFER are shown, not counted (name
+difference alone is never opposing evidence, spec section 3.2, D115). Facts about one record sit
+in `sides` (`record` 0 = entity_a, 1 = entity_b) so the API can drop a side the viewer may not
+see (D43); every side source is a line of that record's own case. TRAP_IDENTIFIER never says
+which other cases raised a flag.
 """
 
+from decimal import Decimal
 from typing import Any
 
 from tracex_engine.graph import Entity, EntityType
 from tracex_engine.matching.evidence import Context
 from tracex_engine.matching.explanation import source_json
+from tracex_engine.matching.names import is_placeholder
 from tracex_engine.matching.owners import (
+    PERSON_AGREE_MIN,
     names_agree_somewhere,
     owner_match,
     owner_ties,
     party_names,
 )
 from tracex_engine.normalize.facts import parse_age, parse_iso_date
+from tracex_engine.normalize.names import HONORIFICS
+from tracex_engine.normalize.similarity import name_similarity, name_tokens
 from tracex_engine.scoring import Breakdown, FailedGate
 from tracex_engine.scoring.ruleset import IDENTIFIER_TYPES
 
@@ -42,6 +49,12 @@ FOUND, NONE, AGREE, DIFFER, NO_DATA = "FOUND", "NONE", "AGREE", "DIFFER", "NO_DA
 # Names agree, but other facts about the people (DOB, gender, age) clearly disagree.
 CONFLICT = "CONFLICT"
 UNKNOWN_RELATION = "relative"
+# NAMES has three bands on the best `name_sim` over every name and alias of both people:
+# AGREE at the owner-name threshold (PERSON_AGREE_MIN, 0.80) or more; DIFFER under 0.50 (nothing
+# shared); PARTIAL between (a surname or common word shared, `ramesh yadav` / `suresh yadav`).
+# A pair where either name is one word never reaches AGREE.
+PARTIAL = "PARTIAL"
+NAMES_DIFFER_BELOW = Decimal("0.50")
 
 Side = dict[str, Any]
 
@@ -92,6 +105,68 @@ def owner_names_check(ctx: Context, a: Entity, b: Entity) -> dict[str, Any]:
     return _check("OWNER_NAMES", outcome, sides)
 
 
+# Words that are a title, not part of a name, for the NAMES check only (the shared normaliser drops
+# fewer; `mohd` and `md` are real first names and are not here). Includes the romanised Devanagari
+# spellings (`डॉ` -> `do`, `डॉक्टर` -> `doktar`, `स्वर्गीय` -> `svargiy`).
+NAME_TITLES = HONORIFICS | frozenset(
+    {
+        "dr",
+        "do",
+        "doktar",
+        "mrs",
+        "ms",
+        "miss",
+        "prof",
+        "adv",
+        "late",
+        "sri",
+        "shree",
+        "svargiy",
+        "swargiy",
+        "nan",
+    }
+)
+
+
+def _real_words(name: str) -> list[str]:
+    """The words of a normalized name that are a name: no title, no single letter (`r kumar`)."""
+    return [w for w in name_tokens(name) if w not in NAME_TITLES and len(w) > 1]
+
+
+def _subset_needs_surname(x: list[str], y: list[str]) -> bool:
+    """True when one name is a proper token subset of the other but lacks the other's last word
+    (`anil kumar` inside `anil kumar singh`): a shared first name and middle name is not enough."""
+    short, long = (x, y) if len(x) < len(y) else (y, x)
+    return set(short) < set(long) and long[-1] not in short
+
+
+def names_check(ctx: Context, a: Entity, b: Entity) -> dict[str, Any]:
+    """Do the two people's names, with every alias, agree? Shown, not counted (D115).
+
+    Only real name words count (no title, no initial). AGREE needs two or more on both sides of
+    the compared pair, and a name inside a longer one must hold the longer one's last word."""
+    words_a = {n: _real_words(n) for n in ctx.corpus.names(a.entity_id) if not is_placeholder(n)}
+    words_b = {n: _real_words(n) for n in ctx.corpus.names(b.entity_id) if not is_placeholder(n)}
+    known_a = [w for w in words_a.values() if w]
+    known_b = [w for w in words_b.values() if w]
+    present = (bool(known_a), bool(known_b))
+    if not all(present):
+        return _check("NAMES", NO_DATA, _missing(present))
+    near = Decimal(0)
+    full = Decimal(0)
+    for x in known_a:
+        for y in known_b:
+            sim = name_similarity(" ".join(x), " ".join(y)).name_sim
+            near = max(near, sim)
+            # A one-word name inside a full name scores 1.00 (`kumar` / `anil kumar`), and a bare
+            # surname is common: such a pair, even an identical one, can never be AGREE.
+            if len(x) > 1 and len(y) > 1 and not _subset_needs_surname(x, y):
+                full = max(full, sim)
+    if full >= PERSON_AGREE_MIN:
+        return _check("NAMES", AGREE)
+    return _check("NAMES", PARTIAL if near >= NAMES_DIFFER_BELOW else DIFFER)
+
+
 def _has(ctx: Context, entity: Entity, key: str) -> bool:
     return bool(ctx.corpus.attribute(entity.entity_id, key))
 
@@ -135,6 +210,7 @@ def checks_json(
             out.append(_fact_check("BANK", "ACCT_BANK_CONFLICT" in kinds, banks))
     else:
         if a.type is EntityType.PERSON:
+            out.append(names_check(ctx, a, b))
             out.append(
                 _fact_check(
                     "DOB",

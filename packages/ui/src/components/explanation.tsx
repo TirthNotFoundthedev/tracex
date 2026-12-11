@@ -47,11 +47,76 @@ export interface Reason {
   source?: Source;
 }
 
+/**
+ * How a check came out: clear (agrees or nothing found), neutral (partly alike, says nothing for or
+ * against), differs (something found) or unknown (could not check).
+ */
+export type CheckTone = "clear" | "neutral" | "differs" | "unknown";
+
+/** One check the engine ran, as a plain sentence. `detail` is what it looked at, for example both names. */
+export interface CheckLine {
+  text: string;
+  tone: CheckTone;
+  detail?: string;
+}
+
+const CLEAR_OUTCOMES = new Set(["AGREE", "NONE"]);
+const NEUTRAL_OUTCOMES = new Set(["PARTIAL"]);
+const DIFFERS_OUTCOMES = new Set(["DIFFER", "CONFLICT", "FOUND"]);
+
+/** An outcome the page does not know counts as unknown, so it never reads as "clean". */
+export function checkTone(outcome: string): CheckTone {
+  if (CLEAR_OUTCOMES.has(outcome)) return "clear";
+  if (NEUTRAL_OUTCOMES.has(outcome)) return "neutral";
+  return DIFFERS_OUTCOMES.has(outcome) ? "differs" : "unknown";
+}
+
+/** The parts of a stored check that the page reads. */
+export interface StoredCheck {
+  outcome: string;
+  template_key: string;
+  sides: { record: number; values: string[] }[];
+}
+
+/**
+ * Turns the stored checks into lines. A check the catalog has no words for becomes an empty unknown line:
+ * never shown as a key, but it stops "Nothing found".
+ * A payload stored before checks existed has none: the result is empty and the page keeps its old wording.
+ */
+export function checkLines(
+  checks: readonly StoredCheck[] | undefined,
+  sentence: (templateKey: string) => string | undefined,
+  name: (value: string) => string = (value) => value,
+): CheckLine[] {
+  const lines: CheckLine[] = [];
+  for (const check of checks ?? []) {
+    const text = sentence(check.template_key);
+    if (text === undefined) {
+      // Words this page does not know (a newer server): nothing is shown, but the page must not call it clean.
+      lines.push({ text: "", tone: "unknown" });
+      continue;
+    }
+    const line: CheckLine = { text, tone: checkTone(check.outcome) };
+    const sides = [...check.sides]
+      .sort((x, y) => x.record - y.record)
+      .map((side) => side.values.map(name).join(", "))
+      .filter(Boolean);
+    if (sides.length > 0) line.detail = sides.join(" / ");
+    lines.push(line);
+  }
+  return lines;
+}
+
 export interface ReasonListProps {
   /** "Why we think so". */
   support: Reason[];
-  /** "Why it may be wrong". Empty array shows "Nothing found against this link." */
+  /** "Why it may be wrong". */
   against: Reason[];
+  /**
+   * The checks that ran. "Nothing found against this link." shows only when `against` is empty and
+   * no check differs or could not be made. Left out for an older explanation: then the old wording stays.
+   */
+  checks?: CheckLine[];
 }
 
 function ReasonItems({ reasons, kind }: { reasons: Reason[]; kind: "support" | "against" }) {
@@ -74,14 +139,48 @@ function ReasonItems({ reasons, kind }: { reasons: Reason[]; kind: "support" | "
   );
 }
 
+const CHECK_ICON = {
+  clear: "confirm",
+  neutral: "info",
+  differs: "possible",
+  unknown: "possible",
+} as const;
+
+function CheckItems({ checks }: { checks: CheckLine[] }) {
+  const { t } = useUi();
+  return (
+    <>
+      <p className="tx-body">{t("reasons.checks")}</p>
+      <ul className="tx-reasons">
+        {checks.map((check, index) => (
+          <li
+            key={`${index}-${check.text}`}
+            className="tx-reason"
+            data-kind={`check-${check.tone}`}
+          >
+            <Icon name={CHECK_ICON[check.tone]} />
+            <span className="tx-reason__body">
+              <span className="tx-reason__text">{check.text}</span>
+              {check.detail ? <span className="tx-source">{check.detail}</span> : null}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 /**
  * Both sections always appear; if nothing is against the link, it says so, so the
- * officer sees that the system looked (DESIGN_RULES section 9).
+ * officer sees that the system looked (DESIGN_RULES section 9). It never says so when a check
+ * differs or could not be made (T-020, D115): the checks are listed instead.
  */
-export function ReasonList({ support, against }: ReasonListProps) {
+export function ReasonList({ support, against, checks = [] }: ReasonListProps) {
   const { t } = useUi();
   const forId = useId();
   const againstId = useId();
+  const allClear = checks.every((check) => check.tone === "clear");
+  const shown = checks.filter((check) => check.text !== "");
   return (
     <>
       <section className="tx-section" aria-labelledby={forId}>
@@ -96,9 +195,10 @@ export function ReasonList({ support, against }: ReasonListProps) {
         </h2>
         {against.length > 0 ? (
           <ReasonItems reasons={against} kind="against" />
-        ) : (
+        ) : allClear ? (
           <p className="tx-body">{t("reasons.noneAgainst")}</p>
-        )}
+        ) : null}
+        {shown.length > 0 ? <CheckItems checks={shown} /> : null}
       </section>
     </>
   );

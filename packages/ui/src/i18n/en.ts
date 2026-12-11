@@ -26,6 +26,7 @@ export const en = {
   "reasons.for": "Why we think so",
   "reasons.against": "Why it may be wrong",
   "reasons.noneAgainst": "Nothing found against this link.",
+  "reasons.checks": "What we checked:",
   "reasons.supportSr": "Supports the link:",
   "reasons.againstSr": "Against the link:",
 
@@ -165,6 +166,13 @@ export const en = {
     "Checked the names tied to this number in each case: the names agree, but other facts about these people do not.",
   "match.check.owner_names.no_data":
     "Could not compare names: no name is tied to this number in one or both cases.",
+  "match.check.names.agree": "Checked the names of the two people: they are alike.",
+  "match.check.names.partial":
+    "Checked the names of the two people: the names share part of a name.",
+  "match.check.names.differ":
+    "Checked the names of the two people: the names differ. A person can use another name.",
+  "match.check.names.no_data":
+    "Could not compare names: a name is missing or cannot be shown to you.",
   "match.check.bank.found": "Checked the bank: the banks differ.",
   "match.check.bank.none": "Checked the bank: the same bank in both cases.",
   "match.check.bank.no_data": "Could not check the bank: it is not written in one or both cases.",
