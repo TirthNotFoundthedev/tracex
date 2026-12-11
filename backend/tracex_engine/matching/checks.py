@@ -40,7 +40,7 @@ from tracex_engine.matching.owners import (
     party_names,
 )
 from tracex_engine.normalize.facts import parse_age, parse_iso_date
-from tracex_engine.normalize.similarity import name_similarity
+from tracex_engine.normalize.similarity import name_similarity, name_tokens
 from tracex_engine.scoring import Breakdown, FailedGate
 from tracex_engine.scoring.ruleset import IDENTIFIER_TYPES
 
@@ -51,6 +51,7 @@ UNKNOWN_RELATION = "relative"
 # NAMES has three bands on the best `name_sim` over every name and alias of both people:
 # AGREE at the owner-name threshold (PERSON_AGREE_MIN, 0.80) or more; DIFFER under 0.50 (nothing
 # shared); PARTIAL between (a surname or common word shared, `ramesh yadav` / `suresh yadav`).
+# A pair where either name is one word never reaches AGREE.
 PARTIAL = "PARTIAL"
 NAMES_DIFFER_BELOW = Decimal("0.50")
 
@@ -110,8 +111,17 @@ def names_check(ctx: Context, a: Entity, b: Entity) -> dict[str, Any]:
     present = (bool(names_a), bool(names_b))
     if not all(present):
         return _check("NAMES", NO_DATA, _missing(present))
-    near = max(name_similarity(x, y).name_sim for x in names_a for y in names_b)
-    if near >= PERSON_AGREE_MIN:
+    near = Decimal(0)
+    full = Decimal(0)
+    for x in names_a:
+        for y in names_b:
+            sim = name_similarity(x, y).name_sim
+            near = max(near, sim)
+            # A one-word name inside a full name scores 1.00 (`kumar` / `anil kumar`), and a bare
+            # surname is common: such a pair, even an identical one, can never be AGREE.
+            if len(name_tokens(x)) > 1 and len(name_tokens(y)) > 1:
+                full = max(full, sim)
+    if full >= PERSON_AGREE_MIN:
         return _check("NAMES", AGREE)
     return _check("NAMES", PARTIAL if near >= NAMES_DIFFER_BELOW else DIFFER)
 

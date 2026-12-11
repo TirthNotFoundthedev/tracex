@@ -29,6 +29,7 @@ import {
   TextField,
   TopBar,
   UiProvider,
+  checkLines,
   checkTone,
   en,
   hi,
@@ -398,6 +399,15 @@ describe("explanation", () => {
       ui(<ReasonList support={[]} against={[]} checks={[agree]} />);
       expect(screen.getByText(en["reasons.noneAgainst"])).toBeTruthy();
       expect(screen.getByText("Checked the names: they agree.")).toBeTruthy();
+    });
+
+    test("a check the page has no words for stops 'Nothing found' and shows no raw key", () => {
+      const unknown = { outcome: "FOUND", template_key: "match.check.newer.found", sides: [] };
+      const checks = checkLines([unknown], () => undefined);
+      expect(checks).toEqual([{ text: "", tone: "unknown" }]);
+      ui(<ReasonList support={[]} against={[]} checks={checks} />);
+      expect(screen.queryByText(en["reasons.noneAgainst"])).toBeNull();
+      expect(document.body.textContent).not.toContain("match.check");
     });
 
     test("an older explanation without checks keeps the old wording", () => {

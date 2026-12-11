@@ -86,13 +86,15 @@ describe("the checks of an explanation become lines on the page (T-020, D115)", 
     expect(panelContent(withChecks(), "en", {}, "paper").checks).toEqual([]);
   });
 
-  test("a check the catalog has no words for is left out, not shown as a key", () => {
+  test("a check the catalog has no words for has no text and no key, but is not clean", () => {
     const unknown = {
       check: "NEW",
       outcome: "FOUND",
       template_key: "match.check.new.found",
       sides: [],
     };
-    expect(panelContent(withChecks([unknown]), "en", {}, "paper").checks).toEqual([]);
+    expect(panelContent(withChecks([unknown]), "en", {}, "paper").checks).toEqual([
+      { text: "", tone: "unknown" },
+    ]);
   });
 });

@@ -79,7 +79,8 @@ export interface StoredCheck {
 }
 
 /**
- * Turns the stored checks into lines. A check the catalog has no words for is left out, never shown as a key.
+ * Turns the stored checks into lines. A check the catalog has no words for becomes an empty unknown line:
+ * never shown as a key, but it stops "Nothing found".
  * A payload stored before checks existed has none: the result is empty and the page keeps its old wording.
  */
 export function checkLines(
@@ -90,7 +91,11 @@ export function checkLines(
   const lines: CheckLine[] = [];
   for (const check of checks ?? []) {
     const text = sentence(check.template_key);
-    if (text === undefined) continue;
+    if (text === undefined) {
+      // Words this page does not know (a newer server): nothing is shown, but the page must not call it clean.
+      lines.push({ text: "", tone: "unknown" });
+      continue;
+    }
     const line: CheckLine = { text, tone: checkTone(check.outcome) };
     const sides = [...check.sides]
       .sort((x, y) => x.record - y.record)
@@ -175,6 +180,7 @@ export function ReasonList({ support, against, checks = [] }: ReasonListProps) {
   const forId = useId();
   const againstId = useId();
   const allClear = checks.every((check) => check.tone === "clear");
+  const shown = checks.filter((check) => check.text !== "");
   return (
     <>
       <section className="tx-section" aria-labelledby={forId}>
@@ -192,7 +198,7 @@ export function ReasonList({ support, against, checks = [] }: ReasonListProps) {
         ) : allClear ? (
           <p className="tx-body">{t("reasons.noneAgainst")}</p>
         ) : null}
-        {checks.length > 0 ? <CheckItems checks={checks} /> : null}
+        {shown.length > 0 ? <CheckItems checks={shown} /> : null}
       </section>
     </>
   );
