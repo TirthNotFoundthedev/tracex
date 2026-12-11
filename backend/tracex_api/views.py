@@ -586,8 +586,11 @@ def explanation_payload(ctx: Ctx, f: LinkFacts) -> dict[str, Any]:
 # viewer who cannot see that record's case (a grant holder, D43), such a check is left out unless
 # its outcome is already shown by an item or a failed gate the viewer receives anyway.
 SIDE_DEPENDENT_CHECKS = frozenset(
-    {"OWNER_NAMES", "BANK", "DOB", "AGE", "GENDER", "RELATIVE_NAME", "LEGIBLE"}
+    {"OWNER_NAMES", "NAMES", "BANK", "DOB", "AGE", "GENDER", "RELATIVE_NAME", "LEGIBLE"}
 )
+# NAMES is never shown elsewhere, so a restricted viewer gets `could not compare` in its place:
+# alike and different look the same to them, and the page never reads as a clean bill (D115).
+HIDDEN_AS_NO_DATA = frozenset({"NAMES"})
 SHOWN_ELSEWHERE = frozenset({"FOUND", "AGREE"})
 
 
@@ -609,6 +612,17 @@ def visible_checks(
     out = []
     for check in checks:
         depends = check["check"] in SIDE_DEPENDENT_CHECKS
+        if not all(seen) and check["check"] in HIDDEN_AS_NO_DATA:
+            code = check["check"]
+            out.append(
+                {
+                    "check": code,
+                    "outcome": "NO_DATA",
+                    "template_key": f"match.check.{code.lower()}.no_data",
+                    "sides": [],
+                }
+            )
+            continue
         if not all(seen) and depends and check["outcome"] not in SHOWN_ELSEWHERE:
             continue
         sides = [side for side in check.get("sides", []) if seen[int(side["record"])]]

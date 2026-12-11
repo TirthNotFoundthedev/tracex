@@ -40,6 +40,7 @@ from tracex_engine.matching.owners import (
     party_names,
 )
 from tracex_engine.normalize.facts import parse_age, parse_iso_date
+from tracex_engine.normalize.names import HONORIFICS
 from tracex_engine.normalize.similarity import name_similarity, name_tokens
 from tracex_engine.scoring import Breakdown, FailedGate
 from tracex_engine.scoring.ruleset import IDENTIFIER_TYPES
@@ -104,22 +105,62 @@ def owner_names_check(ctx: Context, a: Entity, b: Entity) -> dict[str, Any]:
     return _check("OWNER_NAMES", outcome, sides)
 
 
+# Words that are a title, not part of a name, for the NAMES check only (the shared normaliser drops
+# fewer; `mohd` and `md` are real first names and are not here). Includes the romanised Devanagari
+# spellings (`डॉ` -> `do`, `डॉक्टर` -> `doktar`, `स्वर्गीय` -> `svargiy`).
+NAME_TITLES = HONORIFICS | frozenset(
+    {
+        "dr",
+        "do",
+        "doktar",
+        "mrs",
+        "ms",
+        "miss",
+        "prof",
+        "adv",
+        "late",
+        "sri",
+        "shree",
+        "svargiy",
+        "swargiy",
+        "nan",
+    }
+)
+
+
+def _real_words(name: str) -> list[str]:
+    """The words of a normalized name that are a name: no title, no single letter (`r kumar`)."""
+    return [w for w in name_tokens(name) if w not in NAME_TITLES and len(w) > 1]
+
+
+def _subset_needs_surname(x: list[str], y: list[str]) -> bool:
+    """True when one name is a proper token subset of the other but lacks the other's last word
+    (`anil kumar` inside `anil kumar singh`): a shared first name and middle name is not enough."""
+    short, long = (x, y) if len(x) < len(y) else (y, x)
+    return set(short) < set(long) and long[-1] not in short
+
+
 def names_check(ctx: Context, a: Entity, b: Entity) -> dict[str, Any]:
-    """Do the two people's names, with every alias, agree? Shown, not counted (D115)."""
-    names_a = {n for n in ctx.corpus.names(a.entity_id) if not is_placeholder(n)}
-    names_b = {n for n in ctx.corpus.names(b.entity_id) if not is_placeholder(n)}
-    present = (bool(names_a), bool(names_b))
+    """Do the two people's names, with every alias, agree? Shown, not counted (D115).
+
+    Only real name words count (no title, no initial). AGREE needs two or more on both sides of
+    the compared pair, and a name inside a longer one must hold the longer one's last word."""
+    words_a = {n: _real_words(n) for n in ctx.corpus.names(a.entity_id) if not is_placeholder(n)}
+    words_b = {n: _real_words(n) for n in ctx.corpus.names(b.entity_id) if not is_placeholder(n)}
+    known_a = [w for w in words_a.values() if w]
+    known_b = [w for w in words_b.values() if w]
+    present = (bool(known_a), bool(known_b))
     if not all(present):
         return _check("NAMES", NO_DATA, _missing(present))
     near = Decimal(0)
     full = Decimal(0)
-    for x in names_a:
-        for y in names_b:
-            sim = name_similarity(x, y).name_sim
+    for x in known_a:
+        for y in known_b:
+            sim = name_similarity(" ".join(x), " ".join(y)).name_sim
             near = max(near, sim)
             # A one-word name inside a full name scores 1.00 (`kumar` / `anil kumar`), and a bare
             # surname is common: such a pair, even an identical one, can never be AGREE.
-            if len(name_tokens(x)) > 1 and len(name_tokens(y)) > 1:
+            if len(x) > 1 and len(y) > 1 and not _subset_needs_surname(x, y):
                 full = max(full, sim)
     if full >= PERSON_AGREE_MIN:
         return _check("NAMES", AGREE)
