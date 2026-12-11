@@ -278,7 +278,9 @@ def test_person_pairs_list_the_fact_checks_and_what_could_not_be_checked() -> No
     assert outcomes["GENDER"][0] == "NO_DATA"
     assert outcomes["TRAP_IDENTIFIER"] == ("NONE", [])
     assert outcomes["CLUSTER"] == ("NONE", [])
+    assert outcomes["NAMES"][0] == "AGREE"
     assert set(outcomes) == {
+        "NAMES",
         "DOB",
         "AGE",
         "GENDER",

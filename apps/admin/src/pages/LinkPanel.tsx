@@ -429,7 +429,7 @@ export function LinkPanel({ api, lang, linkId, position, onBack, onOpen }: LinkP
             </p>
           ))
         : null}
-      <ReasonList support={content.support} against={content.against} />
+      <ReasonList support={content.support} against={content.against} checks={content.checks} />
       {content.sources.length > 0 ? <EvidenceSource sources={content.sources} /> : null}
       <MoreDetail defaultOpen>
         <p className="admin-body">{t("queue.more.score", lang, { score: explanation.score })}</p>

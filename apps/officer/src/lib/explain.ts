@@ -1,5 +1,5 @@
 import { en as sharedEn, format, tShared, type Language, type SharedMessageKey } from "@tracex/ui";
-import type { Reason, Source } from "@tracex/ui";
+import { checkLines, type CheckLine, type Reason, type Source } from "@tracex/ui";
 
 import type { components } from "../api/schema";
 import { formatDate } from "./format";
@@ -52,6 +52,7 @@ export interface PanelContent {
   support: Reason[];
   against: Reason[];
   gates: string[];
+  checks: CheckLine[];
   sources: Source[];
 }
 
@@ -133,6 +134,7 @@ export function panelContent(
     ),
     against: defined(explanation.against.map((item) => toReason(item as Template))),
     gates: [...new Set(gates)],
+    checks: checkLines(explanation.checks, (key) => renderTemplate(key, {}, lang), titleCase),
     sources,
   };
 }

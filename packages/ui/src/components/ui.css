@@ -747,8 +747,18 @@
   color: var(--color-strong-edge);
 }
 
-.tx-reason[data-kind="against"] .tx-icon {
+.tx-reason[data-kind="against"] .tx-icon,
+.tx-reason[data-kind="check-differs"] .tx-icon,
+.tx-reason[data-kind="check-unknown"] .tx-icon {
   color: var(--color-check-edge);
+}
+
+.tx-reason[data-kind="check-neutral"] .tx-icon {
+  color: var(--color-ink-2);
+}
+
+.tx-reason[data-kind="check-clear"] .tx-icon {
+  color: var(--color-strong-edge);
 }
 
 .tx-reason__body {
@@ -756,6 +766,7 @@
   flex-direction: column;
   gap: var(--space-1);
   min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 
 .tx-source {
