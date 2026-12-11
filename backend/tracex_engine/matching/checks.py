@@ -8,6 +8,7 @@ shows a bare "nothing found".
     OWNER_NAMES      AGREE / DIFFER / CONFLICT /      PHONE, ACCOUNT, VEHICLE
                      NO_DATA                          (identical values only)
     BANK             FOUND / NONE / NO_DATA           ACCOUNT
+    NAMES            AGREE / DIFFER / NO_DATA         PERSON
     DOB              FOUND / NONE / NO_DATA           PERSON
     AGE              FOUND / NONE / NO_DATA           PERSON
     GENDER           FOUND / NONE / NO_DATA           PERSON
@@ -16,18 +17,21 @@ shows a bare "nothing found".
     LEGIBLE          FOUND / NONE                     every type
     CLUSTER          FOUND / NONE                     every type
 
-A check never changes the score: OWNER_NAMES DIFFER is shown, not counted (name difference
-alone is never opposing evidence, spec section 3.2). Facts about one record sit in `sides`
-(`record` 0 = entity_a, 1 = entity_b) so the API can drop a side the viewer may not see (D43);
-every side source is a line of that record's own case. TRAP_IDENTIFIER never says which other
-cases raised a flag.
+A check never changes the score: OWNER_NAMES and NAMES DIFFER are shown, not counted (name
+difference alone is never opposing evidence, spec section 3.2, D115). Facts about one record sit
+in `sides` (`record` 0 = entity_a, 1 = entity_b) so the API can drop a side the viewer may not
+see (D43); every side source is a line of that record's own case. TRAP_IDENTIFIER never says
+which other cases raised a flag.
 """
 
+from decimal import Decimal
 from typing import Any
 
 from tracex_engine.graph import Entity, EntityType
 from tracex_engine.matching.evidence import Context
 from tracex_engine.matching.explanation import source_json
+from tracex_engine.matching.flags import best_name_sim
+from tracex_engine.matching.names import is_placeholder
 from tracex_engine.matching.owners import (
     names_agree_somewhere,
     owner_match,
@@ -35,6 +39,7 @@ from tracex_engine.matching.owners import (
     party_names,
 )
 from tracex_engine.normalize.facts import parse_age, parse_iso_date
+from tracex_engine.normalize.similarity import name_similarity
 from tracex_engine.scoring import Breakdown, FailedGate
 from tracex_engine.scoring.ruleset import IDENTIFIER_TYPES
 
@@ -42,6 +47,11 @@ FOUND, NONE, AGREE, DIFFER, NO_DATA = "FOUND", "NONE", "AGREE", "DIFFER", "NO_DA
 # Names agree, but other facts about the people (DOB, gender, age) clearly disagree.
 CONFLICT = "CONFLICT"
 UNKNOWN_RELATION = "relative"
+# NAMES says DIFFER only when no name or alias of one person is near any name or alias of the
+# other: `name_sim` under 0.50 for every pair. Spelled alike (the owner test, 0.80) or merely
+# sounding alike or sharing a common token is not "differ".
+NAMES_AGREE_MIN = Decimal("0.80")
+NAMES_DIFFER_BELOW = Decimal("0.50")
 
 Side = dict[str, Any]
 
@@ -92,6 +102,22 @@ def owner_names_check(ctx: Context, a: Entity, b: Entity) -> dict[str, Any]:
     return _check("OWNER_NAMES", outcome, sides)
 
 
+def names_check(ctx: Context, a: Entity, b: Entity) -> dict[str, Any]:
+    """Do the two people's names, with every alias, agree? Shown, not counted (D115)."""
+    names_a = {n for n in ctx.corpus.names(a.entity_id) if not is_placeholder(n)}
+    names_b = {n for n in ctx.corpus.names(b.entity_id) if not is_placeholder(n)}
+    present = (bool(names_a), bool(names_b))
+    if not all(present):
+        return _check("NAMES", NO_DATA, _missing(present))
+    near = max(name_similarity(x, y).name_sim for x in names_a for y in names_b)
+    if (
+        best_name_sim(names_a, names_b, ctx.frequent) >= NAMES_AGREE_MIN
+        or near >= NAMES_DIFFER_BELOW
+    ):
+        return _check("NAMES", AGREE)
+    return _check("NAMES", DIFFER)
+
+
 def _has(ctx: Context, entity: Entity, key: str) -> bool:
     return bool(ctx.corpus.attribute(entity.entity_id, key))
 
@@ -135,6 +161,7 @@ def checks_json(
             out.append(_fact_check("BANK", "ACCT_BANK_CONFLICT" in kinds, banks))
     else:
         if a.type is EntityType.PERSON:
+            out.append(names_check(ctx, a, b))
             out.append(
                 _fact_check(
                     "DOB",

@@ -1,6 +1,8 @@
-import { expect, test } from "vitest";
+import { tShared } from "@tracex/ui";
+import { describe, expect, test } from "vitest";
 
-import { renderTemplate } from "./explain";
+import type { components } from "./api/schema";
+import { panelContent, renderTemplate } from "./explain";
 
 const params = {
   value: "9000014471",
@@ -28,4 +30,65 @@ test("a sentence without case numbers is not changed", () => {
     "en",
   );
   expect(text).toContain("90000 14471");
+});
+
+describe("the checks of an explanation become lines on the page (T-020, D115)", () => {
+  const withChecks = (checks?: unknown) =>
+    ({
+      records: [],
+      gates: { passed: true, failed: [] },
+      support: [],
+      against: [],
+      ...(checks === undefined ? {} : { checks }),
+    }) as unknown as components["schemas"]["Explanation"];
+  const names = (outcome: string, values: string[][] = []) => ({
+    check: "NAMES",
+    outcome,
+    template_key: `match.check.names.${outcome.toLowerCase()}`,
+    sides: values.map((v, record) => ({ record, values: v, sources: [] })),
+  });
+
+  test.each(["en", "hi"] as const)(
+    "a names check that differs is a line in the words of the shared catalog (%s)",
+    (lang) => {
+      const { checks } = panelContent(withChecks([names("DIFFER")]), lang, {}, "paper");
+      expect(checks).toEqual([
+        { text: tShared("match.check.names.differ", lang), tone: "differs" },
+      ]);
+    },
+  );
+
+  test("outcomes AGREE, DIFFER and NO_DATA give the tones clear, differs and unknown", () => {
+    const { checks } = panelContent(
+      withChecks([names("AGREE"), names("DIFFER"), names("NO_DATA")]),
+      "en",
+      {},
+      "paper",
+    );
+    expect(checks.map((c) => c.tone)).toEqual(["clear", "differs", "unknown"]);
+  });
+
+  test("the names a check lists are written with capitals, one side after the other", () => {
+    const { checks } = panelContent(
+      withChecks([names("DIFFER", [["vikram chauhan"], ["kamla devi"]])]),
+      "en",
+      {},
+      "paper",
+    );
+    expect(checks[0]?.detail).toBe("Vikram Chauhan / Kamla Devi");
+  });
+
+  test("an explanation stored before the checks existed still builds, with no check lines", () => {
+    expect(panelContent(withChecks(), "en", {}, "paper").checks).toEqual([]);
+  });
+
+  test("a check the catalog has no words for is left out, not shown as a key", () => {
+    const unknown = {
+      check: "NEW",
+      outcome: "FOUND",
+      template_key: "match.check.new.found",
+      sides: [],
+    };
+    expect(panelContent(withChecks([unknown]), "en", {}, "paper").checks).toEqual([]);
+  });
 });

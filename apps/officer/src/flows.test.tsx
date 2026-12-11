@@ -1860,18 +1860,53 @@ describe("T-004 and T-011: what the link detail says about the checks and the un
     });
   }
 
-  // REAL GAP (T-004): WhyLinked never reads explanation.checks.
-  test.fails(
-    "T-004: every check the engine ran is written on the page, from the shared words",
-    async () => {
-      await open();
-      for (const key of ["match.check.owner_names.differ", "match.check.legible.found"] as const) {
-        expect(pageText()).toContain(tShared(key, "en"));
-      }
-      expect(pageText()).toContain("Ravi Kumar");
-      expect(pageText()).toContain("Sunita Devi");
-    },
-  );
+  test("T-004: every check the engine ran is written on the page, from the shared words", async () => {
+    await open();
+    for (const key of ["match.check.owner_names.differ", "match.check.legible.found"] as const) {
+      expect(pageText()).toContain(tShared(key, "en"));
+    }
+    expect(pageText()).toContain("Ravi Kumar");
+    expect(pageText()).toContain("Sunita Devi");
+  });
+
+  const person = (outcome: string) => ({
+    ...withChecks,
+    gates: { passed: true, failed: [] },
+    checks: [
+      {
+        check: "NAMES",
+        outcome,
+        template_key: `match.check.names.${outcome.toLowerCase()}`,
+        sides:
+          outcome === "NO_DATA"
+            ? [{ record: 1, values: [], sources: [] }]
+            : [
+                { record: 0, values: ["vikram chauhan"], sources: [] },
+                { record: 1, values: ["kamla devi"], sources: [] },
+              ],
+      },
+    ],
+  });
+
+  test("T-020: two people with different names are not told 'Nothing found against this link'", async () => {
+    await openLink({
+      ...baseTable("INVESTIGATOR", entityDetail([linkSummary("SUGGESTED")])),
+      "GET /links/L-1": ok(linkDetail("SUGGESTED", ["CONFIRM"])),
+      "GET /links/L-1/explanation": ok(person("DIFFER")),
+    });
+    expect(pageText()).toContain(tShared("match.check.names.differ", "en"));
+    expect(pageText()).not.toContain("Nothing found against this link.");
+  });
+
+  test("T-020: a names check that could not be made is not told 'Nothing found against this link'", async () => {
+    await openLink({
+      ...baseTable("INVESTIGATOR", entityDetail([linkSummary("SUGGESTED")])),
+      "GET /links/L-1": ok(linkDetail("SUGGESTED", ["CONFIRM"])),
+      "GET /links/L-1/explanation": ok(person("NO_DATA")),
+    });
+    expect(pageText()).toContain(tShared("match.check.names.no_data", "en"));
+    expect(pageText()).not.toContain("Nothing found against this link.");
+  });
 
   // REAL GAP (T-011): the gate line stands alone; the record indices in G5 are not read.
   test.fails(

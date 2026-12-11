@@ -28,6 +28,7 @@ export const hi: Record<keyof typeof en, string> = {
   "reasons.for": "हमें ऐसा क्यों लगता है",
   "reasons.against": "यह गलत क्यों हो सकता है",
   "reasons.noneAgainst": "इस लिंक के खिलाफ़ कुछ नहीं मिला।",
+  "reasons.checks": "हमने क्या जाँचा:",
   "reasons.supportSr": "लिंक के पक्ष में:",
   "reasons.againstSr": "लिंक के विरुद्ध:",
 
@@ -163,6 +164,11 @@ export const hi: Record<keyof typeof en, string> = {
     "हर केस में इस नंबर से जुड़े नाम जाँचे: नाम मेल खाते हैं, पर इन लोगों की दूसरी जानकारी मेल नहीं खाती।",
   "match.check.owner_names.no_data":
     "नाम नहीं मिलाए जा सके: एक या दोनों केस में इस नंबर से कोई नाम नहीं जुड़ा है।",
+  "match.check.names.agree": "दोनों लोगों के नाम जाँचे: वे मिलते-जुलते हैं।",
+  "match.check.names.differ":
+    "दोनों लोगों के नाम जाँचे: नाम अलग हैं। कोई व्यक्ति दूसरा नाम भी इस्तेमाल कर सकता है।",
+  "match.check.names.no_data":
+    "नाम नहीं मिलाए जा सके: एक या दोनों लोगों का कोई काम का नाम नहीं है।",
   "match.check.bank.found": "बैंक जाँचा: बैंक अलग हैं।",
   "match.check.bank.none": "बैंक जाँचा: दोनों केस में एक ही बैंक है।",
   "match.check.bank.no_data": "बैंक नहीं जाँचा जा सका: एक या दोनों केस में यह लिखा नहीं है।",

@@ -282,7 +282,11 @@ export function WhyLinked({ linkId, from }: { linkId: string; from: string | und
                   {line}
                 </p>
               ))}
-              <ReasonList support={content.support} against={content.against} />
+              <ReasonList
+                support={content.support}
+                against={content.against}
+                checks={content.checks}
+              />
               {content.sources.length > 0 ? (
                 <>
                   <EvidenceSource sources={content.sources} />

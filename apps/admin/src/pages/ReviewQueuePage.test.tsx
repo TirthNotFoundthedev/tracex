@@ -1625,6 +1625,7 @@ test("Hindi Open names are unique and end with the Hindi word (T-018)", async ()
 // ---- T-004 and T-011 (S5 day 2) ------------------------------------------------------------
 // Tests marked `test.fails` guard a panel that does not yet show what the ticket asked for. They
 // pass while the gap is open; when the panel is fixed they fail, and the fix makes them plain `test`.
+// T-004 is fixed (T-020, D115): the panel writes the checks.
 
 const checksExplanation = () =>
   explanation({
@@ -1664,17 +1665,41 @@ async function openChecksPanel(lang: "en" | "hi") {
 const bodyText = () => document.body.textContent ?? "";
 
 describe.each(["en", "hi"] as const)("T-004 and T-011 in the admin link panel (%s)", (lang) => {
-  // REAL GAP (T-004): the panel never reads explanation.checks.
-  test.fails(
-    "T-004: every check that ran is written in the panel, with the names it found",
-    async () => {
-      await openChecksPanel(lang);
-      expect(bodyText()).toContain(tShared("match.check.owner_names.differ", lang));
-      expect(bodyText()).toContain(tShared("match.check.legible.found", lang));
-      expect(bodyText()).toContain("Ravi Kumar");
-      expect(bodyText()).toContain("Sunita Devi");
-    },
-  );
+  test("T-004: every check that ran is written in the panel, with the names it found", async () => {
+    await openChecksPanel(lang);
+    expect(bodyText()).toContain(tShared("match.check.owner_names.differ", lang));
+    expect(bodyText()).toContain(tShared("match.check.legible.found", lang));
+    expect(bodyText()).toContain("Ravi Kumar");
+    expect(bodyText()).toContain("Sunita Devi");
+  });
+
+  test("T-020: a names check that differs is written and 'Nothing found' is not said", async () => {
+    open(
+      {
+        ...queue({ SUGGESTED: [item()] }),
+        [`GET /links/${LINK}`]: json(200, detail()),
+        [`GET /links/${LINK}/explanation`]: json(
+          200,
+          explanation({
+            checks: [
+              {
+                check: "NAMES",
+                outcome: "DIFFER",
+                template_key: "match.check.names.differ",
+                sides: [],
+              },
+            ],
+          }),
+        ),
+      },
+      lang,
+    );
+    await screen.findAllByText("24/118");
+    fireEvent.click(screen.getAllByRole("button", { name: /^Open|खोलें$/ })[0] as HTMLElement);
+    await screen.findByRole("button", { name: /More detail|और जानकारी/ });
+    expect(bodyText()).toContain(tShared("match.check.names.differ", lang));
+    expect(bodyText()).not.toContain(tShared("reasons.noneAgainst", lang));
+  });
 
   // REAL GAP (T-011): G5 records [1] is not read; the gate line names no record.
   test.fails(
