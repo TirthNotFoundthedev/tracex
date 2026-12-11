@@ -8,7 +8,8 @@ shows a bare "nothing found".
     OWNER_NAMES      AGREE / DIFFER / CONFLICT /      PHONE, ACCOUNT, VEHICLE
                      NO_DATA                          (identical values only)
     BANK             FOUND / NONE / NO_DATA           ACCOUNT
-    NAMES            AGREE / DIFFER / NO_DATA         PERSON
+    NAMES            AGREE / PARTIAL / DIFFER /       PERSON
+                     NO_DATA
     DOB              FOUND / NONE / NO_DATA           PERSON
     AGE              FOUND / NONE / NO_DATA           PERSON
     GENDER           FOUND / NONE / NO_DATA           PERSON
@@ -30,9 +31,9 @@ from typing import Any
 from tracex_engine.graph import Entity, EntityType
 from tracex_engine.matching.evidence import Context
 from tracex_engine.matching.explanation import source_json
-from tracex_engine.matching.flags import best_name_sim
 from tracex_engine.matching.names import is_placeholder
 from tracex_engine.matching.owners import (
+    PERSON_AGREE_MIN,
     names_agree_somewhere,
     owner_match,
     owner_ties,
@@ -47,10 +48,10 @@ FOUND, NONE, AGREE, DIFFER, NO_DATA = "FOUND", "NONE", "AGREE", "DIFFER", "NO_DA
 # Names agree, but other facts about the people (DOB, gender, age) clearly disagree.
 CONFLICT = "CONFLICT"
 UNKNOWN_RELATION = "relative"
-# NAMES says DIFFER only when no name or alias of one person is near any name or alias of the
-# other: `name_sim` under 0.50 for every pair. Spelled alike (the owner test, 0.80) or merely
-# sounding alike or sharing a common token is not "differ".
-NAMES_AGREE_MIN = Decimal("0.80")
+# NAMES has three bands on the best `name_sim` over every name and alias of both people:
+# AGREE at the owner-name threshold (PERSON_AGREE_MIN, 0.80) or more; DIFFER under 0.50 (nothing
+# shared); PARTIAL between (a surname or common word shared, `ramesh yadav` / `suresh yadav`).
+PARTIAL = "PARTIAL"
 NAMES_DIFFER_BELOW = Decimal("0.50")
 
 Side = dict[str, Any]
@@ -110,12 +111,9 @@ def names_check(ctx: Context, a: Entity, b: Entity) -> dict[str, Any]:
     if not all(present):
         return _check("NAMES", NO_DATA, _missing(present))
     near = max(name_similarity(x, y).name_sim for x in names_a for y in names_b)
-    if (
-        best_name_sim(names_a, names_b, ctx.frequent) >= NAMES_AGREE_MIN
-        or near >= NAMES_DIFFER_BELOW
-    ):
+    if near >= PERSON_AGREE_MIN:
         return _check("NAMES", AGREE)
-    return _check("NAMES", DIFFER)
+    return _check("NAMES", PARTIAL if near >= NAMES_DIFFER_BELOW else DIFFER)
 
 
 def _has(ctx: Context, entity: Entity, key: str) -> bool:

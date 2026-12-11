@@ -2412,10 +2412,10 @@ export interface components {
         | "LEGIBLE"
         | "CLUSTER";
       /**
-       * @description FOUND: something was found (an item or failed gate says what). NONE: looked, nothing found. AGREE / DIFFER: owner names (OWNER_NAMES) or the names of the two people (NAMES, person links only); DIFFER never lowers the score. CONFLICT: owner names agree but other facts about those people (DOB, gender, age) clearly disagree. NO_DATA: one or both records do not state the fact.
+       * @description FOUND: something was found (an item or failed gate says what). NONE: looked, nothing found. AGREE / DIFFER: owner names (OWNER_NAMES) or the names of the two people (NAMES, person links only); DIFFER never lowers the score. PARTIAL (NAMES only): the names share part of a name, so they neither agree nor clearly differ. CONFLICT: owner names agree but other facts about those people (DOB, gender, age) clearly disagree. NO_DATA: one or both records do not state the fact.
        * @enum {unknown}
        */
-      outcome: "FOUND" | "NONE" | "AGREE" | "DIFFER" | "CONFLICT" | "NO_DATA";
+      outcome: "FOUND" | "NONE" | "AGREE" | "PARTIAL" | "DIFFER" | "CONFLICT" | "NO_DATA";
       /** @description match.check.<check>.<outcome>, lower case. */
       template_key: string;
       sides: components["schemas"]["check_side"][];
@@ -2900,10 +2900,10 @@ export interface components {
             | "LEGIBLE"
             | "CLUSTER";
           /**
-           * @description FOUND: something was found (an item or failed gate says what). NONE: looked, nothing found. AGREE / DIFFER: owner names (OWNER_NAMES) or the names of the two people (NAMES, person links only); DIFFER never lowers the score. CONFLICT: owner names agree but other facts about those people (DOB, gender, age) clearly disagree. NO_DATA: one or both records do not state the fact.
+           * @description FOUND: something was found (an item or failed gate says what). NONE: looked, nothing found. AGREE / DIFFER: owner names (OWNER_NAMES) or the names of the two people (NAMES, person links only); DIFFER never lowers the score. PARTIAL (NAMES only): the names share part of a name, so they neither agree nor clearly differ. CONFLICT: owner names agree but other facts about those people (DOB, gender, age) clearly disagree. NO_DATA: one or both records do not state the fact.
            * @enum {unknown}
            */
-          outcome: "FOUND" | "NONE" | "AGREE" | "DIFFER" | "CONFLICT" | "NO_DATA";
+          outcome: "FOUND" | "NONE" | "AGREE" | "PARTIAL" | "DIFFER" | "CONFLICT" | "NO_DATA";
           /** @description match.check.<check>.<outcome>, lower case. */
           template_key: string;
           sides: components["schemas"]["check_side"][];

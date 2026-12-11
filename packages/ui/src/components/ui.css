@@ -753,6 +753,10 @@
   color: var(--color-check-edge);
 }
 
+.tx-reason[data-kind="check-neutral"] .tx-icon {
+  color: var(--color-ink-2);
+}
+
 .tx-reason[data-kind="check-clear"] .tx-icon {
   color: var(--color-strong-edge);
 }

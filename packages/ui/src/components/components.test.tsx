@@ -405,15 +405,15 @@ describe("explanation", () => {
       expect(screen.getByText(en["reasons.noneAgainst"])).toBeTruthy();
     });
 
-    test("a check detail (the names) is shown next to its sentence", () => {
+    test("a check detail (the owner names) is shown next to its sentence", () => {
       ui(
         <ReasonList
           support={[]}
           against={[]}
-          checks={[{ ...differ, detail: "Vikram Chauhan / Kamla Devi" }]}
+          checks={[{ ...differ, detail: "Ravi Kumar / Sunita Devi" }]}
         />,
       );
-      expect(screen.getByText("Vikram Chauhan / Kamla Devi")).toBeTruthy();
+      expect(screen.getByText("Ravi Kumar / Sunita Devi")).toBeTruthy();
     });
 
     test("Hindi: a check that differs hides the Hindi 'nothing found' line", () => {
@@ -422,8 +422,32 @@ describe("explanation", () => {
       expect(screen.getByText(hi["reasons.checks"])).toBeTruthy();
     });
 
-    test("the shared words have the three NAMES outcomes in both languages", () => {
-      for (const outcome of ["agree", "differ", "no_data"]) {
+    test("a neutral check has the info icon, never the green tick, and no 'Nothing found'", () => {
+      const { container } = ui(
+        <ReasonList
+          support={[]}
+          against={[]}
+          checks={[{ text: "Checked the names: they share part of a name.", tone: "neutral" }]}
+        />,
+      );
+      const icon = container.querySelector('[data-kind="check-neutral"] svg');
+      expect(icon?.classList.contains("lucide-info")).toBe(true);
+      expect(icon?.classList.contains("lucide-check")).toBe(false);
+      expect(screen.queryByText(en["reasons.noneAgainst"])).toBeNull();
+    });
+
+    test("a clear check keeps the tick and a check that differs keeps the warning", () => {
+      const { container } = ui(<ReasonList support={[]} against={[]} checks={[agree, differ]} />);
+      expect(
+        container
+          .querySelector('[data-kind="check-clear"] svg')
+          ?.classList.contains("lucide-check"),
+      ).toBe(true);
+      expect(container.querySelector('[data-kind="check-differs"] svg')).not.toBeNull();
+    });
+
+    test("the shared words have the four NAMES outcomes in both languages", () => {
+      for (const outcome of ["agree", "partial", "differ", "no_data"]) {
         expect(en[`match.check.names.${outcome}` as keyof typeof en]).toBeTruthy();
         expect(hi[`match.check.names.${outcome}` as keyof typeof hi]).toBeTruthy();
       }
@@ -431,6 +455,7 @@ describe("explanation", () => {
 
     test("checkTone: only a clear outcome counts as clear", () => {
       expect(["AGREE", "NONE"].map(checkTone)).toEqual(["clear", "clear"]);
+      expect(checkTone("PARTIAL")).toBe("neutral");
       expect(["DIFFER", "CONFLICT", "FOUND"].map(checkTone)).toEqual([
         "differs",
         "differs",

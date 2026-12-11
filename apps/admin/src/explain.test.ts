@@ -58,23 +58,27 @@ describe("the checks of an explanation become lines on the page (T-020, D115)", 
     },
   );
 
-  test("outcomes AGREE, DIFFER and NO_DATA give the tones clear, differs and unknown", () => {
+  test("outcomes AGREE, PARTIAL, DIFFER and NO_DATA give the tones clear, neutral, differs and unknown", () => {
     const { checks } = panelContent(
-      withChecks([names("AGREE"), names("DIFFER"), names("NO_DATA")]),
+      withChecks([names("AGREE"), names("PARTIAL"), names("DIFFER"), names("NO_DATA")]),
       "en",
       {},
       "paper",
     );
-    expect(checks.map((c) => c.tone)).toEqual(["clear", "differs", "unknown"]);
+    expect(checks.map((c) => c.tone)).toEqual(["clear", "neutral", "differs", "unknown"]);
   });
 
-  test("the names a check lists are written with capitals, one side after the other", () => {
-    const { checks } = panelContent(
-      withChecks([names("DIFFER", [["vikram chauhan"], ["kamla devi"]])]),
-      "en",
-      {},
-      "paper",
-    );
+  test("the names an owner check lists are written with capitals, one side after the other", () => {
+    const owner = {
+      check: "OWNER_NAMES",
+      outcome: "DIFFER",
+      template_key: "match.check.owner_names.differ",
+      sides: [
+        { record: 1, values: ["kamla devi"], sources: [] },
+        { record: 0, values: ["vikram chauhan"], sources: [] },
+      ],
+    };
+    const { checks } = panelContent(withChecks([owner]), "en", {}, "paper");
     expect(checks[0]?.detail).toBe("Vikram Chauhan / Kamla Devi");
   });
 

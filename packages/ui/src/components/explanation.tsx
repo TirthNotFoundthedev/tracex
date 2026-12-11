@@ -47,8 +47,11 @@ export interface Reason {
   source?: Source;
 }
 
-/** How a check came out: clear (agrees or nothing found), differs (something found) or unknown (could not check). */
-export type CheckTone = "clear" | "differs" | "unknown";
+/**
+ * How a check came out: clear (agrees or nothing found), neutral (partly alike, says nothing for or
+ * against), differs (something found) or unknown (could not check).
+ */
+export type CheckTone = "clear" | "neutral" | "differs" | "unknown";
 
 /** One check the engine ran, as a plain sentence. `detail` is what it looked at, for example both names. */
 export interface CheckLine {
@@ -58,11 +61,13 @@ export interface CheckLine {
 }
 
 const CLEAR_OUTCOMES = new Set(["AGREE", "NONE"]);
+const NEUTRAL_OUTCOMES = new Set(["PARTIAL"]);
 const DIFFERS_OUTCOMES = new Set(["DIFFER", "CONFLICT", "FOUND"]);
 
 /** An outcome the page does not know counts as unknown, so it never reads as "clean". */
 export function checkTone(outcome: string): CheckTone {
   if (CLEAR_OUTCOMES.has(outcome)) return "clear";
+  if (NEUTRAL_OUTCOMES.has(outcome)) return "neutral";
   return DIFFERS_OUTCOMES.has(outcome) ? "differs" : "unknown";
 }
 
@@ -129,6 +134,13 @@ function ReasonItems({ reasons, kind }: { reasons: Reason[]; kind: "support" | "
   );
 }
 
+const CHECK_ICON = {
+  clear: "confirm",
+  neutral: "info",
+  differs: "possible",
+  unknown: "possible",
+} as const;
+
 function CheckItems({ checks }: { checks: CheckLine[] }) {
   const { t } = useUi();
   return (
@@ -141,7 +153,7 @@ function CheckItems({ checks }: { checks: CheckLine[] }) {
             className="tx-reason"
             data-kind={`check-${check.tone}`}
           >
-            <Icon name={check.tone === "clear" ? "confirm" : "possible"} />
+            <Icon name={CHECK_ICON[check.tone]} />
             <span className="tx-reason__body">
               <span className="tx-reason__text">{check.text}</span>
               {check.detail ? <span className="tx-source">{check.detail}</span> : null}

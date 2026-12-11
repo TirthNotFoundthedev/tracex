@@ -167,6 +167,8 @@ export const en = {
   "match.check.owner_names.no_data":
     "Could not compare names: no name is tied to this number in one or both cases.",
   "match.check.names.agree": "Checked the names of the two people: they are alike.",
+  "match.check.names.partial":
+    "Checked the names of the two people: the names share part of a name.",
   "match.check.names.differ":
     "Checked the names of the two people: the names differ. A person can use another name.",
   "match.check.names.no_data": "Could not compare names: one or both people have no usable name.",

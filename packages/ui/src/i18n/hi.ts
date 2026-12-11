@@ -165,6 +165,7 @@ export const hi: Record<keyof typeof en, string> = {
   "match.check.owner_names.no_data":
     "नाम नहीं मिलाए जा सके: एक या दोनों केस में इस नंबर से कोई नाम नहीं जुड़ा है।",
   "match.check.names.agree": "दोनों लोगों के नाम जाँचे: वे मिलते-जुलते हैं।",
+  "match.check.names.partial": "दोनों लोगों के नाम जाँचे: नामों का कुछ हिस्सा एक जैसा है।",
   "match.check.names.differ":
     "दोनों लोगों के नाम जाँचे: नाम अलग हैं। कोई व्यक्ति दूसरा नाम भी इस्तेमाल कर सकता है।",
   "match.check.names.no_data":

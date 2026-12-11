@@ -1877,13 +1877,8 @@ describe("T-004 and T-011: what the link detail says about the checks and the un
         check: "NAMES",
         outcome,
         template_key: `match.check.names.${outcome.toLowerCase()}`,
-        sides:
-          outcome === "NO_DATA"
-            ? [{ record: 1, values: [], sources: [] }]
-            : [
-                { record: 0, values: ["vikram chauhan"], sources: [] },
-                { record: 1, values: ["kamla devi"], sources: [] },
-              ],
+        // The engine sends no names for AGREE, PARTIAL and DIFFER: the other person may be in a hidden case.
+        sides: outcome === "NO_DATA" ? [{ record: 1, values: [], sources: [] }] : [],
       },
     ],
   });
@@ -1896,6 +1891,17 @@ describe("T-004 and T-011: what the link detail says about the checks and the un
     });
     expect(pageText()).toContain(tShared("match.check.names.differ", "en"));
     expect(pageText()).not.toContain("Nothing found against this link.");
+  });
+
+  test("T-020: names that share part of a name are told in words, not as a match", async () => {
+    await openLink({
+      ...baseTable("INVESTIGATOR", entityDetail([linkSummary("SUGGESTED")])),
+      "GET /links/L-1": ok(linkDetail("SUGGESTED", ["CONFIRM"])),
+      "GET /links/L-1/explanation": ok(person("PARTIAL")),
+    });
+    expect(pageText()).toContain(tShared("match.check.names.partial", "en"));
+    expect(pageText()).not.toContain("Nothing found against this link.");
+    expect(pageText()).not.toContain(tShared("match.check.names.agree", "en"));
   });
 
   test("T-020: a names check that could not be made is not told 'Nothing found against this link'", async () => {
