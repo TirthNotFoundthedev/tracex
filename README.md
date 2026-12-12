@@ -22,8 +22,8 @@ Every link shows **why we think so**, **why it may be wrong**, and **exactly whe
 
 Built for every rank, including officers who are not comfortable with computers. It works in **English and Hindi**.
 
-| Where else does this person appear? | Why are these linked? |
-| --- | --- |
+| Where else does this person appear?                                                                                  | Why are these linked?                                                                                                                |
+| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | ![Also appears in: a strong match between two cases](docs/design/screenshots/p5-final/officer/O5-also-strong-en.png) | ![Please check this link: reasons for, reasons against, and sources](docs/design/screenshots/p5-final/officer/O6-link-detail-en.png) |
 
 The officer opens a case, picks a person or phone number, and sees every other case it appears in. One tap shows the reasons, and the officer can confirm the link or say they are not the same.
@@ -34,23 +34,23 @@ The officer opens a case, picks a person or phone number, and sees every other c
 
 ### Admin panel: for senior officers and system administrators
 
-| Review queue | Network graph |
-| --- | --- |
+| Review queue                                                                                                | Network graph                                                                                      |
+| ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | ![Review queue showing strong and possible matches](docs/design/screenshots/admin/A3-review-waiting-en.png) | ![Network of linked phone numbers](docs/design/screenshots/p5-final/admin/A8-graph-network-en.png) |
 
-| Audit log | Score thresholds |
-| --- | --- |
+| Audit log                                                   | Score thresholds                                                           |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------- |
 | ![Audit log](docs/design/screenshots/admin/A6-audit-en.png) | ![Thresholds settings](docs/design/screenshots/admin/A7-thresholds-en.png) |
 
 The admin panel is where cases are uploaded and matched, where possible links are reviewed, where access requests and users are managed, and where the network of links can be explored as a picture.
 
 ## How a link is scored
 
-| Band | Meaning | What happens |
-| --- | --- | --- |
-| **Strong match** | The evidence is clear. | Joined by the system, still open to review and undo. |
-| **Possible match** | Some evidence, not enough. | Waits in the review queue for an officer to check. |
-| **Low** | Weak or no evidence. | Not shown as a link. |
+| Band               | Meaning                    | What happens                                         |
+| ------------------ | -------------------------- | ---------------------------------------------------- |
+| **Strong match**   | The evidence is clear.     | Joined by the system, still open to review and undo. |
+| **Possible match** | Some evidence, not enough. | Waits in the review queue for an officer to check.   |
+| **Low**            | Weak or no evidence.       | Not shown as a link.                                 |
 
 Scores run from 0 to 100. The cut-off points are set by an administrator on the Thresholds screen.
 
@@ -63,16 +63,16 @@ Scores run from 0 to 100. The cut-off points are set by an administrator on the 
 
 ## How it is built
 
-| Part | Folder | Technology |
-| --- | --- | --- |
-| Matching engine and API | `backend/` | Python, FastAPI |
-| Officer app | `apps/officer/` | React, TypeScript, Vite |
-| Admin panel | `apps/admin/` | React, TypeScript, Vite, D3 (graph) |
-| Shared screens, colours and translations | `packages/ui/` | React, TypeScript |
-| Graph of cases and links | Neo4j | Cypher |
-| Users, decisions and audit log | PostgreSQL | |
-| Demo data generator | `data-kit/` | Python |
-| API contract | `contracts/` | OpenAPI |
+| Part                                     | Folder          | Technology                          |
+| ---------------------------------------- | --------------- | ----------------------------------- |
+| Matching engine and API                  | `backend/`      | Python, FastAPI                     |
+| Officer app                              | `apps/officer/` | React, TypeScript, Vite             |
+| Admin panel                              | `apps/admin/`   | React, TypeScript, Vite, D3 (graph) |
+| Shared screens, colours and translations | `packages/ui/`  | React, TypeScript                   |
+| Graph of cases and links                 | Neo4j           | Cypher                              |
+| Users, decisions and audit log           | PostgreSQL      |                                     |
+| Demo data generator                      | `data-kit/`     | Python                              |
+| API contract                             | `contracts/`    | OpenAPI                             |
 
 For the full design, read [docs/architecture.md](docs/architecture.md). The API contract is in [contracts/openapi.yaml](contracts/openapi.yaml).
 
