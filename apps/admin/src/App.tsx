@@ -66,7 +66,7 @@ export function App({ api: given, lang: initialLang = "en" }: AppProps) {
         />
       ) : (
         <>
-          <TopBar title={t("title", lang)} onLanguageChange={setLang} />
+          <TopBar brand={t("title", lang)} onLanguageChange={setLang} />
           <SignIn
             session={api.session}
             lang={lang}

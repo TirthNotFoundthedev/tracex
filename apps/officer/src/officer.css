@@ -1,7 +1,7 @@
 /* Officer screen layout. Tokens only: no colour, size or space is written as a raw value. */
 body {
   margin: 0;
-  background: var(--color-sunken);
+  background: var(--color-paper);
 }
 
 .officer-page {
@@ -10,9 +10,28 @@ body {
   gap: var(--space-5);
   max-inline-size: var(--page-width);
   margin-inline: auto;
-  padding: var(--space-5) var(--space-4);
-  background: var(--color-paper);
-  min-block-size: calc(100vh - var(--topbar-height));
+  padding: var(--space-5) var(--space-4) var(--space-8);
+}
+
+/* Sign in and set a password: short fields, so the column is as wide as the fields. */
+.officer-page--form {
+  max-inline-size: 30rem;
+}
+
+.officer-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.officer-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.officer-group .tx-icon {
+  color: var(--color-ink-2);
 }
 
 .officer-heading {
@@ -38,34 +57,44 @@ body {
   flex: 1 1 14rem;
 }
 
+/* One surface for the whole list; rows are told apart by a hairline, not by a box each. */
 .officer-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--tap-gap);
   margin: 0;
   padding: 0;
   list-style: none;
+  border: var(--border-1) solid var(--color-line-soft);
+  border-radius: var(--radius);
+}
+
+.officer-list > li + li {
+  border-block-start: var(--border-1) solid var(--color-line-soft);
+}
+
+.officer-list .tx-listrow {
+  border-radius: var(--radius);
 }
 
 .officer-facts {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
   margin: 0;
+  border-block-start: var(--border-1) solid var(--color-line-soft);
 }
 
 .officer-fact {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  display: grid;
+  grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  padding-block: var(--space-3);
+  border-block-end: var(--border-1) solid var(--color-line-soft);
 }
 
 .officer-fact dt {
-  font-weight: var(--weight-semibold);
+  color: var(--color-ink-2);
 }
 
-.officer-fact dt::after {
-  content: ":";
+@media (max-width: 40em) {
+  .officer-fact {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .officer-fact dd {
@@ -75,24 +104,46 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* One match: the strength is the head of the card, then the other case, then the button. */
 .officer-card {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: var(--border-2) solid var(--color-strong-edge);
+  gap: var(--space-4);
+  padding: 0 var(--space-4) var(--space-4);
+  border: var(--border-1) solid var(--color-strong-edge);
   border-radius: var(--radius);
   background: var(--color-paper);
+  overflow: hidden;
 }
 
 .officer-card[data-kind="possible"] {
-  border-style: dashed;
-  border-color: var(--color-check-edge);
+  border: var(--border-2) dashed var(--color-check-edge);
+}
+
+.officer-card > .tx-strength {
+  align-self: stretch;
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  max-inline-size: none;
+  margin-inline: calc(-1 * var(--space-4));
+  border: 0;
+}
+
+.officer-card > .tx-strength .tx-strength__bar {
+  inline-size: 6rem;
+}
+
+.officer-card__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
 }
 
 .officer-card__title {
   margin: 0;
+  font-size: var(--text-lg);
   font-weight: var(--weight-semibold);
 }
 

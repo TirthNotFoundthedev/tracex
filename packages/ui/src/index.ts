@@ -54,6 +54,7 @@ export {
   type Strength,
   type StrengthBadgeProps,
 } from "./components/strength";
+export { LinkPair, type LinkPairProps, type PairRecord } from "./components/LinkPair";
 export {
   EvidenceSource,
   MoreDetail,

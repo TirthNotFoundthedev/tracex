@@ -62,8 +62,10 @@ function CaseCard({
   return (
     <section className="officer-card" data-kind={strength}>
       <StrengthBadge strength={strength} />
-      <p className="officer-card__title">{line}</p>
-      {reason ? <p className="tx-body">{reason}</p> : null}
+      <div className="officer-card__text">
+        <p className="officer-card__title">{line}</p>
+        {reason ? <p className="tx-body">{reason}</p> : null}
+      </div>
       <Button
         variant={primary ? "primary" : "secondary"}
         onClick={() => nav.go(paths.link(link.link_id, entityId))}

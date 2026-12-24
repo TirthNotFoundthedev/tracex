@@ -3,12 +3,13 @@ import {
   Button,
   ConfirmStep,
   EvidenceSource,
+  LinkPair,
   Loading,
   Message,
   MoreDetail,
   ReasonList,
-  StrengthBadge,
   type ApiResult,
+  type IconName,
   strengthOf,
 } from "@tracex/ui";
 import { useCallback, useEffect, useState } from "react";
@@ -67,6 +68,14 @@ function blockedKey(detail: LinkDetail): MessageKey | undefined {
       return undefined;
   }
 }
+
+const ENTITY_ICON: Record<components["schemas"]["EntityType"], IconName> = {
+  PERSON: "person",
+  ORG: "org",
+  PHONE: "phone",
+  ACCOUNT: "bank",
+  VEHICLE: "vehicle",
+};
 
 const displayValue = (type: string, value: string) =>
   type === "PHONE" ? groupPhone(value) : value;
@@ -344,10 +353,9 @@ export function LinkPanel({ api, lang, linkId, position, onBack, onOpen }: LinkP
           ) : null}
         </Message>
       ) : null}
-      {!decided ? (
+      {!decided && reopening ? (
         <div className="admin-badges">
-          <StrengthBadge strength={strength} adminScore={detail.score} />
-          {reopening ? <Badge icon="pending">{t("queue.tag.reopened", lang)}</Badge> : null}
+          <Badge icon="pending">{t("queue.tag.reopened", lang)}</Badge>
         </div>
       ) : null}
       {reopening ? (
@@ -363,17 +371,16 @@ export function LinkPanel({ api, lang, linkId, position, onBack, onOpen }: LinkP
           <p className="admin-body">{t("queue.reopened.rerun", lang)}</p>
         </>
       ) : null}
-      <ul className="admin-plain">
-        {detail.ends.map((end) => (
-          <li key={end.entity.entity_id}>
-            <span className="admin-mono">
-              {displayValue(end.entity.type, end.entity.display_value)}
-            </span>
-            {", "}
-            {t("evidence.case", lang, { case: end.case.case_number })}
-          </li>
-        ))}
-      </ul>
+      <LinkPair
+        {...(decided ? {} : { strength, adminScore: detail.score })}
+        records={detail.ends.map((end) => ({
+          id: end.entity.entity_id,
+          icon: ENTITY_ICON[end.entity.type],
+          value: displayValue(end.entity.type, end.entity.display_value),
+          mono: end.entity.type !== "PERSON" && end.entity.type !== "ORG",
+          caseLine: t("evidence.case", lang, { case: end.case.case_number }),
+        }))}
+      />
       <div className="admin-actions">
         {canConfirm ? (
           <Button

@@ -365,6 +365,7 @@ function Gallery({
   return (
     <>
       <TopBar
+        brand="TraceX"
         title={c.title}
         onBack={noop}
         onLanguageChange={setLang}

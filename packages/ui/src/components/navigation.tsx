@@ -30,8 +30,10 @@ export function LanguageSwitch({ onChange }: LanguageSwitchProps) {
 }
 
 export interface TopBarProps {
-  /** One title per screen. */
-  title: string;
+  /** The product name beside the mark. */
+  brand: string;
+  /** Only for a page that has no title of its own in the content. */
+  title?: string;
   onBack?: () => void;
   onLanguageChange: (lang: Language) => void;
   /** Admin header: who is signed in and for which police area. */
@@ -40,8 +42,19 @@ export interface TopBarProps {
   onSignOut?: () => void;
 }
 
-/** Fixed 64px header: Back, title, language (DESIGN_RULES section 4). Never hidden. */
+/** Two records that share an edge: what the product looks for. */
+function Mark() {
+  return (
+    <svg className="tx-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M2 3h11v11H2z" />
+      <path className="tx-mark__second" d="M11 10h11v11H11z" />
+    </svg>
+  );
+}
+
+/** Header: Back, product name, language (DESIGN_RULES section 4). The page title is in the content. */
 export function TopBar({
+  brand,
   title,
   onBack,
   onLanguageChange,
@@ -51,13 +64,17 @@ export function TopBar({
 }: TopBarProps) {
   const { app, t } = useUi();
   return (
-    <header className="tx-topbar on-dark">
+    <header className="tx-topbar">
       {onBack ? (
         <Button variant="secondary" icon="back" onClick={onBack}>
           {t("nav.back")}
         </Button>
       ) : null}
-      <h1 className="tx-topbar__title">{title}</h1>
+      <p className="tx-topbar__brand">
+        <Mark />
+        <span>{brand}</span>
+      </p>
+      {title ? <h1 className="tx-topbar__title">{title}</h1> : null}
       {app === "admin" && (userName || jurisdiction) ? (
         <p className="tx-topbar__who">
           {userName ? <span>{userName}</span> : null}
@@ -134,8 +151,8 @@ export function Breadcrumb({ items }: { items: BreadcrumbItem[] }) {
                 <span aria-current={last ? "page" : undefined}>{item.label}</span>
               )}
               {last ? null : (
-                <span className="tx-breadcrumb__sep" aria-hidden="true">
-                  &gt;
+                <span className="tx-breadcrumb__sep">
+                  <Icon name="next" />
                 </span>
               )}
             </li>

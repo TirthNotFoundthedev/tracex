@@ -103,7 +103,7 @@ export function Shell({ api, lang, onLanguageChange, onSignOutChosen }: ShellPro
   if (me.state !== "ready") {
     return (
       <>
-        <TopBar title={t("title", lang)} onLanguageChange={onLanguageChange} onSignOut={signOut} />
+        <TopBar brand={t("title", lang)} onLanguageChange={onLanguageChange} onSignOut={signOut} />
         <main className="admin-main">
           {me.state === "loading" ? (
             <Loading label={t("shell.loadingUser", lang)} />
@@ -135,7 +135,7 @@ export function Shell({ api, lang, onLanguageChange, onSignOutChosen }: ShellPro
   if (entries.length === 0 || !current) {
     return (
       <>
-        <TopBar title={t("title", lang)} onLanguageChange={onLanguageChange} {...header} />
+        <TopBar brand={t("title", lang)} onLanguageChange={onLanguageChange} {...header} />
         <main className="admin-main">
           {entries.length === 0 ? (
             <Message kind="info">
@@ -150,11 +150,7 @@ export function Shell({ api, lang, onLanguageChange, onSignOutChosen }: ShellPro
 
   return (
     <>
-      <TopBar
-        title={t(current.id === "graph" ? "graphPage.title" : current.labelKey, lang)}
-        onLanguageChange={onLanguageChange}
-        {...header}
-      />
+      <TopBar brand={t("title", lang)} onLanguageChange={onLanguageChange} {...header} />
       <div className="admin-frame">
         <div
           className="admin-menu"
@@ -191,6 +187,9 @@ export function Shell({ api, lang, onLanguageChange, onSignOutChosen }: ShellPro
           </div>
         </div>
         <main className="admin-main" data-page={current.id}>
+          <h1 className="admin-title">
+            {t(current.id === "graph" ? "graphPage.title" : current.labelKey, lang)}
+          </h1>
           {current.id === "upload" ? <UploadPage api={api} lang={lang} /> : null}
           {current.id === "matching" ? <MatchingPage api={api} lang={lang} /> : null}
           {current.id === "reviewQueue" ? (

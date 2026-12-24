@@ -51,12 +51,15 @@ export function Screen({
   return (
     <>
       <TopBar
-        title={title}
+        brand={tt("title")}
         {...(showBack ? { onBack: nav.back } : {})}
         onLanguageChange={setLang}
       />
       <main className="officer-page">
-        {showTrail ? <Breadcrumb items={[...items, { label: title }]} /> : null}
+        <div className="officer-head">
+          {showTrail ? <Breadcrumb items={[...items, { label: title }]} /> : null}
+          <h1 className="officer-heading">{title}</h1>
+        </div>
         <SessionNotice />
         {children}
       </main>

@@ -252,7 +252,6 @@ export function AuditPage({ api, lang, role, selfId, selfName }: AuditPageProps)
 
   return (
     <div className="admin-page">
-      <h2 className="admin-panel-title">{t("audit.title", lang)}</h2>
       <p>{t("audit.cannotChange", lang)}</p>
       {/* No error box above a working list: the Person column falls back to the role in words. When the
           log itself failed, its message and its one Try again cover both reads. */}

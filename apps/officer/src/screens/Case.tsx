@@ -1,4 +1,4 @@
-import { Badge, Button, ListRow } from "@tracex/ui";
+import { Badge, Button, Icon, ListRow, type IconName } from "@tracex/ui";
 import { useState } from "react";
 
 import type { FailureResult } from "../api/resultKeys";
@@ -14,11 +14,11 @@ import { paths, useNav } from "../router";
 
 type EntitySummary = components["schemas"]["EntitySummary"];
 
-const GROUPS: { id: string; groups: string[]; key: MessageKey }[] = [
-  { id: "person", groups: ["PERSON", "ORG"], key: "case.group.person" },
-  { id: "phone", groups: ["PHONE"], key: "case.group.phone" },
-  { id: "account", groups: ["ACCOUNT", "UPI"], key: "case.group.account" },
-  { id: "vehicle", groups: ["VEHICLE"], key: "case.group.vehicle" },
+const GROUPS: { id: string; icon: IconName; groups: string[]; key: MessageKey }[] = [
+  { id: "person", icon: "person", groups: ["PERSON", "ORG"], key: "case.group.person" },
+  { id: "phone", icon: "phone", groups: ["PHONE"], key: "case.group.phone" },
+  { id: "account", icon: "bank", groups: ["ACCOUNT", "UPI"], key: "case.group.account" },
+  { id: "vehicle", icon: "vehicle", groups: ["VEHICLE"], key: "case.group.vehicle" },
 ];
 
 /** A UPI ID ("name@bank") is stored as a phone but is not one: no phone icon, and the row says what it is (T-016). */
@@ -81,7 +81,8 @@ export function Case({ caseId }: { caseId: string }) {
                 const counted = group.groups.reduce((sum, type) => sum + (counts?.[type] ?? 0), 0);
                 return (
                   <section key={group.id} className="tx-section">
-                    <h2 className="tx-section__title">
+                    <h2 className="tx-section__title officer-group">
+                      <Icon name={group.icon} />
                       {tt(group.key, { n: counts ? counted : rows.length })}
                     </h2>
                     {rows.length === 0 ? (
@@ -100,7 +101,9 @@ export function Case({ caseId }: { caseId: string }) {
                               secondary={rowSecondary(item)}
                               badge={
                                 item.needs_review ? (
-                                  <Badge icon="possible">{tt("case.pleaseCheck")}</Badge>
+                                  <Badge icon="possible" kind="check">
+                                    {tt("case.pleaseCheck")}
+                                  </Badge>
                                 ) : undefined
                               }
                               onOpen={() => nav.go(paths.item(item.entity_id))}

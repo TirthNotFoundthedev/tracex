@@ -8,26 +8,25 @@
 :root {
   /* ---- Colour: neutrals ---- */
   --color-paper: #ffffff; /* page and card background */
-  --color-sunken: #eef1f5; /* page background behind cards, table stripes */
+  --color-sunken: #f2f4f7; /* quiet fill: table heads, side navigation, neutral tags */
   --color-ink: #141b24; /* body text: 17.3:1 on paper */
-  --color-ink-2: #3a4656; /* secondary text: 9.6:1 on paper, 8.5:1 on sunken */
+  --color-ink-2: #414c5b; /* secondary text: 8.7:1 on paper, 7.9:1 on sunken */
   --color-muted: #566273; /* admin-only metadata: 6.2:1 on paper (AA) */
   --color-line: #7a8594; /* control borders: 3.7:1 on paper (non-text AA) */
-  --color-line-soft: #cfd5dd; /* decorative dividers only, never a control edge */
-  --color-header: #141b24; /* app header bar */
-  --color-on-header: #ffffff; /* 17.3:1 on header */
+  --color-line-soft: #d9dee5; /* hairlines and the edge of a group, never a control edge */
 
   /* ---- Colour: action ---- */
-  --color-action: #0b3a6b; /* the one primary action: 11.5:1 with white text */
-  --color-action-hover: #082b52; /* 14.2:1 with white text */
+  --color-action: #114a86; /* the one primary action: 8.9:1 with white text */
+  --color-action-hover: #0c3765; /* 12:1 with white text */
+  --color-action-soft: #e6eef7; /* chosen item and hover; action text on it is 7.6:1 */
   --color-on-action: #ffffff;
 
   /* ---- Colour: link strength (always paired with icon + words) ---- */
   --color-strong-fg: #14532d; /* 7.9:1 on strong-bg */
-  --color-strong-bg: #e3f2e8;
+  --color-strong-bg: #e6f3ea;
   --color-strong-edge: #1e7b45; /* 5.3:1 on paper */
   --color-check-fg: #6b3f00; /* 8.0:1 on check-bg */
-  --color-check-bg: #fff1cc;
+  --color-check-bg: #fff3d6;
   --color-check-edge: #b45309; /* 5.0:1 on paper */
 
   /* ---- Colour: restricted (other jurisdiction) ---- */
@@ -73,14 +72,14 @@
   --space-8: 4rem;
 
   /* ---- Shape ---- */
-  --radius: 0.25rem; /* one radius everywhere; sober, not pill, not bubble */
-  --border-1: 1px; /* dividers */
-  --border-2: 2px; /* control edges, strength badges */
+  --radius: 0.375rem; /* one radius everywhere; not pill, not bubble */
+  --border-1: 1px; /* hairlines, control edges */
+  --border-2: 2px; /* the dashed edge of a possible match and of a restricted card, chosen items */
   --border-3: 4px; /* left rule on panels that need attention */
 
   /* ---- Focus ---- */
   --focus-ring-width: 3px;
-  --focus-ring-color: #0b3a6b;
+  --focus-ring-color: #114a86;
   --focus-ring-offset: 2px;
   --focus-ring-on-dark: #ffffff;
 

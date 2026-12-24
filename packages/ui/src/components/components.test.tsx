@@ -177,7 +177,14 @@ describe("navigation", () => {
   test("TopBar has Back with icon + label, one title and the language switch", () => {
     const onBack = vi.fn();
     const onLanguageChange = vi.fn();
-    ui(<TopBar title="Case 24/118" onBack={onBack} onLanguageChange={onLanguageChange} />);
+    ui(
+      <TopBar
+        brand="TraceX"
+        title="Case 24/118"
+        onBack={onBack}
+        onLanguageChange={onLanguageChange}
+      />,
+    );
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     const back = screen.getByRole("button", { name: "Back" });
     expect(back.querySelector("svg")).not.toBeNull();
@@ -189,7 +196,7 @@ describe("navigation", () => {
 
   test("admin TopBar adds user, area and sign out; officer TopBar does not", () => {
     const props = {
-      title: "Review queue",
+      brand: "TraceX",
       onLanguageChange: () => {},
       userName: "A. Rao",
       jurisdiction: "Lucknow",

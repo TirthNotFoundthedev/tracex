@@ -2,11 +2,11 @@ import {
   Button,
   ConfirmStep,
   EvidenceSource,
+  LinkPair,
   Loading,
   MoreDetail,
   Message,
   ReasonList,
-  StrengthBadge,
   strengthOf,
   useUi,
   type ApiResult,
@@ -18,7 +18,7 @@ import type { components } from "../api/schema";
 import { useApp } from "../app-context";
 import { FailureView } from "../components/FailureView";
 import { Await, Screen, titleFor } from "../components/Screen";
-import { isName } from "../lib/entity";
+import { entityIcon, isName } from "../lib/entity";
 import { panelContent } from "../lib/explain";
 import { displayValue } from "../lib/value";
 import { useLoad } from "../lib/useLoad";
@@ -263,20 +263,18 @@ export function WhyLinked({ linkId, from }: { linkId: string; from: string | und
           return (
             <>
               {problem}
-              <StrengthBadge strength={strength} />
-              <ul className="tx-plainlist">
-                {link.ends.map((end) => (
-                  <li key={end.entity.entity_id}>
-                    <span className={isName(end.entity.type) ? undefined : "tx-mono"}>
-                      {displayValue(end.entity.type, end.entity.display_value)}
-                    </span>
-                    {", "}
-                    {end.case.title
-                      ? tt("also.caseLine", { number: end.case.case_number, title: end.case.title })
-                      : shared("evidence.case", { case: end.case.case_number })}
-                  </li>
-                ))}
-              </ul>
+              <LinkPair
+                strength={strength}
+                records={link.ends.map((end) => ({
+                  id: end.entity.entity_id,
+                  icon: entityIcon[end.entity.type],
+                  value: displayValue(end.entity.type, end.entity.display_value),
+                  mono: !isName(end.entity.type),
+                  caseLine: end.case.title
+                    ? tt("also.caseLine", { number: end.case.case_number, title: end.case.title })
+                    : shared("evidence.case", { case: end.case.case_number }),
+                }))}
+              />
               {content.gates.map((line) => (
                 <p key={line} className="tx-body">
                   {line}

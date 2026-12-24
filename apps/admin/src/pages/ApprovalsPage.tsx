@@ -1144,7 +1144,6 @@ export function ApprovalsPage({ api, lang, role, userId }: ApprovalsPageProps) {
 
   return (
     <div className="admin-page">
-      <h2 className="admin-panel-title">{t("approvals.title", lang)}</h2>
       {held.map((h) => (
         <SetupCodePanel
           key={h.id}

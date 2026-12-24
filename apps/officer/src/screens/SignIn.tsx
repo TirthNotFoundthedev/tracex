@@ -56,8 +56,8 @@ export function SignIn({
   if (view === "setup") {
     return (
       <>
-        <TopBar title={tt("title")} onLanguageChange={setLang} />
-        <main className="officer-page">
+        <TopBar brand={tt("title")} onLanguageChange={setLang} />
+        <main className="officer-page officer-page--form">
           <SetPassword
             session={session}
             lang={lang}
@@ -82,11 +82,11 @@ export function SignIn({
 
   return (
     <>
-      <TopBar title={tt("title")} onLanguageChange={setLang} />
-      <main className="officer-page">
-        <h2 className="officer-heading" ref={headingRef} tabIndex={-1}>
+      <TopBar brand={tt("title")} onLanguageChange={setLang} />
+      <main className="officer-page officer-page--form">
+        <h1 className="officer-heading" ref={headingRef} tabIndex={-1}>
           {tt("signIn.title")}
-        </h2>
+        </h1>
         {passwordSet && !problem ? <Message kind="success">{tt("setup.done")}</Message> : null}
         {sessionEnded && !problem && !passwordSet ? (
           <Message kind="info">{tt("state.sessionEnded")}</Message>

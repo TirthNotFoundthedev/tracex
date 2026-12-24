@@ -873,7 +873,6 @@ export function UsersPage({ api, lang, role }: UsersPageProps) {
   if (mode) {
     return (
       <div className="admin-page">
-        <h2 className="admin-panel-title">{t("users.title", lang)}</h2>
         <FreshUser
           key={mode.kind === "user" ? mode.user.user_id : "new"}
           api={api}
@@ -906,7 +905,6 @@ export function UsersPage({ api, lang, role }: UsersPageProps) {
 
   return (
     <div className="admin-page">
-      <h2 className="admin-panel-title">{t("users.title", lang)}</h2>
       {canEdit ? <p>{t("users.noCaseContent", lang)}</p> : null}
       {canEdit ? (
         <div className="admin-actions">

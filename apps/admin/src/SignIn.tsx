@@ -76,9 +76,9 @@ export function SignIn({ session, lang, sessionEnded, hasTarget = false }: SignI
 
   return (
     <main className="admin-signin">
-      <h2 ref={headingRef} tabIndex={-1}>
+      <h1 ref={headingRef} tabIndex={-1} className="admin-title">
         {t("signIn.title", lang)}
-      </h2>
+      </h1>
       {passwordSet && !problem ? <Message kind="success">{t("setup.done", lang)}</Message> : null}
       {hasTarget ? <p>{t("signIn.returnNote", lang)}</p> : null}
       <form onSubmit={(event) => void submit(event)} noValidate>
