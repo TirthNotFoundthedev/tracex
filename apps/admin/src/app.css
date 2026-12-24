@@ -379,9 +379,20 @@ body {
   padding-block: var(--space-1);
 }
 
+/* The width saved between the columns lets most names stand on one line. */
 @media (min-width: 40.01em) {
+  .admin-main[data-page="reviewQueue"] .tx-table :is(th, td) {
+    padding-inline: var(--space-2);
+  }
+}
+
+@media (min-width: 40.01em) {
+  .admin-main[data-page="reviewQueue"] {
+    padding-block-start: var(--space-4);
+  }
+
   .admin-main[data-page="reviewQueue"] .admin-page {
-    gap: var(--space-4);
+    gap: var(--space-3);
   }
 
   .admin-main[data-page="reviewQueue"] > .tx-title {
@@ -401,13 +412,15 @@ body {
 
   .admin-main[data-page="reviewQueue"] .tx-table .tx-strength__score {
     min-inline-size: 0;
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
   }
 }
 
 /* Wide enough for most reasons in two lines. Between this and a phone the reason takes what is left. */
 @media (min-width: 75em) {
   .admin-main[data-page="reviewQueue"] .admin-reason {
-    min-inline-size: 22rem;
+    min-inline-size: 20.5rem;
   }
 }
 
@@ -419,8 +432,8 @@ body {
 /* Review queue: both records of a link in one row, a line each, so they are read against each other. */
 .admin-records {
   display: grid;
-  grid-template-columns: 5rem max-content minmax(0, 1fr);
-  gap: 0 var(--space-3);
+  grid-template-columns: 5.5rem max-content minmax(0, 1fr);
+  gap: 0 var(--space-2);
   min-inline-size: 17rem;
 }
 
