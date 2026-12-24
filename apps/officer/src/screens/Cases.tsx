@@ -1,4 +1,4 @@
-import { Badge, Button, EmptyState, ListRow, Message, Pager, SearchField } from "@tracex/ui";
+import { Button, EmptyState, ListRow, Message, Pager, RecordMark, SearchField } from "@tracex/ui";
 import { useEffect, useState } from "react";
 
 import type { FailureResult } from "../api/resultKeys";
@@ -18,7 +18,7 @@ const PAGE = 50;
 
 /** O2: the officer's cases, a search by case number, and a note when an access request was approved. */
 export function Cases() {
-  const { client, tt, lang, signOut } = useApp();
+  const { client, tt, lang } = useApp();
   const nav = useNav();
   const [query, setQuery] = useState("");
   const [epoch, setEpoch] = useState(0);
@@ -130,7 +130,7 @@ export function Cases() {
                 {items.map((item) => (
                   <li key={item.case_id}>
                     <ListRow
-                      icon="case"
+                      lead={<RecordMark linked={item.linked_item_count > 0} />}
                       title={tt("case.title", { number: item.case_number })}
                       secondary={[
                         item.title,
@@ -140,14 +140,14 @@ export function Cases() {
                         .join(". ")}
                       badge={
                         item.linked_item_count > 0 ? (
-                          <Badge icon="alsoAppearsIn">
+                          <span className="officer-count">
                             {tt(
                               item.linked_item_count === 1
                                 ? "cases.otherCases.one"
                                 : "cases.otherCases.other",
                               { n: item.linked_item_count },
                             )}
-                          </Badge>
+                          </span>
                         ) : undefined
                       }
                       onOpen={() => nav.go(paths.case(item.case_id))}
@@ -177,11 +177,6 @@ export function Cases() {
           );
         }}
       </Await>
-      <div className="tx-actions">
-        <Button variant="secondary" icon="signOut" onClick={signOut}>
-          {tt("nav.signOut")}
-        </Button>
-      </div>
     </Screen>
   );
 }

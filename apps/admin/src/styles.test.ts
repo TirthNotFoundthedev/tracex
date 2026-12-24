@@ -93,33 +93,27 @@ test("the phone header is compact: smaller gaps and button padding in the top ba
   expect(block).toMatch(/\.tx-topbar \.tx-button\s*\{[^}]*padding-inline:/);
 });
 
-const QUEUE = '.admin-main[data-page="reviewQueue"]';
-
-test("review queue rows are short and the main reason wraps without clipping (T-010)", () => {
-  expect(rule(`${QUEUE} .tx-table td`)).toMatch(/padding-block:\s*2px/);
-  const reason = rule(`${QUEUE} .tx-table .admin-cell-wrap`);
-  expect(reason).toMatch(/max-inline-size:\s*18rem/);
-  expect(reason).toMatch(/white-space:\s*normal/);
+test("a reason in the review queue wraps and is never cut off (T-010)", () => {
+  const reason = rule("\n.admin-reason {");
+  expect(reason).toMatch(/max-inline-size:\s*30rem/);
   expect(reason).toMatch(/overflow-wrap:\s*anywhere/);
-  expect(reason).toMatch(/overflow:\s*hidden/);
-  expect(reason).toMatch(/-webkit-line-clamp:\s*2/);
+  expect(css).not.toMatch(/line-clamp|text-overflow/);
 });
 
-test("decision reasons stay clipped to two lines on desktop (T-010)", () => {
-  const clip = rule(`${QUEUE} .tx-table .admin-cell-clip`);
-  expect(clip).toMatch(/max-inline-size:\s*14rem/);
-  expect(clip).toMatch(/-webkit-line-clamp:\s*2/);
-  expect(clip).toMatch(/white-space:\s*normal/);
+test("the two records of a queue row share their columns, so the values line up", () => {
+  expect(rule(".admin-records__row {")).toMatch(/grid-template-columns:\s*subgrid/);
+  expect(rule(".admin-records__value {")).toMatch(/overflow-wrap:\s*anywhere/);
 });
 
-test("on a phone the sign-in fields and buttons use the full width (from the #93 review)", () => {
-  const block = phone(".admin-signin form {");
-  expect(block).toMatch(/\.admin-signin form\s*\{[^}]*align-items:\s*stretch/);
+test("on a narrow screen the decision stays at the bottom edge and never hides what has focus", () => {
+  const from = css.indexOf("@media (max-width: 64em) and (min-height: 40em)");
+  expect(from).toBeGreaterThan(-1);
+  const block = css.slice(from, css.indexOf("\n}\n", from));
+  expect(block).toMatch(/\.admin-link__decide\s*\{[^}]*position:\s*sticky/);
+  expect(block).toMatch(/inset-block-end:\s*0/);
+  expect(block).toMatch(/scroll-padding-block-end/);
 });
 
-test("on a phone the whole reason shows, with no hover needed (T-010, section 11)", () => {
-  const block = phone(`${QUEUE} .tx-table .admin-cell-clip`);
-  expect(block).toMatch(/\.admin-cell-clip\s*\{[^}]*max-inline-size:\s*none/);
-  expect(block).toMatch(/\.admin-cell-clip\s*\{[^}]*-webkit-line-clamp:\s*unset/);
-  expect(block).toMatch(/\.admin-cell-clip\s*\{[^}]*overflow:\s*visible/);
+test("the sign-in fields and buttons use the full form width at every size (from the #93 review)", () => {
+  expect(rule(".admin-signin form {")).toMatch(/align-items:\s*stretch/);
 });

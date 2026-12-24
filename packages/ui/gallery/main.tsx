@@ -366,7 +366,6 @@ function Gallery({
     <>
       <TopBar
         brand="TraceX"
-        title={c.title}
         onBack={noop}
         onLanguageChange={setLang}
         {...(admin ? { userName: c.name, jurisdiction: c.area, onSignOut: noop } : {})}

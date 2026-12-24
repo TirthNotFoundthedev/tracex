@@ -96,7 +96,6 @@ const calls = (fake: { calls: { method: string; path: string }[] }) =>
 test("the log is read-only: the line is there, and no export, download, edit or delete control exists", async () => {
   setup("SENIOR");
   await inTable("Asha Devi");
-  expect(screen.getByRole("heading", { name: "Audit log" })).toBeTruthy();
   expect(screen.getByText("This log cannot be changed.")).toBeTruthy();
   expect(
     screen.queryAllByRole("button", {

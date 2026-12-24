@@ -209,8 +209,10 @@ function GraphCanvasInner({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- labelText only changes with the language
     [nodes, edges, width, roomyHeight, byId, lang],
   );
-  // A crowded picture is sized from where its nodes settled; a small one keeps its fixed height.
-  const height = nodes.length > DENSE_NODE_COUNT ? settledHeight(positions) : roomyHeight;
+  // A crowded picture is sized from where its nodes settled; a small one keeps its fixed height, except on a
+  // phone, where a fixed height would be mostly blank.
+  const dense = nodes.length > DENSE_NODE_COUNT;
+  const height = dense || width < 600 ? settledHeight(positions) : roomyHeight;
   const shownLabels = useMemo(
     () => visibleLabels(nodes, edges, positions, selectedId, labelText),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- labelText only changes with the language
@@ -403,7 +405,7 @@ function GraphCanvasInner({
           />
         </div>
       ) : (
-        <div className="tx-graph__frame" ref={wrapRef}>
+        <div className="tx-graph__frame" data-dense={dense ? "true" : undefined} ref={wrapRef}>
           <svg
             ref={svgRef}
             className="tx-graph__svg"

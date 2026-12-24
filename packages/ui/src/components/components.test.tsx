@@ -19,6 +19,7 @@ import {
   MoreDetail,
   Pager,
   ReasonList,
+  RoutineChecks,
   RestrictedCard,
   SearchField,
   Select,
@@ -174,18 +175,13 @@ describe("fields", () => {
 });
 
 describe("navigation", () => {
-  test("TopBar has Back with icon + label, one title and the language switch", () => {
+  test("TopBar has Back with icon + label, the product name and the language switch, and no page title", () => {
     const onBack = vi.fn();
     const onLanguageChange = vi.fn();
-    ui(
-      <TopBar
-        brand="TraceX"
-        title="Case 24/118"
-        onBack={onBack}
-        onLanguageChange={onLanguageChange}
-      />,
-    );
-    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    ui(<TopBar brand="TraceX" onBack={onBack} onLanguageChange={onLanguageChange} />);
+    // The page title is in the content, so the header has no heading of its own.
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(screen.getByText("TraceX")).toBeTruthy();
     const back = screen.getByRole("button", { name: "Back" });
     expect(back.querySelector("svg")).not.toBeNull();
     fireEvent.click(back);
@@ -194,7 +190,7 @@ describe("navigation", () => {
     expect(onLanguageChange).toHaveBeenCalledWith("hi");
   });
 
-  test("admin TopBar adds user, area and sign out; officer TopBar does not", () => {
+  test("TopBar shows who is signed in and Sign out in both apps", () => {
     const props = {
       brand: "TraceX",
       onLanguageChange: () => {},
@@ -202,12 +198,14 @@ describe("navigation", () => {
       jurisdiction: "Lucknow",
       onSignOut: () => {},
     };
-    ui(<TopBar {...props} />);
-    expect(screen.queryByText("Sign out")).toBeNull();
-    cleanup();
-    ui(<TopBar {...props} />, "en", "admin");
-    expect(screen.getByText("A. Rao")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
+    for (const app of ["officer", "admin"] as const) {
+      ui(<TopBar {...props} />, "en", app);
+      expect(screen.getByText("A. Rao")).toBeTruthy();
+      // The police area is for the admin panel only.
+      expect(screen.queryByText("Lucknow") !== null).toBe(app === "admin");
+      expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
+      cleanup();
+    }
   });
 
   test("LanguageSwitch shows the other language in that language", () => {
@@ -216,10 +214,11 @@ describe("navigation", () => {
     expect(label.getAttribute("lang")).toBe("en");
   });
 
-  test("Breadcrumb is plain text with the current screen marked", () => {
+  test("Breadcrumb lists the screens above this one, and each is a way back", () => {
     ui(<Breadcrumb items={[{ label: "My cases", onClick: () => {} }, { label: "Case 24/118" }]} />);
-    expect(screen.getByRole("navigation", { name: "You are here" })).toBeTruthy();
-    expect(screen.getByText("Case 24/118").getAttribute("aria-current")).toBe("page");
+    const nav = screen.getByRole("navigation", { name: "You are here" });
+    // The page title names the current screen, so nothing here is marked as the current page.
+    expect(nav.querySelector("[aria-current]")).toBeNull();
     expect(screen.getByRole("button", { name: "My cases" })).toBeTruthy();
   });
 
@@ -392,7 +391,8 @@ describe("explanation", () => {
     test("a check that differs is listed and 'Nothing found' is not said", () => {
       ui(<ReasonList support={[]} against={[]} checks={[differ, agree]} />);
       expect(screen.getByText("Checked the names: they differ.")).toBeTruthy();
-      expect(screen.getByText("Checked the names: they agree.")).toBeTruthy();
+      // The routine check goes to "More detail" (RoutineChecks).
+      expect(screen.queryByText("Checked the names: they agree.")).toBeNull();
       expect(screen.queryByText(en["reasons.noneAgainst"])).toBeNull();
     });
 
@@ -402,8 +402,13 @@ describe("explanation", () => {
       expect(screen.queryByText(en["reasons.noneAgainst"])).toBeNull();
     });
 
-    test("when every check is clear, 'Nothing found' stays and the checks are listed", () => {
-      ui(<ReasonList support={[]} against={[]} checks={[agree]} />);
+    test("when every check is clear, 'Nothing found' stays and More detail lists the checks", () => {
+      ui(
+        <>
+          <ReasonList support={[]} against={[]} checks={[agree]} />
+          <RoutineChecks checks={[agree]} />
+        </>,
+      );
       expect(screen.getByText(en["reasons.noneAgainst"])).toBeTruthy();
       expect(screen.getByText("Checked the names: they agree.")).toBeTruthy();
     });
@@ -436,7 +441,33 @@ describe("explanation", () => {
     test("Hindi: a check that differs hides the Hindi 'nothing found' line", () => {
       ui(<ReasonList support={[]} against={[]} checks={[differ]} />, "hi");
       expect(screen.queryByText(hi["reasons.noneAgainst"])).toBeNull();
-      expect(screen.getByText(hi["reasons.checks"])).toBeTruthy();
+      expect(screen.getByText("Checked the names: they differ.")).toBeTruthy();
+    });
+
+    test("every check is on the page once: the open ones in the list, the rest under RoutineChecks", () => {
+      const repeated = {
+        text: "Checked the date of birth.",
+        tone: "differs",
+        repeated: true,
+      } as const;
+      ui(
+        <>
+          <ReasonList
+            support={[]}
+            against={[{ text: "The dates of birth differ." }]}
+            checks={[agree, differ, repeated]}
+          />
+          <RoutineChecks checks={[agree, differ, repeated]} />
+        </>,
+      );
+      for (const check of [agree, differ, repeated])
+        expect(screen.getAllByText(check.text)).toHaveLength(1);
+      expect(screen.getByText(en["reasons.checks"])).toBeTruthy();
+    });
+
+    test("RoutineChecks shows nothing when no check is left for it", () => {
+      const { container } = ui(<RoutineChecks checks={[differ, { text: "", tone: "unknown" }]} />);
+      expect(container.textContent).toBe("");
     });
 
     test("a neutral check has the info icon, never the green tick, and no 'Nothing found'", () => {
@@ -454,7 +485,12 @@ describe("explanation", () => {
     });
 
     test("a clear check keeps the tick and a check that differs keeps the warning", () => {
-      const { container } = ui(<ReasonList support={[]} against={[]} checks={[agree, differ]} />);
+      const { container } = ui(
+        <>
+          <ReasonList support={[]} against={[]} checks={[agree, differ]} />
+          <RoutineChecks checks={[agree, differ]} />
+        </>,
+      );
       expect(
         container
           .querySelector('[data-kind="check-clear"] svg')
@@ -639,13 +675,13 @@ describe("feedback", () => {
       within(dialog).getByRole("heading", { name: "Reject this link?" }),
     );
     expect(container.querySelectorAll('[data-variant="primary"]')).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "No, go back" }).getAttribute("data-variant")).toBe(
+    expect(screen.getByRole("button", { name: "Go back" }).getAttribute("data-variant")).toBe(
       "primary",
     );
     expect(screen.getByRole("button", { name: "Yes, reject" }).getAttribute("data-variant")).toBe(
       "danger",
     );
-    fireEvent.click(screen.getByRole("button", { name: "No, go back" }));
+    fireEvent.click(screen.getByRole("button", { name: "Go back" }));
     expect(onCancel).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(dialog, { key: "Escape" });
     expect(onCancel).toHaveBeenCalledTimes(2);

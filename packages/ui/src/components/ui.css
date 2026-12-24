@@ -59,6 +59,18 @@
   white-space: nowrap;
 }
 
+/* Page titles and section titles: one look in both apps. */
+.tx-title {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+
+.tx-root:lang(hi) .tx-title {
+  line-height: var(--leading-hi);
+}
+
 .tx-actions {
   display: flex;
   flex-wrap: wrap;
@@ -109,6 +121,18 @@
 
 .tx-button[data-variant="secondary"]:hover:not(:disabled):not([aria-disabled="true"]) {
   background: var(--color-sunken);
+}
+
+/* Not one of the answers, so it has no box. */
+.tx-button[data-variant="quiet"] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-action);
+  text-decoration: underline;
+}
+
+.tx-button[data-variant="quiet"]:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--color-action-soft);
 }
 
 .tx-button[data-variant="danger"] {
@@ -179,6 +203,36 @@
 
 .tx-field[data-invalid="true"] .tx-input {
   border-color: var(--color-danger);
+}
+
+/* The Show button sits inside the field, at its end. */
+.tx-password {
+  position: relative;
+  display: block;
+}
+
+.tx-password .tx-input {
+  padding-inline-end: 6rem;
+}
+
+.tx-password__toggle {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  min-inline-size: var(--tap-min);
+  padding-inline: var(--space-4);
+  border: 0;
+  background: transparent;
+  color: var(--color-action);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.tx-password__toggle:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width) - var(--border-1));
 }
 
 .tx-search {
@@ -297,26 +351,15 @@
   fill: var(--color-action);
 }
 
-/* On a phone Back needs the room: the name gives way, the mark stays. */
-@media (max-width: 40em) {
-  .tx-button + .tx-topbar__brand span {
-    display: none;
-  }
-}
-
-.tx-topbar__title {
-  flex: 1 1 10rem;
-  font-size: var(--text-md);
-  font-weight: var(--weight-bold);
-}
-
 .tx-topbar__who {
   display: flex;
   flex-direction: column;
+  min-inline-size: 0;
   margin-inline-start: auto;
   font-size: var(--text-secondary);
   line-height: var(--leading-tight);
   text-align: end;
+  overflow-wrap: anywhere;
 }
 
 .tx-topbar__who span + span {
@@ -343,6 +386,71 @@
 
 .tx-topbar .tx-button:hover:not(:disabled):not([aria-disabled="true"]) {
   background: var(--color-action-soft);
+  text-decoration: underline;
+}
+
+/* One row on a phone: the words of every button stay; the product name and two icons give way. */
+@media (max-width: 40em) {
+  .tx-topbar {
+    flex-wrap: nowrap;
+    gap: var(--space-1);
+    padding-inline: var(--space-2);
+  }
+
+  .tx-root[data-app="officer"] .tx-topbar {
+    padding-inline: var(--space-2);
+  }
+
+  .tx-topbar .tx-button {
+    padding-inline: var(--space-2);
+  }
+
+  .tx-topbar__brand span,
+  .tx-root[data-app="officer"] .tx-topbar__who,
+  .tx-topbar__brand ~ .tx-button .tx-icon,
+  .tx-topbar__who + .tx-langswitch .tx-icon {
+    display: none;
+  }
+
+  .tx-topbar__brand {
+    padding-inline: var(--space-2);
+  }
+
+  .tx-root[data-app="officer"] .tx-langswitch {
+    margin-inline-start: auto;
+  }
+}
+
+.tx-appname {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+}
+
+.tx-appname .tx-mark {
+  flex: none;
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+}
+
+/* The same two squares as the product mark: one record, or two that share an edge. */
+.tx-recordmark {
+  flex: none;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  fill: none;
+  stroke: var(--color-line);
+  stroke-width: 2;
+}
+
+.tx-recordmark[data-linked="true"] {
+  stroke: var(--color-action);
+}
+
+.tx-recordmark__second {
+  fill: var(--color-action);
 }
 
 .tx-sidenav {
@@ -368,10 +476,10 @@
   align-items: center;
   gap: var(--space-3);
   inline-size: 100%;
-  min-block-size: var(--tap-min);
+  min-block-size: 3rem;
   padding: var(--space-2) var(--space-3);
   border: 0;
-  border-radius: var(--radius);
+  border-inline-start: var(--border-3) solid transparent;
   background: transparent;
   color: var(--color-ink);
   font-family: inherit;
@@ -381,13 +489,15 @@
 }
 
 .tx-sidenav__item:hover {
+  border-inline-start-color: var(--color-line);
   background: var(--color-action-soft);
 }
 
 .tx-sidenav__item[aria-current="page"] {
-  background: var(--color-action);
-  color: var(--color-on-action);
-  font-weight: var(--weight-semibold);
+  border-inline-start-color: var(--color-action);
+  background: var(--color-action-soft);
+  color: var(--color-action-hover);
+  font-weight: var(--weight-bold);
 }
 
 .tx-breadcrumb ol {
@@ -410,11 +520,13 @@
 
 .tx-breadcrumb__link {
   min-block-size: var(--tap-min);
+  min-inline-size: var(--tap-min);
   padding: 0;
   border: 0;
   background: none;
   color: var(--color-action);
   font: inherit;
+  text-align: start;
   text-decoration: underline;
   cursor: pointer;
 }
@@ -470,6 +582,16 @@
 
 .tx-listrow:hover {
   background: var(--color-action-soft);
+}
+
+.tx-listrow:hover .tx-listrow__title {
+  text-decoration: underline;
+}
+
+/* The ring is drawn inside, so the next row does not cover it. */
+.tx-listrow:focus-visible,
+.tx-detail__toggle:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
 .tx-listrow > .tx-icon {
@@ -565,6 +687,10 @@
 
 .tx-table tbody tr:hover {
   background: var(--color-sunken);
+}
+
+.tx-table tbody tr:hover > td {
+  border-block-end-color: var(--color-line);
 }
 
 .tx-table th[data-numeric="true"] {
@@ -673,11 +799,16 @@
   max-inline-size: 100%;
   padding: var(--space-2) var(--space-4);
   border: var(--border-2) solid var(--color-line);
+}
+
+/* Rounded only when it stands alone: in a sheet or a table it is a flat band or a leading edge. */
+:not(.tx-pair, .tx-band) > .tx-strength:not([data-compact="true"]) {
   border-radius: var(--radius);
 }
 
 .tx-strength__head {
   display: flex;
+  min-inline-size: 0;
   align-items: center;
   gap: var(--space-2);
   font-size: var(--text-md);
@@ -692,8 +823,14 @@
 .tx-strength[data-compact="true"] {
   flex-direction: row;
   align-items: center;
-  padding: 0 var(--space-2);
-  border-width: var(--border-1);
+  gap: var(--space-3);
+  padding: 0 0 0 var(--space-2);
+  border-width: 0;
+  border-inline-start-width: var(--border-3);
+}
+
+.tx-strength[data-compact="true"][data-strength] {
+  background: transparent;
 }
 
 .tx-strength[data-compact="true"] .tx-strength__head {
@@ -709,6 +846,11 @@
 
 .tx-strength[data-compact="true"] .tx-strength__step {
   block-size: var(--space-2);
+}
+
+/* Same width for every score, so the bars of a table stand in one column. */
+.tx-strength[data-compact="true"] .tx-strength__score {
+  min-inline-size: 11ch;
 }
 
 .tx-strength__score {
@@ -730,8 +872,10 @@
   background: transparent;
 }
 
+/* Filled steps must print filled: a browser drops backgrounds on paper unless told not to. */
 .tx-strength__step[data-filled="true"] {
   background: currentcolor;
+  print-color-adjust: exact;
 }
 
 .tx-strength[data-strength="strong"] {
@@ -748,82 +892,175 @@
   color: var(--color-check-fg);
 }
 
-/* The two records of a link, joined (section 8a). */
+/* The comparison sheet (section 8a): two records in two columns under one strength. */
 
 .tx-pair {
-  display: flex;
-  flex-direction: column;
-  border: var(--border-1) solid var(--color-line-soft);
+  border: var(--border-1) solid var(--color-line);
   border-radius: var(--radius);
   overflow: hidden;
 }
 
-.tx-pair[data-strength="strong"] {
-  border-color: var(--color-strong-edge);
-}
-
-.tx-pair[data-strength="possible"] {
-  border: var(--border-2) dashed var(--color-check-edge);
-}
-
-/* Inside a pair the strength is the head of the whole record, not one more box. */
-.tx-pair > .tx-strength {
+/* Here and on a match card the strength is the head of the record: a full-width band whose lower edge is
+   solid for strong and dashed for possible. */
+.tx-pair > .tx-strength,
+.tx-band > .tx-strength {
   align-self: stretch;
-  flex-direction: row;
-  flex-wrap: wrap;
+  display: flex;
+  flex-flow: row wrap;
   align-items: center;
   justify-content: space-between;
-  border: 0;
+  max-inline-size: none;
+  border-width: 0;
+  border-block-end-width: var(--border-2);
 }
 
-.tx-pair > .tx-strength .tx-strength__bar {
+.tx-pair > .tx-strength .tx-strength__bar,
+.tx-band > .tx-strength .tx-strength__bar {
   inline-size: 6rem;
 }
 
-.tx-pair__records {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+@media (max-width: 40em) {
+  .tx-pair > .tx-strength,
+  .tx-band > .tx-strength {
+    flex-wrap: nowrap;
+  }
+
+  .tx-pair > .tx-strength .tx-strength__bar,
+  .tx-band > .tx-strength .tx-strength__bar {
+    flex: none;
+    inline-size: 3rem;
+  }
 }
 
-.tx-pair__record {
-  position: relative;
+.tx-pair__notes {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  min-inline-size: 0;
-  padding: var(--space-4);
-}
-
-.tx-pair__record + .tx-pair__record {
-  border-inline-start: var(--border-1) solid var(--color-line-soft);
-}
-
-.tx-pair__case {
-  font-size: var(--text-secondary);
-  color: var(--color-ink-2);
-}
-
-.tx-pair__item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.tx-pair__value {
-  min-inline-size: 0;
-  font-size: var(--text-lg);
+  padding: var(--space-3) var(--space-4);
+  border-block-end: var(--border-1) solid var(--color-line-soft);
   font-weight: var(--weight-semibold);
+}
+
+.tx-compare {
+  display: block;
+}
+
+.tx-compare thead,
+.tx-compare tbody {
+  display: block;
+}
+
+.tx-compare tr {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.tx-compare tbody tr {
+  border-block-start: var(--border-1) solid var(--color-line-soft);
+}
+
+.tx-compare th,
+.tx-compare td {
+  min-inline-size: 0;
+  padding: var(--space-3) var(--space-4);
+  text-align: start;
   overflow-wrap: anywhere;
 }
 
-.tx-root[data-app="admin"] .tx-pair__value {
+/* The line between the two records runs the whole height of the sheet. */
+.tx-compare tr > :last-child {
+  border-inline-start: var(--border-1) solid var(--color-line);
+}
+
+.tx-compare tbody th {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: center;
+  gap: 0 var(--space-2);
+  color: var(--color-ink-2);
+  font-size: var(--text-secondary);
+  font-weight: var(--weight-semibold);
+}
+
+.tx-compare__case {
+  display: block;
+  font-weight: var(--weight-bold);
+}
+
+.tx-compare__title {
+  display: block;
+  color: var(--color-ink-2);
+  font-size: var(--text-secondary);
+  font-weight: var(--weight-regular);
+}
+
+.tx-compare__value {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.tx-root[data-app="admin"] .tx-compare__value {
   font-size: var(--text-md);
 }
 
+.tx-compare .tx-mono {
+  white-space: normal;
+}
+
+.tx-compare__mark {
+  display: inline-flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-strong-fg);
+}
+
+.tx-compare__mark .tx-icon {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.tx-compare tr[data-outcome="differs"] {
+  background: var(--color-check-bg);
+}
+
+.tx-compare tr[data-outcome="differs"] > * {
+  color: var(--color-ink);
+  font-weight: var(--weight-semibold);
+}
+
+.tx-compare tr[data-outcome="differs"] .tx-compare__mark {
+  color: var(--color-check-fg);
+}
+
+/* On a phone the name of the fact goes above the two values, so the values keep half the width each. */
 @media (max-width: 40em) {
-  .tx-pair__record + .tx-pair__record {
-    border-inline-start: 0;
-    border-block-start: var(--border-1) solid var(--color-line-soft);
+  .tx-compare tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tx-compare__corner {
+    display: none;
+  }
+
+  .tx-compare tbody th {
+    grid-column: 1 / -1;
+    padding-block: var(--space-2) 0;
+  }
+
+  .tx-compare td {
+    padding-block-start: var(--space-1);
+  }
+
+  .tx-compare__mark {
+    flex-basis: auto;
+    margin-inline-start: auto;
+  }
+
+  .tx-compare__value,
+  .tx-root[data-app="admin"] .tx-compare__value {
+    font-size: var(--text-md);
   }
 }
 
@@ -858,7 +1095,7 @@
 .tx-section {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
   padding-block: var(--space-2);
 }
 
@@ -869,7 +1106,7 @@
 }
 
 .tx-root[data-app="admin"] .tx-section__title {
-  font-size: var(--text-body);
+  font-size: var(--text-md);
 }
 
 .tx-plainlist {
@@ -944,6 +1181,7 @@
 
 .tx-detail__toggle:hover {
   background: var(--color-action-soft);
+  text-decoration: underline;
 }
 
 .tx-detail__panel {
@@ -1044,6 +1282,18 @@
   border: var(--border-2) solid var(--color-ink);
   border-radius: var(--radius);
   background: var(--color-paper);
+}
+
+/* The answers share the row evenly, so neither label is squeezed onto two lines. */
+.tx-confirm > .tx-actions > .tx-button {
+  flex: 1 1 14rem;
+}
+
+/* On a phone the answers stand under each other: there the basis would be a height. */
+@media (max-width: 40em) {
+  .tx-confirm > .tx-actions > .tx-button {
+    flex: none;
+  }
 }
 
 .tx-confirm__title {

@@ -22,25 +22,25 @@ Every link shows **why we think so**, **why it may be wrong**, and **exactly whe
 
 Built for every rank, including officers who are not comfortable with computers. It works in **English and Hindi**.
 
-| Where else does this person appear?                                                                                  | Why are these linked?                                                                                                                |
-| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| ![Also appears in: a strong match between two cases](docs/design/screenshots/p5-final/officer/O5-also-strong-en.png) | ![Please check this link: reasons for, reasons against, and sources](docs/design/screenshots/p5-final/officer/O6-link-detail-en.png) |
+| Where else does this person appear?                                                                                                           | Why are these linked?                                                                                                               |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| ![Also appears in: a possible match in another case, and a case the officer cannot see](docs/design/screenshots/redesign/officer-also-en.png) | ![Please check this link: both records side by side, reasons for and against](docs/design/screenshots/redesign/officer-link-en.png) |
 
 The officer opens a case, picks a person or phone number, and sees every other case it appears in. One tap shows the reasons, and the officer can confirm the link or say they are not the same.
 
 **The same screen in Hindi:**
 
-![Link detail in Hindi](docs/design/screenshots/officer/O6-why-linked-possible-hi.png)
+![Link detail in Hindi](docs/design/screenshots/redesign/officer-link-hi.png)
 
 ### Admin panel: for senior officers and system administrators
 
-| Review queue                                                                                                | Network graph                                                                                      |
-| ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| ![Review queue showing strong and possible matches](docs/design/screenshots/admin/A3-review-waiting-en.png) | ![Network of linked phone numbers](docs/design/screenshots/p5-final/admin/A8-graph-network-en.png) |
+| Review queue                                                                                             | Network graph                                                                           |
+| -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| ![Review queue showing strong and possible matches](docs/design/screenshots/redesign/admin-queue-en.png) | ![Network of linked phone numbers](docs/design/screenshots/redesign/admin-graph-en.png) |
 
-| Audit log                                                   | Score thresholds                                                           |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------- |
-| ![Audit log](docs/design/screenshots/admin/A6-audit-en.png) | ![Thresholds settings](docs/design/screenshots/admin/A7-thresholds-en.png) |
+| Audit log                                                         | Score thresholds                                                                 |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| ![Audit log](docs/design/screenshots/redesign/admin-audit-en.png) | ![Thresholds settings](docs/design/screenshots/redesign/admin-thresholds-en.png) |
 
 The admin panel is where cases are uploaded and matched, where possible links are reviewed, where access requests and users are managed, and where the network of links can be explored as a picture.
 

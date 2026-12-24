@@ -87,6 +87,22 @@ interface AuditPageProps {
   selfName?: string;
 }
 
+/** More case numbers than this in one row go behind their count. */
+const MANY_CASES = 4;
+
+function CaseNumbers({ refs }: { refs: Row["refs"] }) {
+  return (
+    <>
+      {refs.map((ref, i) => (
+        <span key={ref.case_id}>
+          {i > 0 ? ", " : ""}
+          <span className="admin-nowrap">{ref.case_number}</span>
+        </span>
+      ))}
+    </>
+  );
+}
+
 /**
  * A6 Activity log. Read-only: there is no export, download, edit or delete (audit spec, D44), and the
  * API shows each reader only the rows the row-level rule allows. A row has no sequence number, so none
@@ -229,14 +245,15 @@ export function AuditPage({ api, lang, role, selfId, selfName }: AuditPageProps)
             id: "case",
             header: t("audit.col.case", lang),
             cell: (r: Row) =>
-              r.refs.length > 0 ? (
+              r.refs.length > MANY_CASES ? (
+                // A sweep can touch hundreds of cases: the row stays one row, and the list opens on request.
+                <details className="admin-case-list">
+                  <summary>{t("audit.casesMore", lang, { n: r.refs.length })}</summary>
+                  <CaseNumbers refs={r.refs} />
+                </details>
+              ) : r.refs.length > 0 ? (
                 <span className="admin-case-list">
-                  {r.refs.map((ref, i) => (
-                    <span key={ref.case_id}>
-                      {i > 0 ? ", " : ""}
-                      <span className="admin-nowrap">{ref.case_number}</span>
-                    </span>
-                  ))}
+                  <CaseNumbers refs={r.refs} />
                 </span>
               ) : (
                 NO_VALUE

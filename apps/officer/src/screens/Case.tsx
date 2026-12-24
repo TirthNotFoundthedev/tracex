@@ -1,4 +1,4 @@
-import { Badge, Button, Icon, ListRow, type IconName } from "@tracex/ui";
+import { Badge, Button, Icon, ListRow, useUi, type IconName } from "@tracex/ui";
 import { useState } from "react";
 
 import type { FailureResult } from "../api/resultKeys";
@@ -6,7 +6,7 @@ import type { components } from "../api/schema";
 import { useApp } from "../app-context";
 import { FailureView } from "../components/FailureView";
 import { Await, Screen, titleFor } from "../components/Screen";
-import { entityIcon } from "../lib/entity";
+import { typeKey } from "../lib/entity";
 import { displayValue } from "../lib/value";
 import { useLoad } from "../lib/useLoad";
 import type { MessageKey } from "../i18n";
@@ -27,6 +27,7 @@ const isUpi = (item: EntitySummary): boolean => item.group === "UPI";
 /** O3: the four groups of items in one case. The rows are the actions, so there is no primary button. */
 export function Case({ caseId }: { caseId: string }) {
   const { client, tt, lang } = useApp();
+  const { t: shared } = useUi();
   const nav = useNav();
   const [epoch, setEpoch] = useState(0);
   const key = `${caseId}|${epoch}`;
@@ -72,9 +73,31 @@ export function Case({ caseId }: { caseId: string }) {
           const useTail = tail?.key === key;
           const items = useTail ? tail.items : page.items;
           const cursor = useTail ? tail.cursor : page.next_cursor;
+          const toCheck = items.filter((item) => item.needs_review);
           return (
             <>
               <p className="tx-body">{tt("case.subtitle")}</p>
+              {toCheck.length > 0 ? (
+                <section className="tx-section">
+                  <h2 className="tx-section__title officer-group">
+                    <Icon name="possible" />
+                    {tt("case.toCheck", { n: toCheck.length })}
+                  </h2>
+                  <p className="tx-body">{tt("case.toCheckHelp")}</p>
+                  <ul className="officer-list" role="list">
+                    {toCheck.map((item) => (
+                      <li key={item.entity_id}>
+                        <ListRow
+                          title={displayValue(item.type, item.display_value)}
+                          secondary={isUpi(item) ? tt("case.upiId") : shared(typeKey[item.type])}
+                          badge={<span className="officer-count">{tt("case.compare")}</span>}
+                          onOpen={() => nav.go(paths.also(item.entity_id))}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
               {GROUPS.map((group) => {
                 const rows = items.filter((item) => group.groups.includes(item.group ?? item.type));
                 const counts = page.counts_by_group ?? page.counts_by_type;
@@ -96,14 +119,11 @@ export function Case({ caseId }: { caseId: string }) {
                         {rows.map((item) => (
                           <li key={item.entity_id}>
                             <ListRow
-                              icon={isUpi(item) ? "bank" : entityIcon[item.type]}
                               title={displayValue(item.type, item.display_value)}
                               secondary={rowSecondary(item)}
                               badge={
                                 item.needs_review ? (
-                                  <Badge icon="possible" kind="check">
-                                    {tt("case.pleaseCheck")}
-                                  </Badge>
+                                  <Badge icon="pending">{tt("case.pleaseCheck")}</Badge>
                                 ) : undefined
                               }
                               onOpen={() => nav.go(paths.item(item.entity_id))}

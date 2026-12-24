@@ -6,6 +6,8 @@ import { Icon, type IconName } from "./Icon";
 
 export interface ListRowProps {
   icon?: IconName;
+  /** A mark in place of the icon, for example a RecordMark. */
+  lead?: ReactNode;
   title: string;
   /** Second line, 16px ink-2. */
   secondary?: string;
@@ -15,10 +17,10 @@ export interface ListRowProps {
 }
 
 /** One full-width row, one target, ends in a chevron (DESIGN_RULES section 4). */
-export function ListRow({ icon, title, secondary, badge, onOpen }: ListRowProps) {
+export function ListRow({ icon, lead, title, secondary, badge, onOpen }: ListRowProps) {
   return (
     <button type="button" className="tx-listrow" onClick={onOpen}>
-      {icon ? <Icon name={icon} /> : null}
+      {lead ?? (icon ? <Icon name={icon} /> : null)}
       <span className="tx-listrow__text">
         <span className="tx-listrow__title">{title}</span>
         {secondary ? <span className="tx-listrow__secondary">{secondary}</span> : null}

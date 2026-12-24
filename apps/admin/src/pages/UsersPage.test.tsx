@@ -794,7 +794,7 @@ test("turn off: a second step, then a USER_DISABLE proposal", async () => {
     screen.getByText("They will not be able to sign in once a senior officer approves."),
   ).toBeTruthy();
   expect(posts(calls)).toEqual([]);
-  fireEvent.click(screen.getByRole("button", { name: "No, go back" }));
+  fireEvent.click(screen.getByRole("button", { name: "Go back" }));
   expect(posts(calls)).toEqual([]);
   fireEvent.click(screen.getByRole("button", { name: "Turn off this user" }));
   fireEvent.click(screen.getByRole("button", { name: "Yes, send for approval" }));
@@ -978,7 +978,7 @@ test("reissue: going back at the second step sends nothing", async () => {
   const { calls } = setup("ADMIN");
   await openRow("Ravi Kumar");
   fireEvent.click(screen.getByRole("button", { name: ASK }));
-  fireEvent.click(screen.getByRole("button", { name: "No, go back" }));
+  fireEvent.click(screen.getByRole("button", { name: "Go back" }));
   expect(posts(calls)).toEqual([]);
 });
 

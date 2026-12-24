@@ -103,6 +103,39 @@ export function TextField(props: TextFieldProps) {
   );
 }
 
+export interface PasswordFieldProps
+  extends TextFieldBaseProps, Omit<InputHTMLAttributes<HTMLInputElement>, OwnAttributes | "type"> {}
+
+/** A password with its Show button inside the field: the two belong together, and the button is not a next step. */
+export function PasswordField({ label, hint, error, onChange, ...rest }: PasswordFieldProps) {
+  const { t } = useUi();
+  const id = useId();
+  const [shown, setShown] = useState(false);
+  return (
+    <FieldShell id={id} label={label} hint={hint} error={error} required={rest.required}>
+      <span className="tx-password">
+        <input
+          {...rest}
+          id={id}
+          className="tx-input"
+          type={shown ? "text" : "password"}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy(id, hint, error)}
+          onChange={(event) => onChange?.(event.target.value)}
+        />
+        <button
+          type="button"
+          className="tx-password__toggle"
+          aria-label={t(shown ? "password.hideLabel" : "password.showLabel")}
+          onClick={() => setShown((value) => !value)}
+        >
+          {t(shown ? "password.hide" : "password.show")}
+        </button>
+      </span>
+    </FieldShell>
+  );
+}
+
 export interface SearchFieldProps {
   label: string;
   onSearch: (query: string) => void;

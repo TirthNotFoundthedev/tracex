@@ -1,4 +1,4 @@
-import type { IconName, RestrictedItemType } from "@tracex/ui";
+import type { IconName, RestrictedItemType, SharedMessageKey } from "@tracex/ui";
 
 import type { components } from "../api/schema";
 import type { MessageKey } from "../i18n";
@@ -20,6 +20,15 @@ export const restrictedType: Record<EntityType, RestrictedItemType> = {
   PHONE: "phone",
   ACCOUNT: "bank",
   VEHICLE: "vehicle",
+};
+
+/** What an item is, in words. */
+export const typeKey: Record<EntityType, SharedMessageKey> = {
+  PERSON: "item.person",
+  ORG: "item.org",
+  PHONE: "item.phone",
+  ACCOUNT: "item.bank",
+  VEHICLE: "item.vehicle",
 };
 
 export const typeInCaseKey: Record<EntityType, MessageKey> = {

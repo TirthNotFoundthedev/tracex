@@ -8,6 +8,7 @@ import {
   Message,
   MoreDetail,
   ReasonList,
+  RoutineChecks,
   type ApiResult,
   type IconName,
   strengthOf,
@@ -18,9 +19,9 @@ import type { AdminApi } from "../api";
 import type { FailureResult } from "../api/resultKeys";
 import type { components } from "../api/schema";
 import { FailureView } from "../components/FailureView";
-import { panelContent, groupPhone } from "../explain";
+import { comparison, panelContent, groupPhone } from "../explain";
 import { dateOnly } from "../format";
-import { t, type Language, type MessageKey } from "../i18n";
+import { t, type AnyMessageKey, type Language, type MessageKey } from "../i18n";
 import { lastDecision, reopeningOf, roleLabel, type Actor } from "../linkHistory";
 
 type LinkDetail = components["schemas"]["LinkDetail"];
@@ -46,7 +47,13 @@ export interface LinkPanelProps {
   lang: Language;
   linkId: string;
   /** Where this link stands in the list being worked through, when it is in it. */
-  position?: { n: number; total: number; totalKnown: boolean; nextId: string | undefined };
+  position?: {
+    n: number;
+    total: number;
+    totalKnown: boolean;
+    prevId: string | undefined;
+    nextId: string | undefined;
+  };
   onBack: () => void;
   onOpen: (linkId: string) => void;
 }
@@ -75,6 +82,14 @@ const ENTITY_ICON: Record<components["schemas"]["EntityType"], IconName> = {
   PHONE: "phone",
   ACCOUNT: "bank",
   VEHICLE: "vehicle",
+};
+
+const TYPE_LABEL: Record<components["schemas"]["EntityType"], AnyMessageKey> = {
+  PERSON: "item.person",
+  ORG: "item.org",
+  PHONE: "item.phone",
+  ACCOUNT: "item.bank",
+  VEHICLE: "item.vehicle",
 };
 
 const displayValue = (type: string, value: string) =>
@@ -188,6 +203,25 @@ export function LinkPanel({ api, lang, linkId, position, onBack, onOpen }: LinkP
     return problem;
   }
 
+  const records = detail.ends.map((end) => ({
+    id: end.entity.entity_id,
+    icon: ENTITY_ICON[end.entity.type],
+    typeLabel: t(TYPE_LABEL[end.entity.type], lang),
+    value: displayValue(end.entity.type, end.entity.display_value),
+    mono: end.entity.type !== "PERSON" && end.entity.type !== "ORG",
+    caseLabel: t("evidence.case", lang, { case: end.case.case_number }),
+    caseTitle: end.case.title ?? undefined,
+  }));
+  const rows = comparison(
+    explanation,
+    detail.ends.map((end) => end.entity.entity_id),
+    lang,
+  );
+  const strength = strengthOf(detail.state, detail.band);
+  const decided = detail.state === "REJECTED" || detail.state === "UNDONE";
+  // The two records stay on the page through every second step, so nobody decides from memory.
+  const pair = <LinkPair {...(decided ? {} : { strength })} records={records} rows={rows} />;
+
   if (view.name === "confirm") {
     return (
       <div className="admin-page">
@@ -208,7 +242,9 @@ export function LinkPanel({ api, lang, linkId, position, onBack, onOpen }: LinkP
               )
             }
             onCancel={() => setView({ name: "panel" })}
-          />
+          >
+            {pair}
+          </ConfirmStep>
         )}
       </div>
     );
@@ -244,11 +280,14 @@ export function LinkPanel({ api, lang, linkId, position, onBack, onOpen }: LinkP
             confirmLabel={t(copy[view.name].yes, lang)}
             {...(view.name === "reject"
               ? { confirmIcon: "reject" as const, confirmVariant: "danger" as const }
-              : { cancelVariant: "secondary" as const })}
+              : {})}
+            cancelVariant="secondary"
             reason={{ label: t(reasonLabel[view.name], lang), min: REASON_MIN, max: REASON_MAX }}
             onConfirm={(reason) => void run(reason ?? "")}
             onCancel={() => setView({ name: "panel" })}
-          />
+          >
+            {pair}
+          </ConfirmStep>
         )}
       </div>
     );
@@ -300,9 +339,7 @@ export function LinkPanel({ api, lang, linkId, position, onBack, onOpen }: LinkP
   const canReopen = allowed.has("REOPEN");
   const anyAction = canConfirm || canReject || canUndo || canReopen;
   const blocked = anyAction ? undefined : blockedKey(detail);
-  const decided = detail.state === "REJECTED" || detail.state === "UNDONE";
   const suggested = detail.state === "SUGGESTED";
-  const strength = strengthOf(detail.state, detail.band);
   const primary = canConfirm ? "confirm" : canUndo ? "undo" : canReopen ? "reopen" : undefined;
   const variant = (which: string) => (primary === which ? "primary" : "secondary");
   const record = (id: string) => explanation.records.find((r) => r.case_id === id);
@@ -310,14 +347,31 @@ export function LinkPanel({ api, lang, linkId, position, onBack, onOpen }: LinkP
   return (
     <div className="admin-page">
       {problem}
-      {position ? (
-        <p className="admin-hint">
-          {t(position.totalKnown ? "queue.position" : "queue.position.loaded", lang, {
-            n: position.n,
-            total: position.total,
-          })}
-        </p>
-      ) : null}
+      <div className="admin-linkbar">
+        <Button variant="secondary" icon="back" onClick={onBack}>
+          {t("queue.backToList", lang)}
+        </Button>
+        {position ? (
+          <>
+            <p className="admin-linkbar__place">
+              {t(position.totalKnown ? "queue.position" : "queue.position.loaded", lang, {
+                n: position.n,
+                total: position.total,
+              })}
+            </p>
+            {position.prevId ? (
+              <Button variant="secondary" onClick={() => onOpen(position.prevId as string)}>
+                {t("queue.previous", lang)}
+              </Button>
+            ) : null}
+            {position.nextId ? (
+              <Button variant="secondary" onClick={() => onOpen(position.nextId as string)}>
+                {t("queue.next", lang)}
+              </Button>
+            ) : null}
+          </>
+        ) : null}
+      </div>
       <h2 className="admin-panel-title">
         {t(
           decided
@@ -371,97 +425,93 @@ export function LinkPanel({ api, lang, linkId, position, onBack, onOpen }: LinkP
           <p className="admin-body">{t("queue.reopened.rerun", lang)}</p>
         </>
       ) : null}
-      <LinkPair
-        {...(decided ? {} : { strength, adminScore: detail.score })}
-        records={detail.ends.map((end) => ({
-          id: end.entity.entity_id,
-          icon: ENTITY_ICON[end.entity.type],
-          value: displayValue(end.entity.type, end.entity.display_value),
-          mono: end.entity.type !== "PERSON" && end.entity.type !== "ORG",
-          caseLine: t("evidence.case", lang, { case: end.case.case_number }),
-        }))}
-      />
-      <div className="admin-actions">
-        {canConfirm ? (
-          <Button
-            variant={variant("confirm")}
-            icon="confirm"
-            disabled={busy}
-            onClick={() => setView({ name: "confirm" })}
-          >
-            {t("queue.confirm", lang)}
-          </Button>
-        ) : null}
-        {canReject ? (
-          <Button
-            variant={variant("reject")}
-            icon="reject"
-            disabled={busy}
-            onClick={() => setView({ name: "reject" })}
-          >
-            {t("queue.reject", lang)}
-          </Button>
-        ) : null}
-        {canUndo ? (
-          <Button
-            variant={variant("undo")}
-            disabled={busy}
-            onClick={() => setView({ name: "undo" })}
-          >
-            {t("queue.undo", lang)}
-          </Button>
-        ) : null}
-        {canReopen ? (
-          <Button
-            variant={variant("reopen")}
-            disabled={busy}
-            onClick={() => setView({ name: "reopen" })}
-          >
-            {t("queue.reopen.button", lang)}
-          </Button>
-        ) : null}
-        {position?.nextId ? (
-          <Button variant="secondary" onClick={() => onOpen(position.nextId as string)}>
-            {t("queue.next", lang)}
-          </Button>
-        ) : null}
-        <Button variant="secondary" onClick={onBack}>
-          {t("queue.backToList", lang)}
-        </Button>
-      </div>
-      {suggested
-        ? content.gates.map((line) => (
-            <p key={line} className="admin-body">
-              {line}
+      <div className="admin-link">
+        <div className="admin-link__evidence">
+          <LinkPair
+            {...(decided ? {} : { strength, adminScore: detail.score })}
+            records={records}
+            rows={rows}
+            notes={suggested ? content.gates : []}
+          />
+          <ReasonList support={content.support} against={content.against} checks={content.checks} />
+          <MoreDetail defaultOpen>
+            <p className="admin-body">
+              {t("queue.more.score", lang, { score: explanation.score })}
             </p>
-          ))
-        : null}
-      <ReasonList support={content.support} against={content.against} checks={content.checks} />
-      {content.sources.length > 0 ? <EvidenceSource sources={content.sources} /> : null}
-      <MoreDetail defaultOpen>
-        <p className="admin-body">{t("queue.more.score", lang, { score: explanation.score })}</p>
-        <p className="admin-body">
-          {t("queue.more.levels", lang, {
-            high: explanation.thresholds.high_min,
-            medium: explanation.thresholds.medium_min,
-          })}
-        </p>
-        <ul className="admin-plain">
-          {detail.ends.map((end) => {
-            const raw = record(end.case.case_id);
-            return raw ? (
-              <li key={end.case.case_id}>
-                {t("queue.more.raw", lang, { case: end.case.case_number, text: raw.raw_text })}
-              </li>
-            ) : null;
-          })}
-        </ul>
-      </MoreDetail>
-      {detail.state === "AUTO" && canUndo ? (
-        <p className="admin-body">{t("queue.autoNote", lang)}</p>
-      ) : null}
-      {blocked ? <Message kind="info">{t(blocked, lang)}</Message> : null}
-      {busy ? <Loading label={t("queue.saving", lang)} /> : null}
+            <p className="admin-body">
+              {t("queue.more.levels", lang, {
+                high: explanation.thresholds.high_min,
+                medium: explanation.thresholds.medium_min,
+              })}
+            </p>
+            <ul className="admin-plain">
+              {detail.ends.map((end) => {
+                const raw = record(end.case.case_id);
+                return raw ? (
+                  <li key={end.case.case_id}>
+                    {t("queue.more.raw", lang, { case: end.case.case_number, text: raw.raw_text })}
+                  </li>
+                ) : null;
+              })}
+            </ul>
+            <RoutineChecks checks={content.checks} />
+            {content.sources.length > 0 ? <EvidenceSource sources={content.sources} /> : null}
+          </MoreDetail>
+        </div>
+        <aside className="admin-link__decide" aria-label={t("queue.decision", lang)}>
+          <h2 className="tx-section__title">{t("queue.decision", lang)}</h2>
+          {detail.state === "AUTO" && canUndo ? (
+            <p className="admin-body">{t("queue.autoNote", lang)}</p>
+          ) : null}
+          {blocked ? <Message kind="info">{t(blocked, lang)}</Message> : null}
+          {!anyAction && !blocked ? (
+            <p className="admin-body">{t("queue.noDecision", lang)}</p>
+          ) : null}
+          {anyAction ? (
+            <div className="admin-actions">
+              {canConfirm ? (
+                <Button
+                  variant={variant("confirm")}
+                  icon="confirm"
+                  disabled={busy}
+                  onClick={() => setView({ name: "confirm" })}
+                >
+                  {t("queue.confirm", lang)}
+                </Button>
+              ) : null}
+              {canReject ? (
+                <Button
+                  variant={variant("reject")}
+                  icon="reject"
+                  disabled={busy}
+                  onClick={() => setView({ name: "reject" })}
+                >
+                  {t("queue.reject", lang)}
+                </Button>
+              ) : null}
+              {canUndo ? (
+                <Button
+                  variant={variant("undo")}
+                  disabled={busy}
+                  onClick={() => setView({ name: "undo" })}
+                >
+                  {t("queue.undo", lang)}
+                </Button>
+              ) : null}
+              {canReopen ? (
+                <Button
+                  variant={variant("reopen")}
+                  disabled={busy}
+                  onClick={() => setView({ name: "reopen" })}
+                >
+                  {t("queue.reopen.button", lang)}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+          {busy ? <Loading label={t("queue.saving", lang)} /> : null}
+        </aside>
+      </div>
     </div>
   );
 }

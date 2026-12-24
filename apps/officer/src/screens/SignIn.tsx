@@ -1,4 +1,4 @@
-import { Button, Loading, Message, TextField, TopBar } from "@tracex/ui";
+import { AppName, Button, Loading, Message, PasswordField, TextField, TopBar } from "@tracex/ui";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import type { Session } from "../api/session";
@@ -23,7 +23,6 @@ export function SignIn({
 }) {
   const [userId, setUserId] = useState("");
   const [password, setPassword] = useState("");
-  const [shown, setShown] = useState(false);
   const [working, setWorking] = useState(false);
   const [problem, setProblem] = useState<FailureKey>();
   const [view, setView] = useState<"signIn" | "setup">("signIn");
@@ -56,8 +55,9 @@ export function SignIn({
   if (view === "setup") {
     return (
       <>
-        <TopBar brand={tt("title")} onLanguageChange={setLang} />
+        <TopBar onLanguageChange={setLang} />
         <main className="officer-page officer-page--form">
+          <AppName>{tt("title")}</AppName>
           <SetPassword
             session={session}
             lang={lang}
@@ -82,9 +82,10 @@ export function SignIn({
 
   return (
     <>
-      <TopBar brand={tt("title")} onLanguageChange={setLang} />
+      <TopBar onLanguageChange={setLang} />
       <main className="officer-page officer-page--form">
-        <h1 className="officer-heading" ref={headingRef} tabIndex={-1}>
+        <AppName>{tt("title")}</AppName>
+        <h1 className="tx-title" ref={headingRef} tabIndex={-1}>
           {tt("signIn.title")}
         </h1>
         {passwordSet && !problem ? <Message kind="success">{tt("setup.done")}</Message> : null}
@@ -104,22 +105,12 @@ export function SignIn({
             autoCapitalize="none"
             spellCheck={false}
           />
-          <div className="officer-password">
-            <TextField
-              label={tt("signIn.password")}
-              type={shown ? "text" : "password"}
-              value={password}
-              onChange={setPassword}
-              autoComplete="current-password"
-            />
-            <Button
-              variant="secondary"
-              aria-label={tt(shown ? "signIn.hideLabel" : "signIn.showLabel")}
-              onClick={() => setShown((value) => !value)}
-            >
-              {tt(shown ? "signIn.hide" : "signIn.show")}
-            </Button>
-          </div>
+          <PasswordField
+            label={tt("signIn.password")}
+            value={password}
+            onChange={setPassword}
+            autoComplete="current-password"
+          />
           {working ? <Loading label={tt("signIn.working")} /> : null}
           <Button type="submit" variant="primary" disabled={working}>
             {tt("signIn.submit")}

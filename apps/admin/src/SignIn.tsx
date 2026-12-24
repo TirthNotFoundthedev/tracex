@@ -1,4 +1,4 @@
-import { Button, Message, TextField } from "@tracex/ui";
+import { AppName, Button, Message, PasswordField, TextField } from "@tracex/ui";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import type { Session } from "./api/session";
@@ -18,7 +18,6 @@ interface SignInProps {
 export function SignIn({ session, lang, sessionEnded, hasTarget = false }: SignInProps) {
   const [userId, setUserId] = useState("");
   const [password, setPassword] = useState("");
-  const [shown, setShown] = useState(false);
   const [working, setWorking] = useState(false);
   const [problem, setProblem] = useState<AnyMessageKey | undefined>(undefined);
   const [view, setView] = useState<"signIn" | "setup">("signIn");
@@ -53,6 +52,7 @@ export function SignIn({ session, lang, sessionEnded, hasTarget = false }: SignI
   if (view === "setup") {
     return (
       <main className="admin-signin">
+        <AppName>{t("title", lang)}</AppName>
         <SetPassword
           session={session}
           lang={lang}
@@ -76,7 +76,8 @@ export function SignIn({ session, lang, sessionEnded, hasTarget = false }: SignI
 
   return (
     <main className="admin-signin">
-      <h1 ref={headingRef} tabIndex={-1} className="admin-title">
+      <AppName>{t("title", lang)}</AppName>
+      <h1 ref={headingRef} tabIndex={-1} className="tx-title">
         {t("signIn.title", lang)}
       </h1>
       {passwordSet && !problem ? <Message kind="success">{t("setup.done", lang)}</Message> : null}
@@ -89,19 +90,12 @@ export function SignIn({ session, lang, sessionEnded, hasTarget = false }: SignI
           autoComplete="username"
           onChange={setUserId}
         />
-        <TextField
+        <PasswordField
           label={t("signIn.password", lang)}
-          type={shown ? "text" : "password"}
           value={password}
           autoComplete="current-password"
           onChange={setPassword}
         />
-        <Button
-          aria-label={t(shown ? "signIn.hideLabel" : "signIn.showLabel", lang)}
-          onClick={() => setShown((value) => !value)}
-        >
-          {t(shown ? "signIn.hide" : "signIn.show", lang)}
-        </Button>
         <Button type="submit" variant="primary" disabled={working}>
           {t(working ? "signIn.working" : "signIn.submit", lang)}
         </Button>

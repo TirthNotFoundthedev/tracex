@@ -39,8 +39,10 @@ test("T-010: the desktop review queue is compact and prioritized", async ({
   for (const [index, item] of queue.items.slice(0, 6).entries()) {
     await expect(rows.nth(index)).toBeVisible();
     const cells = rows.nth(index).locator("td");
-    await expect(cells.nth(2)).toHaveText(item.ends[0].case.case_number);
-    await expect(cells.nth(3)).toHaveText(item.ends[1].case.case_number);
+    // Both cases stand in the Records cell, the first record above the second.
+    const cases = cells.nth(1).locator(".admin-nowrap");
+    await expect(cases.nth(0)).toHaveText(item.ends[0].case.case_number);
+    await expect(cases.nth(1)).toHaveText(item.ends[1].case.case_number);
   }
 
   const desktop = await page.evaluate(() => {
@@ -51,7 +53,7 @@ test("T-010: the desktop review queue is compact and prioritized", async ({
     });
     const reasons = [
       ...document.querySelectorAll<HTMLElement>(
-        '.admin-main[data-page="reviewQueue"] tbody .admin-cell-wrap',
+        '.admin-main[data-page="reviewQueue"] tbody .admin-reason',
       ),
     ];
     return {
@@ -63,7 +65,7 @@ test("T-010: the desktop review queue is compact and prioritized", async ({
           text: reason.innerText,
           title: reason.title,
           height: reason.getBoundingClientRect().height,
-          lineHeight: Number.parseFloat(style.lineHeight),
+          scrollHeight: reason.scrollHeight,
           lineClamp: style.getPropertyValue("-webkit-line-clamp"),
         };
       }),
@@ -73,13 +75,16 @@ test("T-010: the desktop review queue is compact and prioritized", async ({
   expect(desktop.visibleRows).toBeGreaterThanOrEqual(6);
   expect(desktop.reasons.length).toBeGreaterThan(0);
   for (const reason of desktop.reasons) {
-    expect(reason.lineClamp).toBe("2");
-    expect(reason.height).toBeLessThanOrEqual(reason.lineHeight * 2 + 1);
+    // The whole reason shows: nothing is cut off and nothing needs a hover.
+    expect(reason.text).not.toBe("");
+    expect(reason.title).toBe("");
+    expect(reason.lineClamp).toBe("none");
+    expect(reason.scrollHeight).toBeLessThanOrEqual(Math.ceil(reason.height));
   }
   await page.screenshot({ path: testInfo.outputPath("t010-review-queue-desktop.png") });
 });
 
-test("T-010: the phone review queue has no overflow and keeps reasons short", async ({
+test("T-010: the phone review queue has no overflow and shows whole reasons", async ({
   page,
 }, testInfo) => {
   await openReviewQueue(page, { width: 375, height: 812 });
@@ -87,7 +92,7 @@ test("T-010: the phone review queue has no overflow and keeps reasons short", as
   const phone = await page.evaluate(() => {
     const reasons = [
       ...document.querySelectorAll<HTMLElement>(
-        '.admin-main[data-page="reviewQueue"] tbody .admin-cell-wrap',
+        '.admin-main[data-page="reviewQueue"] tbody .admin-reason',
       ),
     ];
     return {
@@ -102,7 +107,6 @@ test("T-010: the phone review queue has no overflow and keeps reasons short", as
           lineClamp: style.getPropertyValue("-webkit-line-clamp"),
           height: reason.getBoundingClientRect().height,
           scrollHeight: reason.scrollHeight,
-          clientHeight: reason.clientHeight,
         };
       }),
     };
@@ -112,9 +116,11 @@ test("T-010: the phone review queue has no overflow and keeps reasons short", as
   expect(phone.scrollWidth).toBeLessThanOrEqual(phone.innerWidth);
   expect(phone.reasons.length).toBeGreaterThan(0);
   for (const reason of phone.reasons) {
-    expect(reason.overflow).toBe("hidden");
-    expect(reason.lineClamp).toBe("2");
-    expect(reason.height).toBeLessThanOrEqual(reason.scrollHeight);
+    expect(reason.text).not.toBe("");
+    expect(reason.title).toBe("");
+    expect(reason.overflow).toBe("visible");
+    expect(reason.lineClamp).toBe("none");
+    expect(reason.scrollHeight).toBeLessThanOrEqual(Math.ceil(reason.height));
   }
 });
 

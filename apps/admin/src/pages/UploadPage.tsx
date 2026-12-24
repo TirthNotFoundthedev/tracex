@@ -284,7 +284,6 @@ export function UploadPage({ api, lang, pollMs = 3000 }: UploadPageProps) {
 
   return (
     <div className="admin-page">
-      <h2>{t("upload.title", lang)}</h2>
       {missing.length > 1 ? (
         <Message kind="error">{t("common.fillInCount", lang, { n: missing.length })}</Message>
       ) : null}

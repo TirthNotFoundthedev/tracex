@@ -15,7 +15,7 @@ body {
 
 /* Sign in and set a password: short fields, so the column is as wide as the fields. */
 .officer-page--form {
-  max-inline-size: 30rem;
+  max-inline-size: calc(var(--form-width) + 2 * var(--space-4));
 }
 
 .officer-head {
@@ -34,27 +34,32 @@ body {
   color: var(--color-ink-2);
 }
 
-.officer-heading {
-  margin: 0;
-  font-size: var(--text-xl);
-  line-height: var(--leading-tight);
-}
-
 .officer-form {
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
 }
 
-.officer-password {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--tap-gap);
+.officer-page--form .tx-button {
+  inline-size: 100%;
 }
 
-.officer-password > :first-child {
-  flex: 1 1 14rem;
+/* Plain words at the end of a row. A coloured chip on every row would shout louder than the case number. */
+.officer-count {
+  color: var(--color-action);
+  font-size: var(--text-secondary);
+  font-weight: var(--weight-semibold);
+}
+
+.officer-later {
+  display: flex;
+  justify-content: center;
+}
+
+.officer-hidden {
+  gap: var(--space-4);
+  padding-block-start: var(--space-5);
+  border-block-start: var(--border-1) solid var(--color-line-soft);
 }
 
 /* One surface for the whole list; rows are told apart by a hairline, not by a box each. */
@@ -104,35 +109,25 @@ body {
   overflow-wrap: anywhere;
 }
 
-/* One match: the strength is the head of the card, then the other case, then the button. */
+/* One match: the strength is the band on top, then the other case, then the button. The edge stays neutral, so
+   only the band speaks and a locked case is the one card with a dashed outline. */
 .officer-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-4);
-  padding: 0 var(--space-4) var(--space-4);
-  border: var(--border-1) solid var(--color-strong-edge);
+  border: var(--border-1) solid var(--color-line);
   border-radius: var(--radius);
   background: var(--color-paper);
   overflow: hidden;
 }
 
-.officer-card[data-kind="possible"] {
-  border: var(--border-2) dashed var(--color-check-edge);
+.officer-card__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-4);
 }
 
-.officer-card > .tx-strength {
-  align-self: stretch;
-  flex-flow: row wrap;
-  align-items: center;
-  justify-content: space-between;
-  max-inline-size: none;
-  margin-inline: calc(-1 * var(--space-4));
-  border: 0;
-}
-
-.officer-card > .tx-strength .tx-strength__bar {
-  inline-size: 6rem;
+.officer-card .tx-strength {
+  display: flex;
 }
 
 .officer-card__text {
@@ -148,7 +143,7 @@ body {
 }
 
 /* Buttons side by side are the same width (DESIGN_RULES section 5); on a phone they stack at full width. */
-.officer-page .tx-actions {
+.officer-page > .tx-actions {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 18rem));
 }
@@ -162,6 +157,7 @@ body {
 
 .officer-page .tx-actions.officer-decisions > .tx-button {
   flex: 1 1 0;
+  padding-inline: var(--space-3);
   white-space: normal;
 }
 

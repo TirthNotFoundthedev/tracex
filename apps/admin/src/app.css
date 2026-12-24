@@ -42,18 +42,14 @@ body {
     display: none;
   }
 
-  /* A shorter header: tighter gaps and button padding so the name, the language and Sign out share one row. */
+  /* One header row: tighter gaps and button padding for the name, the language and Sign out. */
   .tx-topbar {
-    gap: var(--space-2) var(--space-3);
-    padding-block: var(--space-2);
+    gap: var(--space-1);
+    padding-block: var(--space-1);
   }
 
   .tx-topbar .tx-button {
-    padding-inline: var(--space-3);
-  }
-
-  .tx-topbar__title {
-    font-size: var(--text-body);
+    padding-inline: var(--space-2);
   }
 }
 
@@ -90,36 +86,37 @@ body {
   }
 }
 
-.admin-title {
-  margin: 0 0 var(--space-4);
-  font-size: var(--text-lg);
-  line-height: var(--leading-en);
-}
-
+/* Same width and order as the officer form: name, title, fields, then full-width buttons. */
 .admin-signin {
-  max-inline-size: 28rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-inline-size: calc(var(--form-width) + 2 * var(--space-4));
   margin-inline: auto;
-  padding: var(--space-4);
+  padding: var(--space-7) var(--space-4);
 }
 
 .admin-signin form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  align-items: flex-start;
+  gap: var(--space-4);
+  align-items: stretch;
 }
 
-/* On a phone the fields and buttons use the full width, so the user ID and password are easy to hit. */
 @media (max-width: 40em) {
-  .admin-signin form {
-    align-items: stretch;
+  .admin-signin {
+    padding-block-start: var(--space-5);
   }
+}
+
+.admin-main > .tx-title {
+  margin-block-end: var(--space-5);
 }
 
 .admin-page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-5);
 }
 
 .admin-form {
@@ -127,7 +124,12 @@ body {
   flex-direction: column;
   gap: var(--space-3);
   align-items: flex-start;
-  max-inline-size: 36rem;
+  max-inline-size: 35rem;
+}
+
+.admin-form > .tx-filedrop,
+.admin-form > .tx-field {
+  inline-size: 100%;
 }
 
 .admin-actions {
@@ -169,7 +171,7 @@ body {
 .admin-values dd {
   margin: 0;
   min-inline-size: 0;
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   /* A long sign-in name has no spaces: it wraps instead of pushing the page wider than a phone. */
   overflow-wrap: anywhere;
 }
@@ -364,42 +366,216 @@ body {
   padding-inline-start: var(--space-4);
 }
 
-/*
- * Review queue (T-010): short rows so more links fit on one screen. Cells are tight, the strength badge is the
- * compact one-line form (icon, short word, score, small bar), case numbers stay on one line, and the main reason
- * wraps in its cell. The words above the list explain the two levels and the sort order.
- */
-.admin-main[data-page="reviewQueue"] .tx-table th,
+/* Which list and its filters in one row, so the table starts high on the page. */
+.admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+/* A list to work through: at least six whole rows on a 1280 by 800 screen (T-010). */
 .admin-main[data-page="reviewQueue"] .tx-table td {
-  padding-block: 2px;
+  padding-block: var(--space-1);
 }
 
-.admin-main[data-page="reviewQueue"] .tx-table .admin-cell-wrap {
-  display: -webkit-box;
-  max-inline-size: 18rem;
-  overflow: hidden;
-  white-space: normal;
+@media (min-width: 40.01em) {
+  .admin-main[data-page="reviewQueue"] .admin-page {
+    gap: var(--space-4);
+  }
+
+  .admin-main[data-page="reviewQueue"] > .tx-title {
+    margin-block-end: var(--space-3);
+  }
+
+  .admin-main[data-page="reviewQueue"] .tx-table th {
+    padding-block: 0;
+  }
+
+  /* The bar goes under the words: the row has two lines anyway, and the reason gets the width. */
+  .admin-main[data-page="reviewQueue"] .tx-table .tx-strength {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+  }
+
+  .admin-main[data-page="reviewQueue"] .tx-table .tx-strength__score {
+    min-inline-size: 0;
+  }
+}
+
+/* Wide enough for most reasons in two lines. Between this and a phone the reason takes what is left. */
+@media (min-width: 75em) {
+  .admin-main[data-page="reviewQueue"] .admin-reason {
+    min-inline-size: 22rem;
+  }
+}
+
+/* A sign-in name has no spaces: a long one wraps instead of pushing the table past the screen. */
+.admin-main[data-page="users"] .tx-table td:nth-child(-n + 2) {
   overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 
-.admin-main[data-page="reviewQueue"] .tx-table .admin-cell-clip {
-  display: -webkit-box;
-  max-inline-size: 14rem;
-  overflow: hidden;
-  white-space: normal;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+/* Review queue: both records of a link in one row, a line each, so they are read against each other. */
+.admin-records {
+  display: grid;
+  grid-template-columns: 5rem max-content minmax(0, 1fr);
+  gap: 0 var(--space-3);
+  min-inline-size: 17rem;
+}
+
+.admin-records__type {
+  grid-row: 1 / span 2;
+  color: var(--color-ink-2);
+  font-size: var(--text-secondary);
+}
+
+.admin-records__row {
+  display: grid;
+  grid-column: 2 / -1;
+  grid-template-columns: subgrid;
+}
+
+.admin-records__row > .admin-nowrap {
+  color: var(--color-ink-2);
+}
+
+.admin-records__value {
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+/* A reason is always whole: what is cut off may be the part that matters. */
+.admin-reason {
+  display: block;
+  max-inline-size: 30rem;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 40em) {
-  .admin-main[data-page="reviewQueue"] .tx-table .admin-cell-clip {
-    display: block;
-    max-inline-size: none;
-    overflow: visible;
-    -webkit-line-clamp: unset;
+  /* One width for every row, so the records start at the same place down the list. */
+  .admin-records {
+    flex: 0 0 72%;
+    grid-template-columns: max-content minmax(0, 1fr);
+    min-inline-size: 0;
   }
+
+  .admin-records__type {
+    grid-row: auto;
+    grid-column: 1 / -1;
+  }
+
+  .admin-records__row {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Moving through the queue: back, the place in the list, then one link either way. */
+.admin-linkbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.admin-linkbar__place {
+  margin-inline-start: auto;
+  padding-inline-end: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 40em) {
+  .admin-linkbar__place {
+    margin-inline-start: 0;
+  }
+}
+
+/* The evidence, then the decision beside it. */
+.admin-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 17rem;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.admin-link__evidence {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.admin-link__decide {
+  position: sticky;
+  inset-block-start: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-inline-start: var(--space-5);
+  border-inline-start: var(--border-1) solid var(--color-line-soft);
+}
+
+.admin-link__decide .admin-actions {
+  flex-direction: column;
+}
+
+/* Flex, not grid: a sticky grid item can only move inside its own row, so it would never stick here. */
+@media (max-width: 64em) {
+  .admin-link {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .admin-link__decide {
+    position: static;
+    padding: var(--space-3) 0;
+    border-inline-start: 0;
+    border-block-start: var(--border-2) solid var(--color-line);
+    background: var(--color-paper);
+  }
+
+  .admin-link__decide > .tx-section__title {
+    display: none;
+  }
+}
+
+/* The decision stays in reach at the bottom edge while the evidence scrolls, when the screen is tall enough. */
+@media (max-width: 64em) and (min-height: 40em) {
+  .admin-link__decide {
+    position: sticky;
+    inset-block-end: 0;
+  }
+
+  /* What has focus is never behind the decision. */
+  html:has(.admin-link__decide) {
+    scroll-padding-block-end: 14rem;
+  }
+}
+
+/* Turning an account off is not one more edit, so it stands apart from the form above. */
+.admin-access {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-block-start: var(--space-5);
+  padding-block-start: var(--space-5);
+  border-block-start: var(--border-1) solid var(--color-line-soft);
+}
+
+.admin-main[data-page="audit"] .tx-table td {
+  vertical-align: top;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-case-list summary {
+  /* A full-size target that does not make the row taller than its neighbours need. */
+  min-block-size: var(--tap-min);
+  margin-block: calc(-1 * var(--space-2));
+  line-height: var(--tap-min);
+  color: var(--color-action);
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .admin-sortnote {
@@ -408,56 +584,49 @@ body {
   gap: var(--space-1);
 }
 
-/* One line with an ellipsis; the full text is in the opened link and in the title. */
-.admin-cell-clip {
-  display: block;
-  max-inline-size: 20rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /*
- * A8: legend in a row above the drawing, the drawing at full width, the selected-item panel below it.
- * Nothing sits beside or over the drawing or the list tables.
+ * A8: the drawing with the selected item and the legend in a column beside it; on a narrow screen they follow
+ * the drawing. Nothing sits over the drawing or the list tables.
  */
 .admin-graph {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  min-inline-size: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 17rem;
+  grid-template-rows: auto 1fr;
+  gap: var(--space-5);
+}
+
+.admin-graph > .tx-graph {
+  grid-row: 1 / span 2;
 }
 
 .admin-graph .tx-legend {
-  flex-direction: row;
-  flex-wrap: wrap;
-  column-gap: var(--space-6);
-  align-items: flex-start;
+  align-self: start;
 }
 
-.admin-graph .tx-legend__title,
-.admin-graph .tx-legend__head {
-  flex: 1 1 100%;
-  margin: 0;
-}
+@media (max-width: 64em) {
+  .admin-graph {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
 
-.admin-graph .tx-legend__list {
-  flex-direction: row;
-  flex-wrap: wrap;
-  column-gap: var(--space-5);
+  .admin-graph > .tx-graph {
+    grid-row: auto;
+  }
 }
 
 /*
- * The drawing sits in a box of bounded height that scrolls inside itself, so 150 nodes never stretch the
- * page. The side padding leaves room for long labels at the edge, so no label is cut off.
+ * A crowded drawing sits in a box of bounded height that scrolls inside itself, so 150 nodes never stretch the
+ * page. A small one is shown whole. The side padding leaves room for long labels at the edge.
  */
 .admin-graph .tx-graph__frame {
-  max-block-size: min(75vh, 44rem);
-  overflow: auto;
-  padding-inline: 3rem;
+  padding-inline: var(--space-6);
 }
 
-/* On a phone the padding would shrink the drawing below readable size, so it stays small. */
+.admin-graph .tx-graph__frame[data-dense="true"] {
+  max-block-size: min(75vh, 44rem);
+  overflow: auto;
+}
+
 @media (max-width: 48rem) {
   .admin-graph .tx-graph__frame {
     padding-inline: var(--space-1);
@@ -478,7 +647,6 @@ body {
   flex-direction: column;
   gap: var(--space-3);
   min-inline-size: 0;
-  max-inline-size: 40rem;
 }
 
 /* The setup code, shown once to the approver (TIR-115). */

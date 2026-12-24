@@ -6,7 +6,7 @@ import { en } from "../lib/i18n";
 import { seedPasswords } from "../lib/seed";
 import { officerOrigin } from "../lib/origins";
 
-test("T-016: case list, UPI icon, wrong password and history", async ({
+test("T-016: case list, UPI words, wrong password and history", async ({
   page,
   request,
   baseURL,
@@ -41,13 +41,15 @@ test("T-016: case list, UPI icon, wrong password and history", async ({
   if (!upi) throw new Error("C-101 has no UPI entity");
   if (!phone) throw new Error("C-101 has no phone entity");
 
-  const upiRow = page.locator("button.tx-listrow").filter({ hasText: upi.display_value });
-  await expect(upiRow).toBeVisible();
-  await expect(upiRow.locator("svg").first()).toHaveClass(/lucide-landmark/);
-  await expect(upiRow.locator("svg").first()).not.toHaveClass(/lucide-phone/);
+  // An item to check is listed at the top as well, so take the row in the item's own group.
+  const upiRow = page.locator("button.tx-listrow").filter({ hasText: upi.display_value }).last();
+  await expect(upiRow).toContainText(en["case.upiId"]);
 
-  const phoneRow = page.locator("button.tx-listrow").filter({ hasText: phone.display_value });
-  await expect(phoneRow.locator("svg").first()).toHaveClass(/lucide-phone/);
+  const phoneRow = page
+    .locator("button.tx-listrow")
+    .filter({ hasText: phone.display_value })
+    .last();
+  await expect(phoneRow).not.toContainText(en["case.upiId"]);
 
   await phoneRow.click();
   await expect(page).toHaveURL(new RegExp(`/items/${phone.entity_id}$`));

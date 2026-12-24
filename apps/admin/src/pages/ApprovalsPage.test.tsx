@@ -181,11 +181,11 @@ test("choosing 90 days is what is sent and what the question says", async () => 
   );
 });
 
-test("No, go back leaves the request untouched", async () => {
+test("Go back leaves the request untouched", async () => {
   const { calls } = setup("SUPERVISOR");
   await openRow("Meena Rao");
   fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
-  fireEvent.click(screen.getByRole("button", { name: "No, go back" }));
+  fireEvent.click(screen.getByRole("button", { name: "Go back" }));
   expect(screen.getByRole("button", { name: "Approve" })).toBeTruthy();
   expect(calls.some((c) => c.method === "POST")).toBe(false);
 });
@@ -1267,7 +1267,7 @@ test("two approvals that both answer late keep both setup codes", async () => {
   await act(async () => answers[CHG2]?.(withCode(priya, CODE_2)));
   expect(await screen.findByText(CODE)).toBeTruthy();
   expect(screen.getByText(CODE_2)).toBeTruthy();
-  const ids = screen.getAllByRole("heading", { level: 3 }).map((h) => h.id);
+  const ids = screen.getAllByRole("heading", { name: /^Setup code for/ }).map((h) => h.id);
   expect(ids.every(Boolean)).toBe(true);
   expect(new Set(ids).size).toBe(ids.length);
   fireEvent.click(
@@ -1318,7 +1318,7 @@ test("a code stays when the officer leaves Approvals and comes back (D110)", asy
   expect(await screen.findByText(CODE)).toBeTruthy();
   view.unmount();
   renderPage(<ApprovalsPage api={fake.api} lang="en" role="SENIOR" userId={ME} />);
-  await screen.findByRole("heading", { name: "Approvals" });
+  await screen.findByRole("button", { name: /Changes/ });
   expect(screen.getByText(CODE)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: t("approvals.setup.dismiss", "en") }));
   expect(screen.queryByText(CODE)).toBeNull();
@@ -1337,14 +1337,14 @@ test("a code held before Approvals opens is still shown under StrictMode", async
       <ApprovalsPage api={fake.api} lang="en" role="SENIOR" userId={ME} />
     </StrictMode>,
   );
-  await screen.findByRole("heading", { name: "Approvals" });
+  await screen.findByRole("button", { name: /Changes/ });
   expect(screen.getByText(CODE)).toBeTruthy();
 });
 
 test("a code that appears while focus is in a field is announced without taking focus", async () => {
   const fake = fakeApi({ "GET /pending-changes": page([]), "GET /jurisdictions": districtList });
   renderPage(<ApprovalsPage api={fake.api} lang="en" role="SENIOR" userId={ME} />);
-  await screen.findByRole("heading", { name: "Approvals" });
+  await screen.findByRole("button", { name: /Changes/ });
   const field = document.createElement("input");
   document.body.appendChild(field);
   field.focus();
@@ -1368,7 +1368,7 @@ test("a held code is dropped at its own end date", async () => {
     "GET /jurisdictions": districtList,
   });
   renderPage(<ApprovalsPage api={fake.api} lang="en" role="SENIOR" userId={ME} />);
-  await screen.findByRole("heading", { name: "Approvals" });
+  await screen.findByRole("button", { name: /Changes/ });
   vi.useFakeTimers();
   try {
     const soon = new Date(Date.now() + 10 * 60_000).toISOString();
@@ -1393,7 +1393,7 @@ test("a held code is dropped at its own end date", async () => {
 test("a late code panel does not take focus from a field the officer is typing in", async () => {
   const fake = fakeApi({ "GET /pending-changes": page([]), "GET /jurisdictions": districtList });
   renderPage(<ApprovalsPage api={fake.api} lang="en" role="SENIOR" userId={ME} />);
-  await screen.findByRole("heading", { name: "Approvals" });
+  await screen.findByRole("button", { name: /Changes/ });
   const field = document.createElement("input");
   document.body.appendChild(field);
   field.focus();
@@ -1414,7 +1414,7 @@ test("a late code panel does not take focus from a field the officer is typing i
 test("a late code panel takes focus when nothing is focused", async () => {
   const fake = fakeApi({ "GET /pending-changes": page([]), "GET /jurisdictions": districtList });
   renderPage(<ApprovalsPage api={fake.api} lang="en" role="SENIOR" userId={ME} />);
-  await screen.findByRole("heading", { name: "Approvals" });
+  await screen.findByRole("button", { name: /Changes/ });
   (document.activeElement as HTMLElement | null)?.blur();
   act(() =>
     setupHandoffFor(fake.api).add({

@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from "react";
 
 import { useUi } from "./context";
+import { openChecks, saidAlready } from "./compare";
 import { Icon } from "./Icon";
 
 export interface Source {
@@ -30,7 +31,7 @@ export function EvidenceSource({ sources }: { sources: Source[] }) {
       <h2 className="tx-section__title" id={headingId}>
         {t("evidence.heading")}
       </h2>
-      <ul className="tx-plainlist">
+      <ul className="tx-plainlist" role="list">
         {sources.map((source, index) => (
           <li key={`${index}-${source.caseNumber}-${source.documentType}`}>
             <SourceLine source={source} />
@@ -58,6 +59,8 @@ export interface CheckLine {
   text: string;
   tone: CheckTone;
   detail?: string;
+  /** The "Why it may be wrong" list already says this, so it is not said twice. */
+  repeated?: boolean;
 }
 
 const CLEAR_OUTCOMES = new Set(["AGREE", "NONE"]);
@@ -87,6 +90,7 @@ export function checkLines(
   checks: readonly StoredCheck[] | undefined,
   sentence: (templateKey: string) => string | undefined,
   name: (value: string) => string = (value) => value,
+  against: readonly { template_key: string; params: unknown }[] = [],
 ): CheckLine[] {
   const lines: CheckLine[] = [];
   for (const check of checks ?? []) {
@@ -102,6 +106,7 @@ export function checkLines(
       .map((side) => side.values.map(name).join(", "))
       .filter(Boolean);
     if (sides.length > 0) line.detail = sides.join(" / ");
+    if (saidAlready(check.template_key, against)) line.repeated = true;
     lines.push(line);
   }
   return lines;
@@ -122,7 +127,7 @@ export interface ReasonListProps {
 function ReasonItems({ reasons, kind }: { reasons: Reason[]; kind: "support" | "against" }) {
   const { t } = useUi();
   return (
-    <ul className="tx-reasons">
+    <ul className="tx-reasons" role="list">
       {reasons.map((reason, index) => (
         <li key={`${index}-${reason.text}`} className="tx-reason" data-kind={kind}>
           <Icon name={kind === "support" ? "confirm" : "possible"} />
@@ -147,25 +152,31 @@ const CHECK_ICON = {
 } as const;
 
 function CheckItems({ checks }: { checks: CheckLine[] }) {
+  return (
+    <ul className="tx-reasons" role="list">
+      {checks.map((check, index) => (
+        <li key={`${index}-${check.text}`} className="tx-reason" data-kind={`check-${check.tone}`}>
+          <Icon name={CHECK_ICON[check.tone]} />
+          <span className="tx-reason__body">
+            <span className="tx-reason__text">{check.text}</span>
+            {check.detail ? <span className="tx-source">{check.detail}</span> : null}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The routine checks, for "More detail": the ones that came out clear and the ones already said above. */
+export function RoutineChecks({ checks }: { checks: CheckLine[] }) {
   const { t } = useUi();
+  const open = new Set(openChecks(checks));
+  const rest = checks.filter((check) => !open.has(check) && check.text !== "");
+  if (rest.length === 0) return null;
   return (
     <>
       <p className="tx-body">{t("reasons.checks")}</p>
-      <ul className="tx-reasons">
-        {checks.map((check, index) => (
-          <li
-            key={`${index}-${check.text}`}
-            className="tx-reason"
-            data-kind={`check-${check.tone}`}
-          >
-            <Icon name={CHECK_ICON[check.tone]} />
-            <span className="tx-reason__body">
-              <span className="tx-reason__text">{check.text}</span>
-              {check.detail ? <span className="tx-source">{check.detail}</span> : null}
-            </span>
-          </li>
-        ))}
-      </ul>
+      <CheckItems checks={rest} />
     </>
   );
 }
@@ -173,14 +184,15 @@ function CheckItems({ checks }: { checks: CheckLine[] }) {
 /**
  * Both sections always appear; if nothing is against the link, it says so, so the
  * officer sees that the system looked (DESIGN_RULES section 9). It never says so when a check
- * differs or could not be made (T-020, D115): the checks are listed instead.
+ * differs or could not be made (T-020, D115): those checks are listed instead. The page puts the
+ * others in "More detail" with `RoutineChecks`.
  */
 export function ReasonList({ support, against, checks = [] }: ReasonListProps) {
   const { t } = useUi();
   const forId = useId();
   const againstId = useId();
   const allClear = checks.every((check) => check.tone === "clear");
-  const shown = checks.filter((check) => check.text !== "");
+  const shown = openChecks(checks).filter((check) => check.text !== "");
   return (
     <>
       <section className="tx-section" aria-labelledby={forId}>

@@ -86,7 +86,7 @@ describe("RestrictedCard states (design-flows O9)", () => {
 });
 
 describe("ConfirmStep safe choice (design-flows O7)", () => {
-  test("with a danger confirm, No go back is primary and comes first", () => {
+  test("with a danger confirm, Go back is primary and comes first", () => {
     const { container } = ui(
       <ConfirmStep
         title="Reject this link?"
@@ -97,7 +97,7 @@ describe("ConfirmStep safe choice (design-flows O7)", () => {
       />,
     );
     const buttons = screen.getAllByRole("button");
-    expect(buttons.map((node) => node.textContent)).toEqual(["No, go back", "Yes, reject"]);
+    expect(buttons.map((node) => node.textContent)).toEqual(["Go back", "Yes, reject"]);
     expect(buttons[0]?.getAttribute("data-variant")).toBe("primary");
     expect(buttons[1]?.getAttribute("data-variant")).toBe("danger");
     expect(container.querySelectorAll('[data-variant="primary"]')).toHaveLength(1);
@@ -114,7 +114,7 @@ describe("ConfirmStep safe choice (design-flows O7)", () => {
         onCancel={() => {}}
       />,
     );
-    expect(screen.getByRole("button", { name: "No, go back" }).getAttribute("data-variant")).toBe(
+    expect(screen.getByRole("button", { name: "Go back" }).getAttribute("data-variant")).toBe(
       "secondary",
     );
   });
@@ -129,7 +129,7 @@ describe("ConfirmStep safe choice (design-flows O7)", () => {
       />,
     );
     const buttons = screen.getAllByRole("button");
-    expect(buttons.map((node) => node.textContent)).toEqual(["Yes, undo", "No, go back"]);
+    expect(buttons.map((node) => node.textContent)).toEqual(["Yes, undo", "Go back"]);
     expect(buttons[1]?.getAttribute("data-variant")).toBe("secondary");
   });
 });

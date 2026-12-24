@@ -2,6 +2,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { App } from "./App";
+import { en as uiEn } from "@tracex/ui";
+
 import { en } from "./i18n/en";
 import { hi } from "./i18n/hi";
 
@@ -58,10 +60,10 @@ afterEach(() => {
 describe("set your password (officer)", () => {
   test("the sign-in page has a way to the set-password form, and back", () => {
     open({ status: 204 });
-    expect(screen.getByRole("heading", { level: 2, name: en["setup.title"] })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: en["setup.title"] })).toBeTruthy();
     expect(field(en["setup.code"])).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: en["setup.back"] }));
-    expect(screen.getByRole("heading", { level: 2, name: en["signIn.title"] })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: en["signIn.title"] })).toBeTruthy();
   });
 
   test("each empty field has its own error, tied to the field, and nothing is sent", () => {
@@ -103,11 +105,11 @@ describe("set your password (officer)", () => {
   test("focus moves to the heading when the form opens, and on the way back", () => {
     open({ status: 204 });
     expect(document.activeElement).toBe(
-      screen.getByRole("heading", { level: 2, name: en["setup.title"] }),
+      screen.getByRole("heading", { level: 1, name: en["setup.title"] }),
     );
     fireEvent.click(screen.getByRole("button", { name: en["setup.back"] }));
     expect(document.activeElement).toBe(
-      screen.getByRole("heading", { level: 2, name: en["signIn.title"] }),
+      screen.getByRole("heading", { level: 1, name: en["signIn.title"] }),
     );
   });
 
@@ -117,7 +119,7 @@ describe("set your password (officer)", () => {
     submit();
     await screen.findByText(en["setup.done"]);
     expect(document.activeElement).toBe(
-      screen.getByRole("heading", { level: 2, name: en["signIn.title"] }),
+      screen.getByRole("heading", { level: 1, name: en["signIn.title"] }),
     );
   });
 
@@ -151,7 +153,7 @@ describe("set your password (officer)", () => {
     fill();
     submit();
     await screen.findByText(en["setup.done"]);
-    expect(screen.getByRole("heading", { level: 2, name: en["signIn.title"] })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: en["signIn.title"] })).toBeTruthy();
     expect((screen.getByLabelText(en["signIn.userId"]) as HTMLInputElement).value).toBe("asha");
     expect((screen.getByLabelText(en["signIn.password"]) as HTMLInputElement).value).toBe("");
     const page = document.body.innerHTML;
@@ -270,20 +272,20 @@ describe("set your password (officer)", () => {
     const api = setup({ status: 204 });
     render(<App fetchImpl={api.fetchImpl} />);
     expect(api.calls).toEqual([]);
-    expect(screen.getByRole("button", { name: en["signIn.showLabel"] })).toBeTruthy();
+    expect(screen.getByRole("button", { name: uiEn["password.showLabel"] })).toBeTruthy();
   });
 
   test("the password can be shown and hidden", () => {
     open({ status: 204 });
     expect(field(en["setup.newPassword"]).type).toBe("password");
-    fireEvent.click(screen.getByRole("button", { name: en["signIn.showLabel"] }));
+    fireEvent.click(screen.getByRole("button", { name: uiEn["password.showLabel"] }));
     expect(field(en["setup.newPassword"]).type).toBe("text");
-    expect(screen.getByRole("button", { name: en["signIn.hideLabel"] })).toBeTruthy();
+    expect(screen.getByRole("button", { name: uiEn["password.hideLabel"] })).toBeTruthy();
   });
 
   test("Hindi shows the Hindi form, and the failure is one Hindi message", async () => {
     open({ status: 401 }, "hi");
-    expect(screen.getByRole("heading", { level: 2, name: hi["setup.title"] })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: hi["setup.title"] })).toBeTruthy();
     fireEvent.change(screen.getByLabelText(hi["setup.userId"]), { target: { value: "asha" } });
     fireEvent.change(screen.getByLabelText(new RegExp(`^${hi["setup.code"]}`)), {
       target: { value: CODE },

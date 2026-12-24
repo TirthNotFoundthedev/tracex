@@ -619,6 +619,11 @@ function UserForm({
 
   return (
     <div className="admin-detail">
+      <div className="admin-actions">
+        <Button variant="secondary" icon="back" disabled={busy || unknown} onClick={onBack}>
+          {t("state.backToList", lang)}
+        </Button>
+      </div>
       {user ? (
         <dl className="admin-values">
           <dt>{t("users.field.name", lang)}</dt>
@@ -737,70 +742,70 @@ function UserForm({
           </div>
         </form>
       ) : null}
-      {canEdit && user && step === "view" ? (
-        <div className="admin-actions">
-          <Button
-            variant={user.active ? "danger" : "secondary"}
-            disabled={blocked}
-            onClick={() => setStep("confirm")}
-          >
-            {t(user.active ? "users.turnOff" : "users.turnOn", lang)}
-          </Button>
-        </div>
-      ) : null}
-      {canEdit && user && user.active && step === "view" ? (
-        <div className="admin-actions">
-          <Button
-            variant="secondary"
-            disabled={blocked || reissueRecorded}
-            onClick={() => setStep("reissue")}
-          >
-            {t("users.reissue", lang)}
-          </Button>
-        </div>
-      ) : null}
-      {canEdit && user && step === "reissue" ? (
-        <div className="admin-form">
-          <p>{t("users.reissue.confirm", lang, { name: user.display_name })}</p>
-          <div className="admin-actions">
-            <Button
-              variant="primary"
-              icon="confirm"
-              disabled={blocked || reissueRecorded}
-              onClick={reissue}
-            >
-              {t("users.reissue.yes", lang)}
-            </Button>
-            <Button variant="secondary" disabled={busy} onClick={() => setStep("view")}>
-              {t("confirm.no", lang)}
-            </Button>
-          </div>
-        </div>
-      ) : null}
-      {canEdit && user && step === "confirm" ? (
-        <div className="admin-form">
-          <p>
-            {t(user.active ? "users.turnOff.confirm" : "users.turnOn.confirm", lang, {
-              name: user.display_name,
-            })}
-          </p>
-          {user.active ? <p>{t("approvals.turnoff.warn", lang)}</p> : null}
-          <div className="admin-actions">
-            <Button variant="primary" icon="confirm" disabled={blocked} onClick={turn}>
-              {t("approvals.turnoff.yes", lang)}
-            </Button>
-            <Button variant="secondary" disabled={busy} onClick={() => setStep("view")}>
-              {t("confirm.no", lang)}
-            </Button>
-          </div>
-        </div>
+      {canEdit && user ? (
+        <section className="admin-access">
+          <h2 className="admin-panel-title">{t("users.access", lang)}</h2>
+          {canEdit && user && user.active && step === "view" ? (
+            <div className="admin-actions">
+              <Button
+                variant="secondary"
+                disabled={blocked || reissueRecorded}
+                onClick={() => setStep("reissue")}
+              >
+                {t("users.reissue", lang)}
+              </Button>
+            </div>
+          ) : null}
+          {canEdit && user && step === "view" ? (
+            <div className="admin-actions">
+              <Button
+                variant={user.active ? "danger" : "secondary"}
+                disabled={blocked}
+                onClick={() => setStep("confirm")}
+              >
+                {t(user.active ? "users.turnOff" : "users.turnOn", lang)}
+              </Button>
+            </div>
+          ) : null}
+          {canEdit && user && step === "reissue" ? (
+            <div className="admin-form">
+              <p>{t("users.reissue.confirm", lang, { name: user.display_name })}</p>
+              <div className="admin-actions">
+                <Button
+                  variant="primary"
+                  icon="confirm"
+                  disabled={blocked || reissueRecorded}
+                  onClick={reissue}
+                >
+                  {t("users.reissue.yes", lang)}
+                </Button>
+                <Button variant="secondary" disabled={busy} onClick={() => setStep("view")}>
+                  {t("confirm.no", lang)}
+                </Button>
+              </div>
+            </div>
+          ) : null}
+          {canEdit && user && step === "confirm" ? (
+            <div className="admin-form">
+              <p>
+                {t(user.active ? "users.turnOff.confirm" : "users.turnOn.confirm", lang, {
+                  name: user.display_name,
+                })}
+              </p>
+              {user.active ? <p>{t("approvals.turnoff.warn", lang)}</p> : null}
+              <div className="admin-actions">
+                <Button variant="primary" icon="confirm" disabled={blocked} onClick={turn}>
+                  {t("approvals.turnoff.yes", lang)}
+                </Button>
+                <Button variant="secondary" disabled={busy} onClick={() => setStep("view")}>
+                  {t("confirm.no", lang)}
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </section>
       ) : null}
       {!canEdit ? <p>{t("users.readOnly", lang)}</p> : null}
-      <div className="admin-actions">
-        <Button variant="secondary" disabled={busy || unknown} onClick={onBack}>
-          {t("state.backToList", lang)}
-        </Button>
-      </div>
     </div>
   );
 }

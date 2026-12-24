@@ -91,6 +91,12 @@ const entity = (id: string, caseId: string, value: string, extra: object = {}) =
 const CASE_A = caseRef("C-1", "24/118", "Theft, Hazratganj");
 const CASE_B = caseRef("C-2", "31/207", "Fraud, Aminabad");
 
+/** The row of the item in its own list. An item to check is also listed at the top of the case. */
+async function itemRow(name: RegExp = /98xxxx1234/) {
+  const rows = await screen.findAllByRole("button", { name });
+  return rows[rows.length - 1] as HTMLElement;
+}
+
 const summary = {
   ...CASE_A,
   opened_on: "2026-03-03",
@@ -256,7 +262,7 @@ async function openLink(table: Record<string, Handler>) {
   render(<App fetchImpl={api.fetch} />);
   await signIn();
   fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
-  fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+  fireEvent.click(await itemRow());
   fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
   await screen.findByText("Also appears in", { selector: "h1" });
   fireEvent.click(
@@ -315,7 +321,7 @@ describe("officer flow", () => {
       render(<App fetchImpl={api.fetch} />);
       await signIn();
       click(/Case 24\/118/);
-      fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+      fireEvent.click(await itemRow());
       fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
       expect(await screen.findByText(words)).toBeTruthy();
       fireEvent.click(
@@ -357,6 +363,8 @@ describe("officer flow", () => {
       screen.getByText("The same phone number 98xxxx1234 appears in both cases."),
     ).toBeTruthy();
     expect(screen.getByText("Nothing found against this link.")).toBeTruthy();
+    // The sources are behind More detail; the source of each reason stays beside it.
+    click("More detail");
     expect(screen.getByRole("heading", { name: "Where this came from" })).toBeTruthy();
     expect(screen.getAllByText("Case 24/118, call record, page 2, line 14").length).toBeGreaterThan(
       0,
@@ -378,7 +386,7 @@ describe("officer flow", () => {
     expect(document.body.textContent).not.toMatch(/%/);
   });
 
-  test("confirm saves at once and shows the result without Undo for an investigator", async () => {
+  test("confirm asks once more, then saves and shows the result without Undo for an investigator", async () => {
     const api = await openLink({
       ...baseTable("INVESTIGATOR", entityDetail([linkSummary("SUGGESTED")])),
       "GET /links/L-1": ok(linkDetail("SUGGESTED", ["CONFIRM", "REJECT"])),
@@ -386,6 +394,7 @@ describe("officer flow", () => {
       "POST /links/L-1/confirm": ok(linkDetail("CONFIRMED", [])),
     });
     click("Confirm they are the same");
+    click("Yes, they are the same");
     await screen.findByText(/You confirmed this link/);
     expect(api.calls.find((call) => call.path === "/links/L-1/confirm")?.body).toEqual({
       expected_state: "SUGGESTED",
@@ -393,6 +402,25 @@ describe("officer flow", () => {
     });
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
     expect(screen.getByRole("button", { name: "Back to this case" })).toBeTruthy();
+  });
+
+  test("Confirm first asks with both records on the page; Go back sends nothing and returns", async () => {
+    const api = await openLink({
+      ...baseTable("INVESTIGATOR", entityDetail([linkSummary("SUGGESTED")])),
+      "GET /links/L-1": ok(linkDetail("SUGGESTED", ["CONFIRM", "REJECT"])),
+      "GET /links/L-1/explanation": ok(explanation),
+    });
+    click("Confirm they are the same");
+    const step = screen.getByRole("alertdialog");
+    expect(document.activeElement).toBe(
+      within(step).getByRole("heading", { name: en["confirm.title"] }),
+    );
+    const pair = screen.getByRole("table", { name: "The two records side by side" });
+    expect(pair.textContent).toMatch(/24\/118.*31\/207/);
+    click("Go back");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "Confirm they are the same" })).toBeTruthy();
+    expect(api.calls.some((call) => call.path === "/links/L-1/confirm")).toBe(false);
   });
 
   test("undo appears after a confirm for a supervisor, and needs a reason", async () => {
@@ -404,6 +432,7 @@ describe("officer flow", () => {
       "POST /links/L-1/undo": ok(linkDetail("UNDONE", [])),
     });
     click("Confirm they are the same");
+    click("Yes, they are the same");
     await screen.findByText(/You confirmed this link/);
     click("Undo");
     click("Yes, undo");
@@ -448,14 +477,14 @@ describe("officer flow", () => {
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
 
-  test("No, go back leaves the reject step and changes nothing", async () => {
+  test("Go back leaves the reject step and changes nothing", async () => {
     const api = await openLink({
       ...baseTable("INVESTIGATOR", entityDetail([linkSummary("SUGGESTED")])),
       "GET /links/L-1": ok(linkDetail("SUGGESTED", ["CONFIRM", "REJECT"])),
       "GET /links/L-1/explanation": ok(explanation),
     });
     click("They are not the same");
-    click("No, go back");
+    click("Go back");
     expect(screen.getByRole("button", { name: "Confirm they are the same" })).toBeTruthy();
     expect(api.calls.some((call) => call.method === "POST" && call.path.startsWith("/links"))).toBe(
       false,
@@ -510,7 +539,7 @@ describe("other police area", () => {
     render(<App fetchImpl={api.fetch} />);
     await signIn();
     fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await itemRow());
     fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
     await screen.findByText("Also appears in", { selector: "h1" });
     return api;
@@ -688,6 +717,7 @@ describe("refusals from the API", () => {
     async (status, code, text) => {
       await openLink(decisionFailure(status, code));
       click("Confirm they are the same");
+      click("Yes, they are the same");
       await screen.findByText(text);
       expect(screen.queryByText(/You confirmed this link/)).toBeNull();
     },
@@ -836,7 +866,7 @@ describe("reopen, allowed actions, wording and the access form", () => {
     render(<App fetchImpl={api.fetch} />);
     await signIn();
     fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await itemRow());
     fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
     fireEvent.click(await screen.findByRole("button", { name: "Ask for access" }));
     fireEvent.change(await screen.findByLabelText("Your reason"), {
@@ -878,7 +908,7 @@ describe("one primary button per page, and empty states", () => {
     render(<App fetchImpl={api.fetch} />);
     await signIn();
     fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await itemRow());
     fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
     await screen.findByText("Also appears in", { selector: "h1" });
     const checks = screen.getAllByRole("button", { name: "Check this" });
@@ -895,7 +925,7 @@ describe("one primary button per page, and empty states", () => {
     render(<App fetchImpl={api.fetch} />);
     await signIn();
     fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await itemRow());
     fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
     const asks = await screen.findAllByRole("button", { name: "Ask for access" });
     expect(primaries().filter((b) => asks.includes(b))).toEqual([asks[0]]);
@@ -919,7 +949,7 @@ describe("one primary button per page, and empty states", () => {
     render(<App fetchImpl={api.fetch} />);
     await signIn();
     fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await itemRow());
     fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
     await screen.findByText(en["also.empty"]);
     expect(screen.getByText(en["also.emptyHint"])).toBeTruthy();
@@ -949,7 +979,7 @@ describe("navigation and language", () => {
     render(<App fetchImpl={api.fetch} />);
     await signIn();
     fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await itemRow());
     await screen.findByText(/Person in Case|Phone number in Case/);
     fireEvent.click(
       within(screen.getByRole("navigation", { name: "You are here" })).getByRole("button", {
@@ -1031,9 +1061,11 @@ describe("not found title and rate limit actions", () => {
       "POST /links/L-1/confirm": { status: 409, body: { code: "BUSY", message_key: "error.busy" } },
     });
     click("Confirm they are the same");
+    click("Yes, they are the same");
     await screen.findByText("The system is busy. Please try again in a moment.");
     expect(screen.queryByLabelText("Your password")).toBeNull();
-    expect(screen.getByRole("button", { name: "Confirm they are the same" })).toBeTruthy();
+    // Still on the question, so a second try is one press.
+    expect(screen.getByRole("button", { name: "Yes, they are the same" })).toBeTruthy();
     expect(api.calls.filter((call) => call.path === "/auth/login")).toHaveLength(1);
   });
 
@@ -1047,7 +1079,7 @@ describe("not found title and rate limit actions", () => {
     render(<App fetchImpl={api.fetch} initialLang="hi" />);
     await signInHindi();
     fireEvent.click(await screen.findByRole("button", { name: /24\/118/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await itemRow());
     fireEvent.click(await screen.findByRole("button", { name: hi["item.showOther"] }));
     fireEvent.click(
       await screen.findByRole("button", {
@@ -1055,6 +1087,7 @@ describe("not found title and rate limit actions", () => {
       }),
     );
     fireEvent.click(await screen.findByRole("button", { name: hi["why.confirm"] }));
+    fireEvent.click(screen.getByRole("button", { name: hi["confirm.yes"] }));
     await screen.findByText(hi["state.busy"]);
     expect(screen.queryByLabelText(hi["signIn.password"])).toBeNull();
     expect(api.calls.filter((call) => call.path === "/auth/login")).toHaveLength(1);
@@ -1071,7 +1104,7 @@ describe("not found title and rate limit actions", () => {
     render(<App fetchImpl={api.fetch} />);
     await signIn();
     fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await itemRow());
     fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
     fireEvent.click(await screen.findByRole("button", { name: "Ask for access" }));
     fireEvent.change(await screen.findByLabelText(/Your reason/), {
@@ -1102,7 +1135,7 @@ describe("T-002: why a match in a hidden case has no reason", () => {
     render(<App fetchImpl={api.fetch} initialLang={lang} />);
     await (lang === "en" ? signIn() : signInHindi());
     fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118|मामला 24\/118/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await itemRow());
     fireEvent.click(
       await screen.findByRole("button", {
         name: lang === "en" ? "Show other cases" : hi["item.showOther"],
@@ -1316,9 +1349,6 @@ describe("T-016: small fixes", () => {
     expect(upi.textContent).toContain("UPI ID.");
     const phone = screen.getByRole("button", { name: /98000 11111/ });
     expect(phone.textContent).not.toContain("UPI ID");
-    expect(upi.querySelector("svg")?.getAttribute("class")).not.toBe(
-      phone.querySelector("svg")?.getAttribute("class"),
-    );
   });
 
   test("(e) a wrong password shows the message without a Try again button, and the form works", async () => {
@@ -1354,7 +1384,7 @@ describe("T-017: what happens after a request for access", () => {
     render(<App fetchImpl={api.fetch} />);
     await signIn();
     fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await itemRow());
     fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
     fireEvent.click(await screen.findByRole("button", { name: "Ask for access" }));
     return api;
@@ -1411,7 +1441,7 @@ describe("T-002 (Pillai): one explanation per page, the second line follows the 
     render(<App fetchImpl={api.fetch} />);
     await signIn();
     fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await itemRow());
     fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
     await screen.findByText("Also appears in", { selector: "h1" });
   }
@@ -1460,7 +1490,7 @@ describe("T-002 (Pillai): one explanation per page, the second line follows the 
     render(<App fetchImpl={api.fetch} />);
     await signIn();
     fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await itemRow());
     fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
     await screen.findByText("Also appears in", { selector: "h1" });
     expect(screen.queryByText(WHY)).toBeNull();
@@ -1471,7 +1501,7 @@ describe("T-002 (Pillai): one explanation per page, the second line follows the 
     render(<App fetchImpl={api.fetch} initialLang="hi" />);
     await signInHindi();
     fireEvent.click(await screen.findByRole("button", { name: /24\/118/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await itemRow());
     fireEvent.click(await screen.findByRole("button", { name: hi["item.showOther"] }));
     await screen.findByRole("heading", { level: 1, name: hi["also.title"] });
     expect(screen.getAllByText(hi["restricted.whyNoReason"])).toHaveLength(1);
@@ -1491,7 +1521,7 @@ describe("T-002 (Pillai): one explanation per page, the second line follows the 
     render(<App fetchImpl={api.fetch} />);
     await signIn();
     fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
-    const row = await screen.findByRole("button", { name: /98xxxx1234/ });
+    const row = await itemRow();
     expect(row.textContent).toContain("Also in another police area");
     expect(row.textContent).not.toMatch(/cannot see/);
   });
@@ -1604,11 +1634,11 @@ describe("Pillai round: facts, dialog wording, Hindi agreement", () => {
     render(<App fetchImpl={api.fetch} initialLang="hi" />);
     await signInHindi();
     fireEvent.click(await screen.findByRole("button", { name: /24\/118/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await itemRow());
     fireEvent.click(await screen.findByRole("button", { name: hi["item.showOther"] }));
     fireEvent.click(await screen.findByRole("button", { name: hi["also.checkThis"] }));
-    const confirm = await screen.findByRole("button", { name: "पुष्टि करें कि ये वही हैं" });
-    const reject = screen.getByRole("button", { name: "ये वही नहीं हैं" });
+    const confirm = await screen.findByRole("button", { name: "पुष्टि करें कि ये एक ही हैं" });
+    const reject = screen.getByRole("button", { name: "ये अलग-अलग हैं" });
     expect(reject.parentElement).toBe(confirm.parentElement);
     expect(document.body.textContent).not.toContain("यह वही है");
   });
@@ -1620,7 +1650,7 @@ describe("T-005 / T-008 / T-016 on the Hindi screen", () => {
     render(<App fetchImpl={api.fetch} initialLang="hi" />);
     await signInHindi();
     fireEvent.click(await screen.findByRole("button", { name: /24\/118/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await itemRow());
     fireEvent.click(await screen.findByRole("button", { name: hi["item.showOther"] }));
     fireEvent.click(
       await screen.findByRole("button", {
@@ -1791,7 +1821,7 @@ describe("T-001: the count on the case page and the hidden match do not disagree
     render(<App fetchImpl={api.fetch} />);
     await signIn();
     fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
-    const row = await screen.findByRole("button", { name: /98xxxx1234/ });
+    const row = await itemRow();
     expect(row.textContent).toContain(en["case.alsoIn.one"]);
     // The count is the visible cases only; no digit other than that 1 and the phone itself.
     expect(row.textContent?.replace("98xxxx1234", "")).not.toMatch(/[2-9]/);
@@ -1804,7 +1834,7 @@ describe("T-001: the count on the case page and the hidden match do not disagree
     render(<App fetchImpl={api.fetch} />);
     await signIn();
     fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await itemRow());
     fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
     await screen.findByText("Also appears in", { selector: "h1" });
     expect(screen.getAllByLabelText("Another police area")).toHaveLength(1);
@@ -1948,7 +1978,7 @@ describe("T-016 (c) and (d): one phone looks the same on every screen, and share
     render(<App fetchImpl={api.fetch} />);
     await signIn();
     fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
-    const row = await screen.findByRole("button", { name: /98xxxx1234/ });
+    const row = await itemRow();
     expect(row.textContent).toContain("98xxxx1234");
     fireEvent.click(row);
     fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
@@ -1959,6 +1989,18 @@ describe("T-016 (c) and (d): one phone looks the same on every screen, and share
     expect(pageText()).toContain("98xxxx1234");
     // The same value is never shown in full on one screen: the full number is not in any payload.
     expect(pageText()).not.toMatch(/\d{10}/);
+  });
+
+  test("an item to check stands at the top of the case and opens its other cases directly", async () => {
+    const api = mockApi(baseTable("INVESTIGATOR", entityDetail([linkSummary("SUGGESTED")])));
+    render(<App fetchImpl={api.fetch} />);
+    await signIn();
+    fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
+    const heading = await screen.findByRole("heading", { name: "Needs a check (1)" });
+    fireEvent.click(
+      within(heading.parentElement as HTMLElement).getByRole("button", { name: /98xxxx1234/ }),
+    );
+    expect(await screen.findByText("Also appears in", { selector: "h1" })).toBeTruthy();
   });
 
   test("(d) on the case page a shared item is told apart from an item only in this case, and no row repeats the long sentence", async () => {
@@ -2033,6 +2075,7 @@ describe("a write whose answer was lost (D4 F5)", () => {
       "POST /links/L-1/confirm": { status: 500 },
     });
     click("Confirm they are the same");
+    click("Yes, they are the same");
     await screen.findByText(unknown);
     expect(screen.queryByText(/Nothing was changed/)).toBeNull();
     // No second write is offered until the link is read again.
@@ -2123,7 +2166,7 @@ describe("D4 F6 to F8: receipt, access-request paging, source identity", () => {
     render(<App fetchImpl={slow} />);
     await signIn();
     fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await itemRow());
     fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
     fireEvent.click(await screen.findByRole("button", { name: "Ask for access" }));
     fireEvent.change(await screen.findByLabelText(/Your reason/), {
@@ -2169,7 +2212,7 @@ describe("D4 F6 to F8: receipt, access-request paging, source identity", () => {
     render(<App fetchImpl={api.fetch} />);
     await signIn();
     fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await itemRow());
     fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
     await screen.findByText(/Wrong person, please check the name\./);
   });
@@ -2189,7 +2232,7 @@ describe("D4 F2 / X7: the panel and the decision are tied to one version of the 
     render(<App fetchImpl={api.fetch} />);
     await signIn();
     fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await itemRow());
     fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
     await screen.findByText("Also appears in", { selector: "h1" });
     fireEvent.click(await screen.findByRole("button", { name: /Check this/ }));
@@ -2217,6 +2260,7 @@ describe("D4 F2 / X7: the panel and the decision are tied to one version of the 
     const api = await open(readyTable(ok(withRevision("2026-03-04T10:00:00Z"))));
     await screen.findByRole("heading", { level: 2, name: "Why we think so" });
     fireEvent.click(screen.getByRole("button", { name: en["why.confirm"] }));
+    fireEvent.click(screen.getByRole("button", { name: en["confirm.yes"] }));
     await waitFor(() =>
       expect(api.calls.find((c) => c.path === "/links/L-1/confirm")?.body).toEqual({
         expected_state: "SUGGESTED",
@@ -2243,7 +2287,7 @@ describe("D113: a decision on a link that changed is refused in plain words", ()
     if (lang === "hi") await signInHindi();
     else await signIn();
     fireEvent.click(await screen.findByRole("button", { name: /24\/118/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await itemRow());
     const t = lang === "hi" ? hi : en;
     fireEvent.click(await screen.findByRole("button", { name: t["item.showOther"] }));
     fireEvent.click(
@@ -2252,6 +2296,7 @@ describe("D113: a decision on a link that changed is refused in plain words", ()
       }),
     );
     fireEvent.click(await screen.findByRole("button", { name: t["why.confirm"] }));
+    fireEvent.click(screen.getByRole("button", { name: t["confirm.yes"] }));
     await screen.findByText(t["state.changedMeanwhile"]);
     return { api, t };
   }
@@ -2292,7 +2337,7 @@ describe("D4 F4: Also appears in pages past the 50 links of the entity read", ()
     render(<App fetchImpl={api.fetch} />);
     await signIn();
     fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await itemRow());
     fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
     await screen.findByText("Also appears in", { selector: "h1" });
     return api;
@@ -2339,7 +2384,7 @@ describe("D4 F4: Also appears in pages past the 50 links of the entity read", ()
     render(<App fetchImpl={api.fetch} />);
     await signIn();
     fireEvent.click(await screen.findByRole("button", { name: /Case 24\/118/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /98xxxx1234/ }));
+    fireEvent.click(await itemRow());
     fireEvent.click(await screen.findByRole("button", { name: "Show other cases" }));
     await screen.findByText("Also appears in", { selector: "h1" });
     expect(api.calls.some((c) => c.path === "/links")).toBe(false);

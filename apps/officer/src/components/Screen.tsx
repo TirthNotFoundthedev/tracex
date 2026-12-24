@@ -28,8 +28,8 @@ function SessionNotice() {
 }
 
 /**
- * Header (Back, title, language switch) and the "My cases" trail on every screen after sign-in, so home is one
- * click from anywhere. `trail` lists the steps before the current one; the current title is added last.
+ * Header (Back, who is signed in, language, Sign out) and the "My cases" trail on every screen after sign-in, so
+ * home is one click from anywhere. `trail` lists the steps before the current one; the title below names this one.
  */
 export function Screen({
   title,
@@ -45,7 +45,7 @@ export function Screen({
   showBack?: boolean;
   children: ReactNode;
 }) {
-  const { tt, setLang } = useApp();
+  const { tt, setLang, user, signOut } = useApp();
   const nav = useNav();
   const items: BreadcrumbItem[] = [{ label: tt("nav.myCases"), onClick: nav.home }, ...trail];
   return (
@@ -54,11 +54,13 @@ export function Screen({
         brand={tt("title")}
         {...(showBack ? { onBack: nav.back } : {})}
         onLanguageChange={setLang}
+        userName={user.display_name}
+        onSignOut={signOut}
       />
       <main className="officer-page">
         <div className="officer-head">
-          {showTrail ? <Breadcrumb items={[...items, { label: title }]} /> : null}
-          <h1 className="officer-heading">{title}</h1>
+          {showTrail ? <Breadcrumb items={items} /> : null}
+          <h1 className="tx-title">{title}</h1>
         </div>
         <SessionNotice />
         {children}

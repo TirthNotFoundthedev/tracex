@@ -2,6 +2,11 @@
 
 Last updated: 2026-12-11, session S5, P5 day 9. TIR-23 final review is done: 3 rounds, THUMBS UP from the round 3 judge (Opus 5.5, low; `qa/p5-arch-review/ROUND3-opus.md`), no blocking finding. Merged into `main` with the owner's OK: #130-#172 (all fixes, docs, final screenshots in `docs/design/screenshots/p5-final/`). Walks: 15 of 15 Playwright tests green on the rebuilt stack. Decisions D102-D114. Next: P5.2 tester round 2 (TIR-22) when the owner says so.
 
+## UI redesign, checkpoint 2026-12-24 (D116)
+- Both apps and `packages/ui` are redesigned on branch `t3/modernize-officer-ui`, as the owner asked: first version by Opus 5.6, three reviews by Codex gpt-6.3-astra (usability 5/10, craft 6/10, accessibility 6/10), then a rebuild from the findings by Opus 5.6. The rebuilt version has not had a new review.
+- Unit tests, type checks, lint and builds pass locally. All 15 Playwright walks passed, but not in one run: the last full run had 14, because T-017 needs a fresh seed and an earlier run had used up its request. CI runs them on a clean stack. No PR is open yet: next is the owner's OK to push and open it, then CI.
+- Seen on the way, not changed: `GET /audit` takes about 2.5 seconds on the small demo set and longer under load; the API answered `INTERNAL` a few times when many pages loaded at once.
+
 ## Done
 - PLAN.md approved by the owner (2026-11-11). Governance files in place.
 - Private repo github.com/TirthNotFoundthedev/tracex. `main` protected (PR + required CI checks backend, frontend, smoke, data-kit; smoke and data-kit added 2026-11-28 with the owner's OK, D76).
