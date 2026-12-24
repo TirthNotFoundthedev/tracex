@@ -71,7 +71,7 @@ export interface BadgeProps {
   icon: IconName;
   /** Words are required: a badge is never a coloured dot. */
   children: ReactNode;
-  kind?: "neutral" | "danger";
+  kind?: "neutral" | "danger" | "check";
 }
 
 /** Small tag with icon + words, for example "Sent for approval" (DESIGN_RULES section 11). */

@@ -307,7 +307,6 @@ function GraphWork({ api, lang }: { api: AdminApi; lang: Language }) {
       ) : null}
       {network.state === "ready" && drawn ? (
         <div className="admin-graph">
-          <GraphLegend />
           <GraphCanvas
             nodes={drawn.nodes}
             edges={drawn.edges}
@@ -319,6 +318,7 @@ function GraphWork({ api, lang }: { api: AdminApi; lang: Language }) {
             <h2 className="admin-panel-title">{t("graphPage.selected", lang)}</h2>
             {panel()}
           </section>
+          <GraphLegend />
         </div>
       ) : null}
     </div>

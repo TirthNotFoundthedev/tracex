@@ -45,7 +45,7 @@ test("a senior outside the district cannot see or approve its pending change by 
 
   await page.goto("/approvals");
   await signInAdmin(page, "deepak");
-  await expect(page.getByRole("heading", { level: 2, name: en["approvals.title"] })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: en["approvals.title"] })).toBeVisible();
   await page.getByRole("button", { name: en["approvals.tab.changes"] }).click();
   // The list has loaded when it shows a data row or its empty message; only then is an absent
   // forbidden row evidence. Without this wait a slow list would pass the check unseen.

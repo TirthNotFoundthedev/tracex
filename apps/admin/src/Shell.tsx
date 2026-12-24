@@ -5,8 +5,8 @@ import type { AdminApi } from "./api";
 import { messageKeyFor, type FailureResult } from "./api/resultKeys";
 import type { components } from "./api/schema";
 import { areaWords, type AreaNames } from "./areaWords";
-import { t, type Language } from "./i18n";
-import { entryForPath, graphEntryForPath, navFor } from "./nav";
+import { t, type AnyMessageKey, type Language } from "./i18n";
+import { entryForPath, graphEntryForPath, navFor, type PageId } from "./nav";
 import { usePath } from "./router";
 
 import { ApprovalsPage } from "./pages/ApprovalsPage";
@@ -24,6 +24,18 @@ type Me =
   | { state: "loading" }
   | { state: "ready"; user: User; names: AreaNames }
   | { state: "failed"; result: FailureResult };
+
+/** The menu names a section in a word; the page says what it is for. Each page has this one title. */
+const PAGE_TITLE: Record<PageId, AnyMessageKey> = {
+  upload: "upload.title",
+  matching: "matching.title",
+  reviewQueue: "queue.title",
+  approvals: "approvals.title",
+  users: "users.title",
+  audit: "audit.title",
+  thresholds: "thresholds.title",
+  graph: "graphPage.title",
+};
 
 interface ShellProps {
   api: AdminApi;
@@ -103,8 +115,9 @@ export function Shell({ api, lang, onLanguageChange, onSignOutChosen }: ShellPro
   if (me.state !== "ready") {
     return (
       <>
-        <TopBar title={t("title", lang)} onLanguageChange={onLanguageChange} onSignOut={signOut} />
+        <TopBar brand={t("title", lang)} onLanguageChange={onLanguageChange} onSignOut={signOut} />
         <main className="admin-main">
+          <h1 className="tx-sr-only">{t("title", lang)}</h1>
           {me.state === "loading" ? (
             <Loading label={t("shell.loadingUser", lang)} />
           ) : (
@@ -135,8 +148,9 @@ export function Shell({ api, lang, onLanguageChange, onSignOutChosen }: ShellPro
   if (entries.length === 0 || !current) {
     return (
       <>
-        <TopBar title={t("title", lang)} onLanguageChange={onLanguageChange} {...header} />
+        <TopBar brand={t("title", lang)} onLanguageChange={onLanguageChange} {...header} />
         <main className="admin-main">
+          <h1 className="tx-sr-only">{t("title", lang)}</h1>
           {entries.length === 0 ? (
             <Message kind="info">
               <span className="admin-block">{t("shell.notForRole", lang)}</span>
@@ -150,11 +164,7 @@ export function Shell({ api, lang, onLanguageChange, onSignOutChosen }: ShellPro
 
   return (
     <>
-      <TopBar
-        title={t(current.id === "graph" ? "graphPage.title" : current.labelKey, lang)}
-        onLanguageChange={onLanguageChange}
-        {...header}
-      />
+      <TopBar brand={t("title", lang)} onLanguageChange={onLanguageChange} {...header} />
       <div className="admin-frame">
         <div
           className="admin-menu"
@@ -191,6 +201,7 @@ export function Shell({ api, lang, onLanguageChange, onSignOutChosen }: ShellPro
           </div>
         </div>
         <main className="admin-main" data-page={current.id}>
+          <h1 className="tx-title">{t(PAGE_TITLE[current.id], lang)}</h1>
           {current.id === "upload" ? <UploadPage api={api} lang={lang} /> : null}
           {current.id === "matching" ? <MatchingPage api={api} lang={lang} /> : null}
           {current.id === "reviewQueue" ? (

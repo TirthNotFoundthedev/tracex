@@ -28,9 +28,23 @@ export const hi: Record<keyof typeof en, string> = {
   "reasons.for": "हमें ऐसा क्यों लगता है",
   "reasons.against": "यह गलत क्यों हो सकता है",
   "reasons.noneAgainst": "इस लिंक के खिलाफ़ कुछ नहीं मिला।",
-  "reasons.checks": "हमने क्या जाँचा:",
+  "reasons.checks": "हमने ये जाँचें भी कीं:",
   "reasons.supportSr": "लिंक के पक्ष में:",
   "reasons.againstSr": "लिंक के विरुद्ध:",
+
+  "compare.caption": "दोनों रिकॉर्ड साथ-साथ",
+  "compare.differs": "अलग है",
+  "compare.agrees": "मेल खाता है",
+  "compare.dob": "जन्म तिथि",
+  "compare.age": "उम्र",
+  "compare.years": "{n} साल",
+  "compare.relative": "पिता या रिश्तेदार",
+  "compare.owners": "इससे जुड़ा नाम",
+
+  "password.show": "दिखाएँ",
+  "password.hide": "छिपाएँ",
+  "password.showLabel": "पासवर्ड दिखाएँ",
+  "password.hideLabel": "पासवर्ड छिपाएँ",
 
   "evidence.heading": "यह कहाँ से आया",
   "evidence.case": "मामला {case}",
@@ -61,7 +75,7 @@ export const hi: Record<keyof typeof en, string> = {
   "error.retryIn": "कुछ नहीं बदला। {seconds} सेकंड बाद फिर कोशिश करें।",
   "message.dismiss": "यह संदेश बंद करें",
 
-  "confirm.no": "नहीं, वापस जाएँ",
+  "confirm.no": "वापस जाएँ",
   "confirm.reasonHint": "{min} से {max} अक्षर के बीच।",
 
   "field.required": "कृपया भरें: {field}।",

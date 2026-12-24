@@ -16,10 +16,6 @@ export const en = {
   "signIn.title": "Sign in",
   "signIn.userId": "Your user ID",
   "signIn.password": "Your password",
-  "signIn.show": "Show",
-  "signIn.hide": "Hide",
-  "signIn.showLabel": "Show password",
-  "signIn.hideLabel": "Hide password",
   "signIn.submit": "Sign in",
   "signIn.working": "Signing you in...",
   "signIn.forgot": "Forgot your password? Ask your admin.",
@@ -79,8 +75,11 @@ export const en = {
   "case.onlyHere": "Only in this case",
   "case.org": "Organisation",
   "case.hiddenConnection": "Also in another police area",
-  "case.pleaseCheck": "Please check",
+  "case.pleaseCheck": "Needs a check",
   "case.upiId": "UPI ID",
+  "case.toCheck": "Needs a check ({n})",
+  "case.toCheckHelp": "These may also be in another case. Compare them.",
+  "case.compare": "Compare",
 
   // O4 Item
   "item.typeIn.person": "Person in Case {number}",
@@ -97,6 +96,7 @@ export const en = {
   "also.whyLinked": "See why these are linked",
   "also.checkThis": "Check this",
   "also.loadingMore": "Loading more cases.",
+  "also.hiddenTitle": "Cases you cannot see",
   "also.showMore": "Show more cases",
   "also.empty": "There are no other cases to show.",
   "also.emptyHint": "It is only in this case so far. Go back to the case to see its other items.",
@@ -108,6 +108,7 @@ export const en = {
   "why.reject": "They are not the same",
   "why.undo": "Undo this link",
   "why.reopen": "Open this link again",
+  "why.later": "Decide later",
   "why.autoNote": "This was linked automatically. You can undo it if it is wrong.",
   "why.autoAskSupervisor":
     "This was linked automatically. If they are not the same, ask a supervisor to undo it.",
@@ -120,24 +121,25 @@ export const en = {
   "why.cannot.twoAreas": "This link joins two police areas. Only a senior officer can decide it.",
   "why.cannot.notBothAreas": "You do not cover both police areas.",
 
-  // O7 Reject and undo check
+  // O7 Confirm, reject and undo check
+  "confirm.title": "Are these the same?",
+  "confirm.body": "The two records will be shown as the same. You can undo it later.",
+  "confirm.bodyNoUndo": "The two records will be shown as the same. Only a supervisor can undo it.",
+  "confirm.yes": "Yes, they are the same",
   "reject.title": "Mark as not the same?",
   "reject.body": "The two records will no longer be shown as the same.",
   "reject.reasonLabel": "Why are they not the same?",
   "reject.reasonMissing": "Please write your reason.",
-  "reject.goBack": "No, go back",
   "reject.confirm": "Yes, they are not the same",
   "undo.title": "Undo this link?",
   "undo.body": "The two records will no longer be shown as the same.",
   "undo.reasonLabel": "Why are you undoing it?",
   "undo.reasonMissing": "Please write your reason.",
-  "undo.goBack": "No, go back",
   "undo.confirm": "Yes, undo",
   "reopen.title": "Open this link again?",
   "reopen.body":
     "The two records will be shown as a possible match again. Someone can then check them.",
   "reopen.reasonLabel": "Why are you opening it again?",
-  "reopen.goBack": "No, go back",
   "reopen.confirm": "Yes, open it again",
 
   // O8 Link decided
@@ -168,6 +170,8 @@ export const en = {
   // O10 Ask for access
   "access.title": "Ask for access",
   "access.intro": "Tell the other police area why you need to see this case.",
+  "access.yourItem": "Your item",
+  "access.yourCase": "Your case",
   "access.who": "A supervisor or senior officer of that police area decides.",
   "access.once": "Send it once. You do not need to send it again.",
   "access.reasonLabel": "Your reason",

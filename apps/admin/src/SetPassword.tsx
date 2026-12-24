@@ -1,4 +1,4 @@
-import { Button, Loading, Message, TextField } from "@tracex/ui";
+import { Button, Loading, Message, PasswordField, TextField } from "@tracex/ui";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { authFailureKey } from "./api/resultKeys";
@@ -22,7 +22,6 @@ export function SetPassword({ session, lang, initialUserId, onDone, onBack }: Se
   const [userId, setUserId] = useState(initialUserId);
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
-  const [shown, setShown] = useState(false);
   const [working, setWorking] = useState(false);
   const [problem, setProblem] = useState<AnyMessageKey | undefined>(undefined);
   const [weak, setWeak] = useState(false);
@@ -76,9 +75,9 @@ export function SetPassword({ session, lang, initialUserId, onDone, onBack }: Se
 
   return (
     <>
-      <h2 ref={headingRef} tabIndex={-1}>
+      <h1 ref={headingRef} tabIndex={-1} className="tx-title">
         {t("setup.title", lang)}
-      </h2>
+      </h1>
       <p>{t("setup.intro", lang)}</p>
       <form ref={formRef} onSubmit={(event) => void submit(event)} noValidate>
         {problem ? <Message kind="error">{t(problem, lang)}</Message> : null}
@@ -109,7 +108,7 @@ export function SetPassword({ session, lang, initialUserId, onDone, onBack }: Se
             setMissing((m) => ({ ...m, code: false }));
           }}
         />
-        <TextField
+        <PasswordField
           label={t("setup.newPassword", lang)}
           hint={t("setup.passwordHint", lang)}
           name="new-password"
@@ -120,7 +119,6 @@ export function SetPassword({ session, lang, initialUserId, onDone, onBack }: Se
                 ? t("setup.weak", lang)
                 : undefined
           }
-          type={shown ? "text" : "password"}
           value={password}
           autoComplete="new-password"
           onChange={(value) => {
@@ -128,12 +126,6 @@ export function SetPassword({ session, lang, initialUserId, onDone, onBack }: Se
             setMissing((m) => ({ ...m, password: false }));
           }}
         />
-        <Button
-          aria-label={t(shown ? "signIn.hideLabel" : "signIn.showLabel", lang)}
-          onClick={() => setShown((value) => !value)}
-        >
-          {t(shown ? "signIn.hide" : "signIn.show", lang)}
-        </Button>
         {working ? <Loading label={t("setup.working", lang)} /> : null}
         <Button type="submit" variant="primary" disabled={working}>
           {t("setup.submit", lang)}

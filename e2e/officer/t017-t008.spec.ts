@@ -63,7 +63,8 @@ test("T-008: junior link page says who decides instead of offering a choice", as
   if (!linked) throw new Error("Seed C-101 has no item with a visible link (T-008 junior)");
 
   await page.getByRole("button", { name: new RegExp(`Case C-101`) }).click();
-  await page.locator("button.tx-listrow").filter({ hasText: linked.display_value }).click();
+  // An item to check is listed at the top as well, so take the row in the item's own group.
+  await page.locator("button.tx-listrow").filter({ hasText: linked.display_value }).last().click();
   await page.getByRole("button", { name: en["item.showOther"] }).click();
   const linkButton = page
     .getByRole("button", { name: /Check this|See why these are linked/ })
@@ -90,7 +91,8 @@ test("T-008: investigator link page offers not-the-same choice", async ({
   if (!linked) throw new Error("Seed C-101 has no item with a visible link (T-008 investigator)");
 
   await page.getByRole("button", { name: new RegExp(`Case C-101`) }).click();
-  await page.locator("button.tx-listrow").filter({ hasText: linked.display_value }).click();
+  // An item to check is listed at the top as well, so take the row in the item's own group.
+  await page.locator("button.tx-listrow").filter({ hasText: linked.display_value }).last().click();
   await page.getByRole("button", { name: en["item.showOther"] }).click();
   const linkButton = page
     .getByRole("button", { name: /Check this|See why these are linked/ })

@@ -21,16 +21,17 @@ Restrained: neutrals, one action colour, and colours that carry meaning only. Co
 | Token | Hex | Means | Contrast |
 |---|---|---|---|
 | `paper` | #FFFFFF | Page and panel background. White gives the highest contrast and is the least tiring in bright rooms. | base |
-| `sunken` | #EEF1F5 | Area behind panels, table stripes. Cool grey so it does not tint text. | ink 15.3:1 |
+| `sunken` | #F2F4F7 | Quiet fill: table heads, side navigation, neutral tags. Cool grey so it does not tint text. | ink 15.7:1 |
 | `ink` | #141B24 | Body text, titles. | 17.3:1 on paper (AAA) |
-| `ink-2` | #3A4656 | Secondary text. Allowed everywhere. | 9.6:1 paper, 8.5:1 sunken (AAA) |
+| `ink-2` | #414C5B | Secondary text. Allowed everywhere. | 8.7:1 paper, 7.9:1 sunken (AAA) |
 | `muted` | #566273 | Admin-only low-importance metadata. Never in the officer app. | 6.2:1 paper, 5.5:1 sunken (AA) |
-| `line` | #7A8594 | Edges of buttons, inputs, tables. | 3.7:1 paper (AA non-text) |
-| `action` | #0B3A6B | "Do this next": the single primary button, links, selected item. Deep blue, the usual colour of official forms, and not used for anything else. | 11.5:1 with white (AAA) |
-| `strong` | text #14532D on #E3F2E8, edge #1E7B45 | Strong match, linked automatically. | 7.9:1 text; edge 5.3:1 |
-| `check` | text #6B3F00 on #FFF1CC, edge #B45309 | Possible match, needs a person. Dark brown text on amber, never yellow text. | 8.0:1 text; edge 5.0:1 |
+| `line` | #7A8594 | Edges of buttons and inputs. | 3.7:1 paper (AA non-text) |
+| `line-soft` | #D9DEE5 | Hairlines and the edge of a group. Never the only edge of a control. | decorative |
+| `action` | #114A86 (hover #0C3765, soft #E6EEF7) | "Do this next": the single primary button, links, selected item. Deep blue, the usual colour of official forms, and not used for anything else. The soft tint marks the chosen item and hover. | 8.9:1 with white (AAA); 7.6:1 on soft |
+| `strong` | text #14532D on #E6F3EA, edge #1E7B45 | Strong match, linked automatically. | 7.9:1 text; edge 5.3:1 |
+| `check` | text #6B3F00 on #FFF3D6, edge #B45309 | Possible match, needs a person. Dark brown text on amber, never yellow text. | 8.0:1 text; edge 5.0:1 |
 | `restricted` | text #2B2F55 on #E8E9F3 | Content in another jurisdiction. Distinct from every strength colour so that "restricted" is never mistaken for a strength. | 10.6:1 |
-| `danger` | #9B1C1C (bg #FCE8E6) | Errors, reject, destructive actions. Used for nothing else. | 8.2:1 paper; 6.9:1 on bg |
+| `danger` | #8F1818 (bg #FCE8E6) | Errors, reject, destructive actions. Used for nothing else. | 9.1:1 paper; 7.7:1 on bg |
 
 Rules:
 - Body text in the officer app must reach AAA (7:1). Admin body text and all non-text parts reach AA (4.5:1 text, 3:1 non-text). Reason: officers read in poor light on poor screens.
@@ -39,27 +40,27 @@ Rules:
 - Dark theme is not provided in v1. Reason: doubles review surface; white is more legible in offices with glare.
 
 ## 2. Type
-- Families: **Noto Sans** (Latin) and **Noto Sans Devanagari** (Hindi), **Noto Sans Mono** for case numbers, phone numbers, account numbers and vehicle numbers. All SIL Open Font Licence 1.1, free, self-hosted as WOFF2 from `packages/ui/fonts`; no CDN at runtime. Reason: one designed family with matching Latin and Devanagari weights and x-height, wide glyph coverage, and no fallback to an unknown system font that clips matras. Stack in `--font-sans`.
+- Families: **Noto Sans** (Latin) and **Noto Sans Devanagari** (Hindi), **Noto Sans Mono** for scores, dates in number columns and setup codes. All SIL Open Font Licence 1.1, free, self-hosted as WOFF2 from `packages/ui/fonts`; no CDN at runtime. Reason: one designed family with matching Latin and Devanagari weights and x-height, wide glyph coverage, and no fallback to an unknown system font that clips matras. Stack in `--font-sans`.
 - Weights: 400 and 600 only for text, 700 for screen titles. Reason: fewer weights, faster load on slow links.
-- Scale (rem so the user's browser font size is honoured): 14 / 16 / 20 / 24 / 30 / 36 px as `--text-xs..2xl`.
+- Scale (rem so the user's browser font size is honoured): 14 / 16 / 20 / 24 / 28 / 36 px as `--text-xs..2xl`.
 - Minimum sizes: **officer app body 20px, nothing below 16px anywhere**; **admin body 16px, nothing below 14px**, and 14px only for metadata. Reason: small text is the first thing a low-literacy reader gives up on.
-- Hierarchy in the officer app, one level per job: screen title 30px/700; item title 24px/600; body 20px/400; secondary line 16px ink-2. A screen has exactly one title. Reason: the officer scans for "where am I" first.
+- Hierarchy in the officer app, one level per job: screen title 28px/700; section title 24px/600; item title 20px/600; body 20px/400; secondary line 16px ink-2. A screen has exactly one title, in the content, and it is the only level 1 heading. Reason: the officer scans for "where am I" first.
 - No all-caps, no italics, no letter-spacing tricks. Reason: caps and italics damage word shape in Latin and do not exist in Devanagari; mixed treatment looks inconsistent between languages.
-- Numbers, IDs and phone numbers use mono with tabular figures and are never wrapped mid-number.
+- Numbers, IDs and phone numbers use tabular figures and are never wrapped mid-number. Reason: names and numbers stand in one comparison, and two typefaces there look like a difference that is not one.
 - Line length 60 characters maximum (`--measure`). Left-aligned, never justified. Reason: justified text creates uneven gaps that hinder weak readers.
 
 ## 3. Spacing, shape, tap targets
 - Scale: 4 / 8 / 12 / 16 / 24 / 32 / 48 / 64 px (`--space-1..8`). Nothing outside the scale. Reason: predictable rhythm without per-screen decisions.
 - **Tap/click target: officer app 56px minimum height and width, admin 44px.** Gap between adjacent targets at least 12px (officer) or 8px (admin). Reason: gloves, shaky hands, old touchscreens, mouse-unfamiliar users; WCAG 2.5.8 asks 24px, we ask for more.
-- One radius, 4px. Borders 2px on controls and badges, 1px on dividers. No shadows; depth comes from borders and the `sunken` background. Reason: shadows blur on cheap screens and print as grey smears.
+- One radius, 6px. Borders are 1px on controls and groups; 2px is kept for what must be noticed (the strength edge, the confirm step, the restricted card); 3px only on the chosen menu item. No shadows; depth comes from borders and the `sunken` background. Reason: shadows blur on cheap screens and print as grey smears.
 - Focus ring: 3px `action` outline with 2px offset, on dark surfaces white. Always visible, never removed. Reason: keyboard and switch users, and officers who navigate by Tab in forms.
 
 ## 4. Layout and navigation
 **Officer app** (simplest):
 - Single column, maximum width 720px, centred on desktop, full width on phone. No sidebar, no tabs, no dropdown menus, no modals except the confirm step for confirm/reject. Reason: every extra region is a choice the officer was not trained for.
-- Fixed header 64px: back button on the left (icon + "Back"), screen title, language switch on the right (icon + "हिंदी" or "English"). Never hidden. Reason: "Back" is the one escape; the language switch must work from the first screen.
+- Header 64px: Back on the left (icon + "Back"), the product mark and name, then who is signed in, the language switch (the other language, in its own script) and Sign out. On a phone it stays one row: the product name, the officer's name and the icons of the last two buttons are left out, their words stay. The page title is in the content, not in the header. Reason: "Back" is the one escape; the language switch must work from the first screen; on a shared PC the officer must see whose session is open and be able to end it from every screen.
 - The top-level case list (My cases) has no Back button: it is where the app starts, so there is nothing to go back to. Every other screen has one. Reason: a button that does nothing teaches officers to ignore buttons.
-- Depth is at most four screens: My cases, Case, Item, Also appears in / Explanation. Breadcrumb line "My cases > Case 24/118" in plain text above the title. Reason: officers must always know how to get home.
+- Depth is at most four screens: My cases, Case, Item, Also appears in / Explanation. A breadcrumb line above the title lists the screens above this one ("My cases > Case 24/118"), each a link. The current screen is not repeated there, because the title right below names it. Reason: officers must always know how to get home.
 - Lists are one item per row, full-width rows, 56px minimum, each row ends with a chevron icon and is one target. No tables, no pagination controls under 50 rows (use "Show more").
 - Primary action sits at the bottom of the content, full width, not in a floating or sticky bar except on phone.
 
@@ -72,6 +73,7 @@ Rules:
 ## 5. One primary action
 - Each screen has exactly one primary button: solid `action` fill, white text 24px/600 (officer), always bottom of content, verb + object ("Show where it appears").
 - Secondary actions are outlined buttons with `ink` text. Destructive ones use `danger` and are never the primary except on the Reject confirm step.
+- A third button style, **quiet** (text only), is for leaving without deciding ("Decide later"). Reason: it must be findable and must not compete with a decision.
 - Confirm/Reject: on the explanation screen both are shown at equal size, side by side on desktop and stacked on phone with Confirm first. If the officer's role cannot decide this link, neither is shown; a line from the role table in section 7a appears. Reason: no disabled-looking buttons that provoke "why can't I?".
 - Reason for the rule: an officer facing two equally loud buttons will hesitate or guess.
 
@@ -131,16 +133,26 @@ Two strengths are ever shown (a low-band pair is not a link and is never stored,
 | Medium: needs a person | "Possible match. Please check." | alert-triangle | dashed 2px, `check` | 2 of 3 filled |
 
 - Words always appear; the badge is never a coloured dot. Reason: screen readers, monochrome prints, colour-blind users.
+- The strength is drawn as a band across the top of the card or comparison it belongs to, with its border style as the lower edge. In a table it is a leading edge in the same style, with words and bar. Reason: one strength then clearly belongs to one pair, and a table of boxed badges is harder to read down.
 - Never show a percentage or decimal on the first view. Numbers and tier appear only after "More detail".
 - Admin may add the numeric score beside the words in the review queue and graph. Nothing in either app implies a stored weak link: no "weak" badge, filter, colour or edge style.
 
 ## 9. Explanation panel
-- Order: (1) strength badge, (2) "Why we think so" reasons, (3) "Why it may be wrong" reasons, (4) "Where this came from", (5) one "More detail" disclosure (closed by default), (6) the action buttons.
+- Order: (1) the comparison of section 9a with the strength on top, (2) "Why we think so" reasons, (3) "Why it may be wrong" reasons and the checks that differ or could not be made, (4) one "More detail" disclosure (closed by default) with the other checks and "Where this came from", (5) the action buttons.
 - Reasons are plain sentences, one per line, each with its evidence icon (check for support, alert for against) and its source line "Case 24/118, statement, page 2" in `ink-2` 16px.
-- If there is no evidence against, show "Nothing found against this link." Never omit the section. Reason: officers must see that the system looked.
+- If there is no evidence against, show "Nothing found against this link." Never omit the section. Reason: officers must see that the system looked. It is never shown when a check differs or could not be made (D115).
+- Every check that ran is on the page once: what needs reading in (3), the rest in "More detail". A check that says the same as a reason in (3) is not said twice there.
 - "More detail" holds: numeric score, tier, matching rules fired, thresholds, raw values. Labels there may use admin terms, each explained.
 - "More detail" is closed by default in the officer app (D69). In the admin link detail it is open by default (design-flows A3, A3d), because admins read the numbers.
+- In the admin panel the decision stands beside the evidence and stays in view while it scrolls; under 1024px it stays at the bottom edge. Reason: the reviewer reads a long page and decides many links.
 - Wording patterns and examples are in design-flows.md.
+
+## 9a. The comparison
+The two records of a link are always shown as one table: a column per case, a row per fact (the value itself, date of birth, age, father or relative, the name tied to a number).
+- The officer's own case is the first column. In the other steps (Confirm, Reject, Undo, Reopen) the comparison stays on the page. Reason: the officer must see what they are deciding about at the moment they decide.
+- A row where the values differ comes first, is tinted `check`, and says "Differs" with an icon. A row that fits says "Agrees". A row with no statement from the engine says nothing. The page never works out a difference by itself.
+- A value is placed by its record id, never by its position in the payload. When the ids do not match for certain, the row is left out. Reason: a date of birth under the wrong case is worse than none.
+- On a phone it keeps two columns, with the name of the fact on its own line above the values.
 
 ## 10. Restricted (other-jurisdiction) content
 - A restricted link is a **card with `restricted` background, dashed 2px `restricted` border, lock icon, and the words "Another police area"**. Contents shown: the officer's own item (its type and value), "also appears in a case in another police area", and the button "Ask for access".
@@ -151,8 +163,8 @@ Two strengths are ever shown (a low-band pair is not a link and is never stored,
 
 ## 11. Feedback, undo, errors
 - Every action gets visible feedback within 1 second: a message in the page (not a vanishing toast) with icon and words, e.g. "Saved: you confirmed this link". Messages stay until dismissed or the next action. Reason: a slow reader needs time; vanishing text is missed.
-- Decisions are recorded in the audit log. Only Supervisor and above are offered Undo (section 7a): after Confirm they see "You confirmed this link. [Undo]"; Investigating officers see the message without Undo. Reject requires a second step ("Reject this link? Yes, reject / No, go back") because wrongly rejecting loses a lead; Confirm does not. There is no Undo after Reject in the officer app: a rejected link is reopened only in the admin panel review queue (Rejected and Undone filters, Supervisor and above, with its own confirm step; D34). Reason: one place to reverse a rejection keeps the officer app simple, and a rejected link is not a connection, so the officer app has nothing to show for it.
-- Admin status filter (Waiting / Rejected / Undone): a row of buttons; the chosen button is marked by border weight, bold text and a check icon, never by colour alone; every button shows its count. Reject, Undo and Reopen each ask for a required reason on their confirm step. A link the viewer cannot see shows the generic not-found state, never a role or access message (404, not 403).
+- Decisions are recorded in the audit log. Only Supervisor and above are offered Undo (section 7a): after Confirm they see "You confirmed this link. [Undo]"; Investigating officers see the message without Undo. Confirm and Reject both have a second step ("Are these the same? Yes, they are the same / Go back"), with the two records still in view (D116). Reason: wrongly rejecting loses a lead, and a wrong Confirm joins two people, which an Investigating officer cannot undo. There is no Undo after Reject in the officer app: a rejected link is reopened only in the admin panel review queue (Rejected and Undone filters, Supervisor and above, with its own confirm step; D34). Reason: one place to reverse a rejection keeps the officer app simple, and a rejected link is not a connection, so the officer app has nothing to show for it.
+- Admin status filter (Waiting / Rejected / Undone): a row of buttons; the chosen button is marked by border weight, bold text and a check icon, never by colour alone; the open list shows its count. Reject, Undo and Reopen each ask for a required reason on their confirm step. A link the viewer cannot see shows the generic not-found state, never a role or access message (404, not 403).
 - Admin tables at 375px: each row becomes a stacked block of label and value lines, with no sideways scroll. Reason: hidden columns would hide who rejected a link, when and why.
 - Loading: a text line "Loading your cases..." with a spinner icon; no skeleton animation. Waiting over 10 seconds adds "This is taking long. Please wait or try again."
 - Errors say what happened, whether data is safe, and what to do: "We could not save. Nothing was changed. [Try again]". Never codes, never blame ("you entered an invalid value"), never a dead end; always a button.
@@ -187,7 +199,7 @@ Two strengths are ever shown (a low-band pair is not a link and is never stored,
   A test in each i18n catalogue fails if the old words come back (TIR-108).
 
 ## 14. Components (the complete list; add only with a written reason)
-Button (primary, secondary, danger), TextField, SearchField, Select (admin only), Checkbox, FileDrop (admin), Tabs (admin only), TopBar, SideNav (admin), Breadcrumb, ListRow, Table (admin), Badge/StrengthBadge, ReasonList, EvidenceSource, MoreDetail (disclosure), RestrictedCard, Message (info/success/error, in-page), ConfirmStep, EmptyState, LanguageSwitch, GraphCanvas + GraphLegend (admin), Pager ("Show more").
+Button (primary, secondary, danger, quiet), TextField, PasswordField (its own Show and Hide, one place for both apps), SearchField, Select (admin only), Checkbox, FileDrop (admin), Tabs (admin only), TopBar, SideNav (admin), Breadcrumb, ListRow, Table (admin), Badge/StrengthBadge, LinkPair (the comparison, section 9a), ReasonList and RoutineChecks, EvidenceSource, MoreDetail (disclosure), RestrictedCard, Message (info/success/error, in-page), ConfirmStep, EmptyState, LanguageSwitch, AppName and the marks (the product mark; a case row shows one record, or two that touch when it has items in other cases, always with the words), GraphCanvas + GraphLegend (admin), Pager ("Show more").
 Also built, with a written reason: **Loading** (the text line with a still spinner icon required by section 11, so every app draws it the same way and none uses a spinning or skeleton version) and **Icon** and **UiProvider** (not screens: the first holds the fixed icon vocabulary of section 6 so no app picks a second icon for one meaning; the second carries language and app variant so size, text size and line height switch from tokens in one place). Admin-only components (Select, FileDrop, Tabs, SideNav, Table) render nothing in the officer app. Reason: section 4 forbids dropdowns, tabs, tables and side navigation there, and a component that renders anyway lets the rule be broken silently.
 Not in v1: toasts that vanish, tooltips (information hidden in hover is invisible on touch), carousels, modals other than ConfirmStep, drag and drop as the only way.
 
@@ -211,6 +223,6 @@ Screenshots required at 1280px wide desktop and 375px phone, in English and Hind
 11. Focus ring visible on every interactive element by keyboard.
 12. Error, empty, loading and success states exist for the screen.
 13. Back and language switch visible and working; the officer can reach home in one click.
-14. Reject has a second step; Undo (after Confirm only) appears only for Supervisor and above; Reopen exists only in the admin Rejected and Undone filters, with a second step; strong (automatic) links show "Undo this link", never Reject.
+14. Confirm and Reject have a second step with both records in view; Undo (after Confirm only) appears only for Supervisor and above; Reopen exists only in the admin Rejected and Undone filters, with a second step; strong (automatic) links show "Undo this link", never Reject.
 15. Page usable at 200 percent zoom and in grayscale (strength still readable).
 16. On the first real screens, also verify what the specimen could not: real Noto fonts loaded (no system fallback), layout at 375px width, and the longest real Hindi strings (no clipping, no truncation). **Ticked for the specimen** [x], from Edge headless renders of `docs/design/specimen.html` at true 375px and 1280px viewports (evidence in `docs/design/screenshots/`): Noto Sans 400/600/700, Noto Sans Devanagari 400/600/700 and Noto Sans Mono report status "loaded" and are the first family used; page scroll width equals viewport width (no horizontal scroll); no element extends past the right edge; every button and summary measures at least 56px (officer) or 44px (admin queue); long Hindi buttons wrap to two lines, none clipped. Fixed on the way: case numbers and the "खोलें" button wrapped mid-word in the narrow table (now no-wrap, wider admin container). Must be repeated on the real app screens.

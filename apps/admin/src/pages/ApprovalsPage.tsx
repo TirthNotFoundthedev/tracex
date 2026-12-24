@@ -257,6 +257,11 @@ function AccessDetail({
 
   return (
     <div className="admin-detail">
+      <div className="admin-actions">
+        <Button variant="secondary" icon="back" onClick={onBack}>
+          {t("state.backToList", lang)}
+        </Button>
+      </div>
       <dl className="admin-values">
         <dt>{t("approvals.col.requestedBy", lang)}</dt>
         <dd>{item.requester.display_name}</dd>
@@ -267,7 +272,7 @@ function AccessDetail({
         <dt>{t("common.status", lang)}</dt>
         <dd>{t(`approvals.access.status.${decided ?? item.status}` as MessageKey, lang)}</dd>
       </dl>
-      <h3>{t("approvals.col.reason", lang)}</h3>
+      <h2 className="admin-panel-title">{t("approvals.col.reason", lang)}</h2>
       <p className="admin-body">{item.reason}</p>
       {done ? <Message kind="success">{done}</Message> : null}
       {failure ? <FailureView result={failure} lang={lang} /> : null}
@@ -325,11 +330,6 @@ function AccessDetail({
           </div>
         </div>
       ) : null}
-      <div className="admin-actions">
-        <Button variant="secondary" onClick={onBack}>
-          {t("state.backToList", lang)}
-        </Button>
-      </div>
     </div>
   );
 }
@@ -626,9 +626,9 @@ function SetupCodePanel({
     <section className="admin-setup" aria-labelledby={titleId}>
       {/* Only the title is announced, so a code that appears while focus is in a field is not silent. */}
       <div aria-live="polite">
-        <h3 id={titleId} ref={heading} tabIndex={-1}>
+        <h2 id={titleId} ref={heading} tabIndex={-1} className="admin-panel-title">
           {t("approvals.setup.title", lang, { name })}
-        </h3>
+        </h2>
       </div>
       <p className="admin-body">
         <strong>{t("approvals.setup.once", lang, { name })}</strong>
@@ -773,7 +773,9 @@ function ChangeDetail({
   const rows = valueRows(item, areas, lang);
   const side = (which: "from" | "to") => (
     <section className="admin-compare__side">
-      <h3>{t(which === "from" ? "approvals.oldValue" : "approvals.newValue", lang)}</h3>
+      <h2 className="admin-panel-title">
+        {t(which === "from" ? "approvals.oldValue" : "approvals.newValue", lang)}
+      </h2>
       <dl className="admin-values">
         {rows.map((row) => (
           <div key={row.label} className="admin-values__row">
@@ -787,6 +789,11 @@ function ChangeDetail({
 
   return (
     <div className="admin-detail">
+      <div className="admin-actions">
+        <Button variant="secondary" icon="back" onClick={onBack}>
+          {t("state.backToList", lang)}
+        </Button>
+      </div>
       <p className="admin-body">{changeText(item, areas, lang)}</p>
       <dl className="admin-values">
         <dt>{t("approvals.col.proposedBy", lang)}</dt>
@@ -870,11 +877,6 @@ function ChangeDetail({
           </div>
         </div>
       ) : null}
-      <div className="admin-actions">
-        <Button variant="secondary" onClick={onBack}>
-          {t("state.backToList", lang)}
-        </Button>
-      </div>
     </div>
   );
 }
@@ -1144,7 +1146,6 @@ export function ApprovalsPage({ api, lang, role, userId }: ApprovalsPageProps) {
 
   return (
     <div className="admin-page">
-      <h2 className="admin-panel-title">{t("approvals.title", lang)}</h2>
       {held.map((h) => (
         <SetupCodePanel
           key={h.id}

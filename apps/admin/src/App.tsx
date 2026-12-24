@@ -7,7 +7,7 @@ import { clearTrackedUploads } from "./pages/uploadTracking";
 import { SignIn } from "./SignIn";
 import { Shell } from "./Shell";
 import { safeTarget } from "./router";
-import { t, type Language } from "./i18n";
+import { type Language } from "./i18n";
 import type { SessionState } from "./api/session";
 import { setupHandoffFor } from "./api/setupHandoff";
 
@@ -66,7 +66,7 @@ export function App({ api: given, lang: initialLang = "en" }: AppProps) {
         />
       ) : (
         <>
-          <TopBar title={t("title", lang)} onLanguageChange={setLang} />
+          <TopBar onLanguageChange={setLang} />
           <SignIn
             session={api.session}
             lang={lang}

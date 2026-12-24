@@ -172,7 +172,6 @@ export function ThresholdsPage({ api, lang, role }: ThresholdsPageProps) {
 
   return (
     <div className="admin-page">
-      <h2>{t("thresholds.title", lang)}</h2>
       <p>{t("thresholds.intro", lang)}</p>
       <div className="admin-zones" aria-label={t("thresholds.title", lang)}>
         {zones.map((zone) => (

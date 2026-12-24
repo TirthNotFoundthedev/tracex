@@ -10,19 +10,23 @@ export { Button, type ButtonProps, type ButtonVariant } from "./components/Butto
 export {
   Checkbox,
   FileDrop,
+  PasswordField,
   SearchField,
   Select,
   TextField,
   type CheckboxProps,
   type FileDropProps,
+  type PasswordFieldProps,
   type SearchFieldProps,
   type SelectOption,
   type SelectProps,
   type TextFieldProps,
 } from "./components/fields";
 export {
+  AppName,
   Breadcrumb,
   LanguageSwitch,
+  RecordMark,
   SideNav,
   Tabs,
   TopBar,
@@ -54,10 +58,13 @@ export {
   type Strength,
   type StrengthBadgeProps,
 } from "./components/strength";
+export { LinkPair, type LinkPairProps, type PairRecord } from "./components/LinkPair";
+export { compareRows, type CompareOutcome, type CompareRow } from "./components/compare";
 export {
   EvidenceSource,
   MoreDetail,
   ReasonList,
+  RoutineChecks,
   SourceLine,
   checkLines,
   checkTone,

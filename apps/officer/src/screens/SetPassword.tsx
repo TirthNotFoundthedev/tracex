@@ -1,4 +1,4 @@
-import { Button, Loading, Message, TextField } from "@tracex/ui";
+import { Button, Loading, Message, PasswordField, TextField } from "@tracex/ui";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import type { Session } from "../api/session";
@@ -26,7 +26,6 @@ export function SetPassword({
   const [userId, setUserId] = useState(initialUserId);
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
-  const [shown, setShown] = useState(false);
   const [working, setWorking] = useState(false);
   const [problem, setProblem] = useState<FailureKey>();
   const [weak, setWeak] = useState(false);
@@ -81,9 +80,9 @@ export function SetPassword({
 
   return (
     <>
-      <h2 className="officer-heading" ref={headingRef} tabIndex={-1}>
+      <h1 className="tx-title" ref={headingRef} tabIndex={-1}>
         {tt("setup.title")}
-      </h2>
+      </h1>
       <p className="tx-body">{tt("setup.intro")}</p>
       {problem ? <Message kind="error">{textForKey(problem, lang)}</Message> : null}
       <form
@@ -119,30 +118,20 @@ export function SetPassword({
           autoCapitalize="none"
           spellCheck={false}
         />
-        <div className="officer-password">
-          <TextField
-            label={tt("setup.newPassword")}
-            hint={tt("setup.passwordHint")}
-            name="new-password"
-            error={
-              missing.password ? tt("setup.missingPassword") : weak ? tt("setup.weak") : undefined
-            }
-            type={shown ? "text" : "password"}
-            value={password}
-            onChange={(value) => {
-              setPassword(value);
-              setMissing((m) => ({ ...m, password: false }));
-            }}
-            autoComplete="new-password"
-          />
-          <Button
-            variant="secondary"
-            aria-label={tt(shown ? "signIn.hideLabel" : "signIn.showLabel")}
-            onClick={() => setShown((value) => !value)}
-          >
-            {tt(shown ? "signIn.hide" : "signIn.show")}
-          </Button>
-        </div>
+        <PasswordField
+          label={tt("setup.newPassword")}
+          hint={tt("setup.passwordHint")}
+          name="new-password"
+          error={
+            missing.password ? tt("setup.missingPassword") : weak ? tt("setup.weak") : undefined
+          }
+          value={password}
+          onChange={(value) => {
+            setPassword(value);
+            setMissing((m) => ({ ...m, password: false }));
+          }}
+          autoComplete="new-password"
+        />
         {working ? <Loading label={tt("setup.working")} /> : null}
         <Button type="submit" variant="primary" disabled={working}>
           {tt("setup.submit")}

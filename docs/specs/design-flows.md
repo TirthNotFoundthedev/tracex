@@ -5,31 +5,30 @@ All strings below are the English source. Hindi strings live in the i18n files a
 
 ## 1. Explanation panel: wording pattern
 
-Order is fixed. Plain reasons first, strength next to them, numbers last and closed.
+Order is fixed: the two records side by side under their strength (DESIGN_RULES 9a), plain reasons, numbers last and closed.
 
 ```
 +--------------------------------------------------------------+
-| (check-circle) Strong match                                  |
-| Phone number 98xxxx1234 in Case 24/118 and Case 31/207       |
+| (alert-triangle) Possible match. Please check.       [==-]   |
+| - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -  |
+| The evidence is not strong enough for an automatic link.     |
+|                  | Case 24/118         | Case 31/207         |
+| (user) Person    | Mohd. Irfan         | Irfan               |
+| Date of birth    | 12 April 1990       | 30 September 1978   |
+| (alert) Differs  |                     |                     |
 +--------------------------------------------------------------+
-| Why we think so                                              |
-|  (check) Same phone number in both cases                     |
-|  (check) Names sound alike: Mohd. Irfan / Irfan              |
-|  (check) Both called the same 2 numbers                      |
-+--------------------------------------------------------------+
-| Why it may be wrong                                          |
-|  (alert) Ages differ: 34 and 29                              |
-|   -- or --                                                   |
-|  Nothing found against this link.                            |
-+--------------------------------------------------------------+
-| Where this came from                                         |
-|  Case 24/118, call record, page 2, line 14                   |
-|  Case 31/207, statement of witness, page 5, line 3           |
-+--------------------------------------------------------------+
-| (chevron) More detail                       (closed)         |
-+--------------------------------------------------------------+
-| [ * Confirm they are the same ]   [ Reject this link ]       |
-+--------------------------------------------------------------+
+  Why we think so
+   (check) Same phone number in both cases
+           Case 24/118, call record, page 2, line 14
+   (check) Names sound alike: Mohd. Irfan / Irfan
+  Why it may be wrong
+   (alert) Dates of birth differ: 12 April 1990 and 30 September 1978
+   (alert) Could not check gender: not written in one or both cases
+    -- or --
+   Nothing found against this link.
+  (chevron) More detail   (closed: score, other checks, sources)
+  [ * Confirm they are the same ]   [ They are not the same ]
+                   Decide later
 ```
 
 Pattern rules:
@@ -45,7 +44,7 @@ Pattern rules:
 ### Screen list
 O1 Sign in. O2 My cases. O3 Case. O4 Item (person, phone, bank account, vehicle). O5 Also appears in. O6 Why linked (explanation panel). O7 Reject check. O8 Link decided. O9 Other police area (restricted). O10 Ask for access. O11 Request sent. O12 Problem, empty and waiting states.
 
-Header on every screen after O1: `[(arrow-left) Back]  Screen title  [(languages) हिंदी]`. O1 has the language switch only.
+Header on every screen after O1: `[(arrow-left) Back]  (mark) TraceX Officer    Name  [(languages) हिंदी]  [(log-out) Sign out]`. O2 has no Back. O1 has the language switch only. The screen title is the first line of the content.
 
 ### O1 Sign in (first screen)
 ```
@@ -56,7 +55,7 @@ Header on every screen after O1: `[(arrow-left) Back]  Screen title  [(languages
 | Your user ID                             |
 | [______________________]                 |
 | Your password                            |
-| [______________________]  [(eye) Show]   |
+| [__________________________________ Show] |
 | [ * Sign in ]                            |
 | Forgot your password? Ask your admin.    |
 +------------------------------------------+
@@ -83,7 +82,9 @@ Title: "Case 24/118". Breadcrumb: "My cases > Case 24/118". Subtitle: "People, p
 | (landmark) Bank accounts (1)                    |
 | (car) Vehicles (2)                              |
 ```
-An organisation item stays in the People group; its second line says "Organisation" so the row is not called a person. There is no fifth group (DESIGN_RULES section 4). Rows with no other cases show "Only in this case". Row with a possible match waiting for the officer shows "(alert) Please check". Primary action: none on this screen (rows are the actions). Rule 5 exception recorded: navigation screens have no button.
+**Needs a check (n)** stands above the groups when an item has a possible match waiting: "These may also be in another case. Compare them.", then one row per item that opens O5 directly. The item stays in its own group too, with the tag "Needs a check". Reason: this is the work of the screen, and it was hidden in a long list.
+
+An organisation item stays in the People group; its second line says "Organisation" so the row is not called a person. There is no fifth group (DESIGN_RULES section 4). Rows with no other cases show "Only in this case". The type icon is on the group heading, not on every row. Primary action: none on this screen (rows are the actions). Rule 5 exception recorded: navigation screens have no button.
 
 ### O4 Item
 Title: the value, e.g. "Mohd. Irfan" or "98xxxx1234". Under it, the type: "Person in Case 24/118". Facts as plain label-value lines ("Age: 34", "Address: ..."). Primary button:
@@ -116,7 +117,7 @@ The explanation panel (section 1) as the whole screen. Title: "Why these are lin
 - Officer: no buttons; line "You can look at this link but not decide it. Ask your investigating officer or supervisor."
 - Investigating officer without access to both cases: no buttons; line "You do not have access to both cases."
 - Link joins two police areas and the officer is not a Senior officer: no buttons; line "This link joins two police areas. Only a senior officer can decide it." Senior officer not covering both: "You do not cover both police areas."
-Both buttons equal size. Confirm acts at once. Reject opens O7.
+Both buttons equal size, with `Decide later` under them. Both open a second step with the two records still on the page. Confirm: "Are these the same? The two records will be shown as the same. Only a supervisor can undo it." `[ * Yes, they are the same ]` `[ Go back ]` (the last sentence is left out for those who can undo). Reject opens O7.
 
 ### O7 Reject check
 Replaces the content (no modal):
@@ -126,10 +127,10 @@ Replaces the content (no modal):
 | as the same.                                     |
 | Why are you rejecting it?                        |
 | [ ____________________________ ]                 |
-| [ * No, go back ]      [ (x) Yes, reject ]       |
+| [ * Go back ]      [ (x) Yes, reject ]       |
 ```
 The reason is required (access spec 3.1: reject, undo and reopen all need a reason; a missing reason is refused with 422). Empty field: "Please write your reason." beside the field, and "Yes, reject" does not act. The same reason field, labelled "Why are you undoing it?", sits on the step before "Undo this link" is carried out (A3b, O6, O8). Confirm needs no reason.
-"Yes, reject" uses the danger style; "No, go back" is primary here because the safe choice should be the easiest. Flow: Reject -> O7 -> Yes -> O8.
+"Yes, reject" uses the danger style; "Go back" is primary here because the safe choice should be the easiest. Flow: Reject -> O7 -> Yes -> O8.
 
 ### O8 Link decided
 Message, stays on the page: "(check) You confirmed this link. The two records are now shown as the same." or "(x) You rejected this link. If this was a mistake, ask your supervisor." Buttons: `[ * Back to this case ]`, and after a Confirm only, `[ Undo ]` for Supervisor and above. After Undo: "Your decision was undone. [Check this link again]". There is no Undo after a Reject: reopening a rejected link happens only in the admin panel review queue (A3, Rejected filter; D34), never in the officer app. Every decision is written to the audit log by the backend; the officer is not told about the log.
@@ -179,8 +180,8 @@ Title: "Upload case material". Fields: "Case" (the admin writes a case number; h
 Title: "Find links between cases". Line: "Last run: 12 Mar 2026, 14:05. Found 6 strong, 14 possible." Primary: `[ * Start matching ]`. While running: "Matching is running..." and the line "A run cannot be stopped. Please wait." (runs cannot be cancelled in the MVP; there is no Stop button). There is no "X of Y records" progress: the run returns no counts (D49). After 10 seconds the shared slow line shows (DESIGN_RULES section 11). When done: message "Matching finished. 14 possible matches are waiting for officers to check." There is no "Go to review queue" button for an Administrator, who has no queue (D29, D47); a role that has the queue keeps the button.
 
 ### A3 Review queue (possible matches)
-Title: "Links to check". Table, 44px rows, columns: Strength (badge, words + score), Item, Case A, Case B, Main reason, Waiting since. Sort labels in words. Filters: Type, Area, "Waiting more than 7 days". Row button `[Open]`.
-Open -> A3b: the explanation panel with admin detail open by default, buttons `[ * Confirm they are the same ]` `[ Reject this link ]`, then `[Next one]`. Reject needs the same second step (O7). Strong links show `[ Undo this link ]` instead of Reject. Count shown: "Link 3 of 14".
+Title: "Links to check". Table, at least six whole rows at 1280 by 800, columns: Strength (words, score, bar), Records (type, then each case number with its own value, one under the other), Main reason (whole, never cut off). Sort labels in words. Filters: Type, Area, "Waiting more than 7 days". Row button `[Open]`.
+Open -> A3b: the explanation panel with admin detail open by default, buttons `[ * Confirm they are the same ]` `[ Reject this link ]`, then `[Next one]`. Reject needs the same second step (O7). Strong links show `[ Undo this link ]` instead of Reject. Count shown: "Link 3 of 14", with `[Previous one]` `[Next one]` at the top. The decision stands beside the evidence (at the bottom edge on a narrow screen).
 
 #### A3c Rejected filter and Reopen (D34)
 Reopening a rejected link is done here and nowhere else. The officer app never lists a rejected link and has no Reopen button (a rejected link is not a connection, so there is not even a locked card for it).
@@ -193,9 +194,9 @@ It is a row of buttons, 44px high, 8px apart. The chosen one has a solid 2px `ac
 
 **Counts.** The Rejected and Undone totals, and the Waiting total while another tab is open, are not shown: reading them would need extra list requests, and each one writes an audit entry for links the reviewer never saw (D69, D71, D111). If product wants them back, the API needs a count-only answer with its own audit meaning. An address with an invalid escape, such as `/review/%`, shows the not-found view with `[Back to the list]` and makes no API call. Counts include only links the viewer may see (access spec: rows the viewer may not see do not exist for them). A count never reveals a hidden link.
 
-**Rejected table.** Line above it: "These links were rejected. A supervisor can reopen them." Columns: Item, Case A, Case B, Rejected by (name, then the plain role label from DESIGN_RULES 7a), Rejected on ("12 Mar 2026"), Reason (wraps, never cut with "..."; full text in Open), `[Open]`. Default sort: Rejected on, newest first. No strength badge (the link is no longer a link). "Show more" after 50 rows. The reason is always present (it is required when rejecting).
+**Rejected table.** Line above it: "These links were rejected. A supervisor can reopen them." Columns: Records, Rejected by (name, then the plain role label from DESIGN_RULES 7a), Rejected on ("12 Mar 2026"), Reason (wraps, never cut with "..."; full text in Open), `[Open]`. Default sort: Rejected on, newest first. No strength badge (the link is no longer a link). "Show more" after 50 rows. The reason is always present (it is required when rejecting).
 
-**Undone filter (D43).** Same table, same row design and same Reopen flow. Line above it: "These links were undone. A supervisor can reopen them." Columns: Item, Case A, Case B, Undone by, Undone on, Reason, `[Open]`. Open shows the history message "(x) Undone by Charu Singh (Supervisor) on 12 Mar 2026" with the reason, then the explanation panel and `[ * Reopen this link ]`. Reopening an undone link behaves exactly as for a rejected one (it becomes a Possible match under Waiting with the "Reopened" tag; D37 applies). Empty: "No undone links. Links that supervisors undo will appear here."
+**Undone filter (D43).** Same table, same row design and same Reopen flow. Line above it: "These links were undone. A supervisor can reopen them." Columns: Records, Undone by, Undone on, Reason, `[Open]`. Open shows the history message "(x) Undone by Charu Singh (Supervisor) on 12 Mar 2026" with the reason, then the explanation panel and `[ * Reopen this link ]`. Reopening an undone link behaves exactly as for a rejected one (it becomes a Possible match under Waiting with the "Reopened" tag; D37 applies). Empty: "No undone links. Links that supervisors undo will appear here."
 
 **Open on a rejected link (A3d).** The explanation panel as it stood when rejected, admin detail open, headed by a message with the history (never hidden in More detail):
 ```
@@ -213,9 +214,9 @@ It is a row of buttons, 44px high, 8px apart. The chosen one has a solid 2px `ac
 | or reject it. Matching runs will not change it.                   |
 | Why are you reopening it?                                         |
 | [ ______________________________ ]                                |
-| [ * Yes, reopen ]            [ No, go back ]                      |
+| [ * Yes, reopen ]            [ Go back ]                      |
 ```
-"Yes, reopen" is primary here because reopening loses nothing: the link only returns to the queue and can be rejected again. "No, go back" is outlined. The reason is required (access spec 3.1). It is kept in the link history, not in the audit log. Empty field: "Please write your reason." beside the field, and "Yes, reopen" does not act.
+"Yes, reopen" is primary here because reopening loses nothing: the link only returns to the queue and can be rejected again. "Go back" is outlined. The reason is required (access spec 3.1). It is kept in the link history, not in the audit log. Empty field: "Please write your reason." beside the field, and "Yes, reopen" does not act.
 
 **After reopen.** The message stays on the page: "(check) You reopened this link. It is back in 'Links to check'." with `[ * Open it ]` and `[ Back to the list ]`. The link:
 - leaves the Rejected (or Undone) filter at once; the open tab's count, if shown, falls by 1 and the list is read again; the Waiting tab shows its count when the reviewer opens it (D111);
@@ -266,7 +267,7 @@ A missing button always comes with its line (DESIGN_RULES 5), never a greyed but
 | queue.reopen.body | It goes back to "Links to check". A person must then confirm or reject it. Matching runs will not change it. | यह "जाँचने वाले लिंक" में वापस जाएगा। फिर किसी व्यक्ति को इसे पक्का या अस्वीकार करना होगा। मिलान चलाने से यह नहीं बदलेगा। |
 | queue.reopen.reasonLabel | Why are you reopening it? | इसे फिर से क्यों खोल रहे हैं? |
 | queue.reopen.yes | Yes, reopen | हाँ, फिर से खोलें |
-| queue.reopen.no | No, go back | नहीं, वापस जाएँ |
+| queue.reopen.no | Go back | वापस जाएँ |
 | queue.reopen.done | You reopened this link. It is back in "Links to check". | आपने यह लिंक फिर से खोल दिया। यह अब "जाँचने वाले लिंक" में है। |
 | queue.reopen.openIt | Open it | इसे खोलें |
 | queue.backToList | Back to the list | सूची पर वापस जाएँ |
@@ -284,17 +285,17 @@ A missing button always comes with its line (DESIGN_RULES 5), never a greyed but
 | officer.rejected.mistake | You rejected this link. If this was a mistake, ask your supervisor. | आपने यह लिंक अस्वीकार किया। अगर यह ग़लती थी, तो अपने सुपरवाइज़र से कहें। |
 
 ### A4 Approvals (access requests and changes)
-Title: "Approvals". A two-choice switch under the title, same design as the A3 status switch: "Access requests (n)" and "Changes (n)". Supervisors see only "Access requests"; Senior officers see both; Administrators see only "Changes", never "Access requests". Access requests: Table: Requested by, For case (the decider sees it), From area, Reason, Date, Status. Row: `[Open]`. Detail: reason text in full, and `[ * Approve ]` `[ Refuse ]`; Refuse has an optional "Reason for refusing". Approve needs second step: "Give [name] access to Case 31/207 for 30 days? [ * Yes, approve ] [No, go back]". Access end date field "Access ends": default 30 days.
+Title: "Approvals". A two-choice switch under the title, same design as the A3 status switch: "Access requests (n)" and "Changes (n)". Supervisors see only "Access requests"; Senior officers see both; Administrators see only "Changes", never "Access requests". Access requests: Table: Requested by, For case (the decider sees it), From area, Reason, Date, Status. Row: `[Open]`. Detail: reason text in full, and `[ * Approve ]` `[ Refuse ]`; Refuse has an optional "Reason for refusing". Approve needs second step: "Give [name] access to Case 31/207 for 30 days? [ * Yes, approve ] [Go back]". Access end date field "Access ends": default 30 days.
 
 #### A4a Changes to approve (D35)
 Every Administrator change to users, roles, areas, case assignments and match settings is a proposal. It takes effect only when a Senior officer approves it. The page reuses the A4 pattern, so there is no new screen.
-Table: Proposed by, Change (plain words, e.g. "Turn off Ravi Kumar", "Ravi Kumar: Supervisor to Senior officer", "Match settings: strong match starts at 80, new 85"), About, Date, Status ("Waiting for a senior officer", "Approved", "Refused"). Row `[Open]`. Detail: the old value and the new value side by side, who proposed it and when, then `[ * Approve this change ]` `[ Refuse this change ]`. Approve has a second step, as in A4: "Apply this change? It takes effect now. [ * Yes, approve ] [No, go back]". Refuse has an optional "Reason for refusing". After: "(check) You approved this change. It is now in effect." or "(x) You refused this change. Nothing was changed."
+Table: Proposed by, Change (plain words, e.g. "Turn off Ravi Kumar", "Ravi Kumar: Supervisor to Senior officer", "Match settings: strong match starts at 80, new 85"), About, Date, Status ("Waiting for a senior officer", "Approved", "Refused"). Row `[Open]`. Detail: the old value and the new value side by side, who proposed it and when, then `[ * Approve this change ]` `[ Refuse this change ]`. Approve has a second step, as in A4: "Apply this change? It takes effect now. [ * Yes, approve ] [Go back]". Refuse has an optional "Reason for refusing". After: "(check) You approved this change. It is now in effect." or "(x) You refused this change. Nothing was changed."
 Who sees the buttons (access spec 3.2): a Senior officer whose coverage includes the person or area concerned (for match settings, a Senior officer covering all states), who is neither the proposer nor the subject. A Senior officer outside that coverage cannot see the change: not listed, and opened by address it shows "We could not find this change. [Back to the list]". The proposer sees "You proposed this change. Another senior officer must decide it." and no buttons; the subject sees "This change is about you. Another senior officer must decide it." and no buttons. An Administrator sees only the status of the changes they proposed, never an Approve button.
 
 **Pending state on the item.** After any Save on A5 or A7 the page shows, and keeps until it is decided: "(clock) Sent for approval. Nothing changes until a senior officer approves it." The item carries a tag "(clock) Change waiting for approval" (icon + words, dashed border): on the A5 table row and on the user form, and above the A7 fields with "The current numbers stay in use until then." while the proposed values are shown beside the current ones. The old values keep working until approval. Approved: tag disappears, "Saved." appears on next open. Refused: tag becomes "(x) Change refused" with the refusal reason if one was written, and the old values remain.
 
 ### A5 Users and roles
-Title: "Users and roles". Table: Name, User ID, Role, Area, Status. `[ * Add user ]` primary. Form: Name, User ID, Area, Role ("Officer: can look", "Investigating officer: can look", "Supervisor: can decide in own area", "Senior officer: can decide across areas", "Administrator: manages the system, no case access"), `[ * Save user ]` (a proposal: after it, "Sent for approval. Nothing changes until a senior officer approves it."). Row `[Open]` -> same form plus `[Turn off this user]` (danger, second confirm: "Turn off [name]? They will not be able to sign in once a senior officer approves. [ * Yes, send for approval ] [No, go back]"). Roles are explained in one sentence beside each choice; codes (JUNIOR etc.) are never shown. Administrators see no case content on any screen: A3, A4 and A8 show case details only to roles with case rights; an Administrator sees counts and status.
+Title: "Users and roles". Table: Name, User ID, Role, Area, Status. `[ * Add user ]` primary. Form: Name, User ID, Area, Role ("Officer: can look", "Investigating officer: can look", "Supervisor: can decide in own area", "Senior officer: can decide across areas", "Administrator: manages the system, no case access"), `[ * Save user ]` (a proposal: after it, "Sent for approval. Nothing changes until a senior officer approves it."). Row `[Open]` -> same form plus `[Turn off this user]` (danger, second confirm: "Turn off [name]? They will not be able to sign in once a senior officer approves. [ * Yes, send for approval ] [Go back]"). Roles are explained in one sentence beside each choice; codes (JUNIOR etc.) are never shown. Administrators see no case content on any screen: A3, A4 and A8 show case details only to roles with case rights; an Administrator sees counts and status.
 
 **Approval strings (D35).**
 | Key | English | Hindi |

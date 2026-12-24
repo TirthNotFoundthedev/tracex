@@ -55,6 +55,8 @@ export interface ConfirmStepProps {
   title: string;
   /** What will happen. */
   body?: string;
+  /** What is being decided, for example the two records, so nobody decides from memory. */
+  children?: ReactNode;
   /** For example "Yes, reject". */
   confirmLabel: string;
   confirmIcon?: IconName;
@@ -63,7 +65,7 @@ export interface ConfirmStepProps {
   /** Admin steps that need a written reason (Reject, Undo, Reopen, Delete). */
   reason?: { label: string; min: number; max: number };
   /**
-   * The safe choice ("No, go back"). Defaults to primary when the confirm is danger,
+   * The safe choice ("Go back"). Defaults to primary when the confirm is danger,
    * so the safe choice is the easiest (design-flows O7), and to secondary otherwise.
    */
   cancelVariant?: "primary" | "secondary";
@@ -73,11 +75,12 @@ export interface ConfirmStepProps {
 
 /**
  * The only modal-like element (DESIGN_RULES section 14). It sits in the page, takes
- * focus when it appears, and Escape or "No, go back" leaves with nothing changed.
+ * focus when it appears, and Escape or "Go back" leaves with nothing changed.
  */
 export function ConfirmStep({
   title,
   body,
+  children,
   confirmLabel,
   confirmIcon,
   confirmVariant = "primary",
@@ -132,6 +135,7 @@ export function ConfirmStep({
           {body}
         </p>
       ) : null}
+      {children}
       {reason ? (
         <TextField
           label={reason.label}

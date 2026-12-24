@@ -91,11 +91,13 @@ afterEach(cleanup);
 
 test("signed out: the sign-in page with a title, a language switch and admin density", () => {
   render(<App api={setup(() => json(200, person("ADMIN")))} />);
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("TraceX Admin");
-  expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Sign in");
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Sign in");
+  // The product name is on the page once, above the form.
+  expect(screen.getAllByText("TraceX Admin")).toHaveLength(1);
   expect(document.querySelector('[data-app="admin"]')).not.toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "हिन्दी" }));
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("ट्रेसएक्स एडमिन");
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(t("signIn.title", "hi"));
+  expect(screen.getByText("ट्रेसएक्स एडमिन")).toBeTruthy();
   expect(document.documentElement.lang).toBe("hi");
 });
 
@@ -231,7 +233,7 @@ test("menu clicks use browser history: Back returns to the earlier page", async 
   window.history.back();
   await waitFor(() => expect(window.location.pathname).toBe("/review"));
   await waitFor(() =>
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Review queue"),
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Links to check"),
   );
 });
 
@@ -258,7 +260,7 @@ test.each([
 test("a session the server ends returns to sign-in with a message", async () => {
   await signIn(setup(() => json(401, { code: "UNAUTHENTICATED" })));
   expect(await screen.findByText("Your session has ended. Please sign in again.")).toBeTruthy();
-  expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Sign in");
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Sign in");
 });
 
 test("sign out returns to the sign-in page", async () => {
@@ -267,7 +269,7 @@ test("sign out returns to the sign-in page", async () => {
   await screen.findByRole("navigation", { name: /Main sections/i });
   fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
   await waitFor(() =>
-    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Sign in"),
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Sign in"),
   );
   expect(api.session.accessToken()).toBeUndefined();
   expect(screen.queryByText("Your session has ended. Please sign in again.")).toBeNull();
@@ -514,7 +516,7 @@ test("sign out clears the stored unfinished upload IDs", async () => {
   window.sessionStorage.setItem(UPLOAD_KEY, JSON.stringify([OLD_BATCH]));
   fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
   await waitFor(() =>
-    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Sign in"),
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Sign in"),
   );
   expect(window.sessionStorage.getItem(UPLOAD_KEY)).toBeNull();
 });
@@ -592,7 +594,7 @@ async function approveAndGoBack() {
 async function signOutAndBackIn(api: ReturnType<typeof setup>) {
   fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
   await waitFor(() =>
-    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Sign in"),
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Sign in"),
   );
   cleanup();
   await signIn(api);

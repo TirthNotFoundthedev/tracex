@@ -199,6 +199,7 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
                 n: index + 1,
                 total: ready?.total ?? ids.length,
                 totalKnown: ready?.total !== undefined,
+                prevId: ids[index - 1],
                 nextId: ids[index + 1],
               },
             }
@@ -249,15 +250,15 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
     );
   };
 
+  const typeWord = (item: Item) => {
+    const key = TYPES.find(([type]) => type === item.entity_type)?.[1];
+    return key ? t(key, lang) : "";
+  };
+  const valueText = (item: Item, value: string) =>
+    item.entity_type === "PHONE" ? groupPhone(value) : value;
   const itemText = (item: Item) => {
     const end = item.ends[0]?.entity;
-    const key = TYPES.find(([type]) => type === item.entity_type)?.[1];
-    const value = end
-      ? item.entity_type === "PHONE"
-        ? groupPhone(end.display_value)
-        : end.display_value
-      : "";
-    return `${key ? t(key, lang) : ""} ${value}`.trim();
+    return `${typeWord(item)} ${end ? valueText(item, end.display_value) : ""}`.trim();
   };
 
   const decided = state !== "SUGGESTED";
@@ -267,23 +268,22 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
       : 0;
   const loadedCount = load.state === "ready" ? load.items.length : 0;
   const columnsFor = () => {
-    const caseColumns = [
-      {
-        id: "caseA",
-        header: t("queue.col.caseA", lang),
-        cell: (r: Item) => <span className="admin-nowrap">{r.ends[0]?.case.case_number}</span>,
-      },
-      {
-        id: "caseB",
-        header: t("queue.col.caseB", lang),
-        cell: (r: Item) => <span className="admin-nowrap">{r.ends[1]?.case.case_number}</span>,
-      },
-    ];
+    // Both records of the link, each value with its own case, so a difference shows before the link is opened.
     const item = {
       id: "item",
-      header: t("queue.col.item", lang),
+      header: t("queue.col.records", lang),
       sortable: !decided,
-      cell: itemText,
+      cell: (r: Item) => (
+        <span className="admin-records">
+          <span className="admin-records__type">{typeWord(r)}</span>
+          {r.ends.map((end) => (
+            <span key={end.entity.entity_id} className="admin-records__row">
+              <span className="admin-nowrap">{end.case.case_number}</span>
+              <span className="admin-records__value">{valueText(r, end.entity.display_value)}</span>
+            </span>
+          ))}
+        </span>
+      ),
     };
     if (!decided) {
       return [
@@ -296,14 +296,13 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
           ),
         },
         item,
-        ...caseColumns,
         {
           id: "reason",
           header: t("queue.col.mainReason", lang),
           cell: (r: Item) => {
             const text =
               renderTemplate(r.main_reason.template_key, r.main_reason.params, lang) ?? "";
-            return <span className="admin-cell-wrap">{text}</span>;
+            return <span className="admin-reason">{text}</span>;
           },
         },
       ];
@@ -312,7 +311,6 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
     // viewer may not know that person (D70): plain wording, never a blank cell and never an id.
     return [
       item,
-      ...caseColumns,
       {
         id: "by",
         header: t("queue.col.by", lang),
@@ -323,11 +321,7 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
         header: t("queue.col.reason", lang),
         cell: (r: Item) => {
           const text = r.last_decision?.reason_text || t("queue.noReason", lang);
-          return (
-            <span className="admin-cell-clip" title={text}>
-              {text}
-            </span>
-          );
+          return <span className="admin-reason">{text}</span>;
         },
       },
       {
@@ -339,51 +333,50 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
     ];
   };
 
+  const summary =
+    loadedCount === 0
+      ? undefined
+      : strongCount > 0
+        ? t(strongCount === 1 ? "queue.summary.strong.one" : "queue.summary.strong.many", lang, {
+            n: strongCount,
+            total: loadedCount,
+          })
+        : t(loadedCount === 1 ? "queue.summary.none.one" : "queue.summary.none.many", lang, {
+            total: loadedCount,
+          });
+
   return (
     <div className="admin-page">
-      <h2 className="admin-panel-title">{t("queue.title", lang)}</h2>
-      {load.state === "ready" && state === "SUGGESTED" && load.items.length > 0 ? (
-        <p className="admin-hint">
-          {strongCount > 0
-            ? t(
-                strongCount === 1 ? "queue.summary.strong.one" : "queue.summary.strong.many",
-                lang,
-                { n: strongCount, total: loadedCount },
-              )
-            : t(loadedCount === 1 ? "queue.summary.none.one" : "queue.summary.none.many", lang, {
-                total: loadedCount,
-              })}
-        </p>
-      ) : null}
-      <div className="admin-switch" role="group" aria-label={t("queue.show", lang)}>
-        <span className="admin-switch__label">{t("queue.show", lang)}</span>
-        {choice("SUGGESTED", "queue.filter.waiting", "queue.filter.waiting.plain")}
-        {choice("REJECTED", "queue.filter.rejected", "queue.filter.rejected.plain")}
-        {choice("UNDONE", "queue.filter.undone", "queue.filter.undone.plain")}
-      </div>
-      <div className="admin-filters">
-        <Select
-          label={t("queue.filter.type", lang)}
-          value={entityType ?? ""}
-          options={[
-            { value: "", label: t("queue.type.all", lang) },
-            ...TYPES.map(([value, key]) => ({ value, label: t(key, lang) })),
-          ]}
-          onChange={(value) => go({ type: value })}
-        />
-        <Select
-          label={t("queue.filter.area", lang)}
-          value={area ?? ""}
-          options={[{ value: "", label: t("area.all", lang) }, ...places]}
-          onChange={(value) => go({ area: value })}
-        />
-        {state === "SUGGESTED" ? (
-          <Checkbox
-            label={t("queue.filter.waitingLong", lang)}
-            checked={old}
-            onChange={(checked) => go({ old: checked })}
+      <div className="admin-toolbar">
+        <div className="admin-switch" role="group" aria-label={t("queue.show", lang)}>
+          {choice("SUGGESTED", "queue.filter.waiting", "queue.filter.waiting.plain")}
+          {choice("REJECTED", "queue.filter.rejected", "queue.filter.rejected.plain")}
+          {choice("UNDONE", "queue.filter.undone", "queue.filter.undone.plain")}
+        </div>
+        <div className="admin-filters">
+          <Select
+            label={t("queue.filter.type", lang)}
+            value={entityType ?? ""}
+            options={[
+              { value: "", label: t("queue.type.all", lang) },
+              ...TYPES.map(([value, key]) => ({ value, label: t(key, lang) })),
+            ]}
+            onChange={(value) => go({ type: value })}
           />
-        ) : null}
+          <Select
+            label={t("queue.filter.area", lang)}
+            value={area ?? ""}
+            options={[{ value: "", label: t("area.all", lang) }, ...places]}
+            onChange={(value) => go({ area: value })}
+          />
+          {state === "SUGGESTED" ? (
+            <Checkbox
+              label={t("queue.filter.waitingLong", lang)}
+              checked={old}
+              onChange={(checked) => go({ old: checked })}
+            />
+          ) : null}
+        </div>
       </div>
       {load.state === "loading" ? <Loading /> : null}
       {load.state === "failed" ? (
@@ -397,10 +390,13 @@ export function ReviewQueuePage({ api, lang, path, search, navigate }: ReviewQue
             </p>
           ) : (
             <div className="admin-sortnote">
-              <p className="admin-hint">{t("queue.levels", lang)}</p>
-              <p className="admin-hint" data-testid="sort-line">
-                {t(`queue.sorted.${sort.id}.${sort.dir}` as AnyMessageKey, lang)}
+              <p className="admin-hint">
+                {summary ? <>{summary} </> : null}
+                <span data-testid="sort-line">
+                  {t(`queue.sorted.${sort.id}.${sort.dir}` as AnyMessageKey, lang)}
+                </span>
               </p>
+              <p className="admin-hint">{t("queue.levels", lang)}</p>
             </div>
           )}
           {load.items.length === 0 ? (

@@ -24,9 +24,7 @@ test("T-014: the approving senior alone gets the setup code for a new user", asy
 
   await page.goto("/users");
   await signInAdmin(page, "hari");
-  // The top bar shows an h1 with this name. The page shows an h2 with the same name once it loads.
-  // Match the page h2 so the check holds while the page loads and after.
-  await expect(page.getByRole("heading", { level: 2, name: adminEn["users.title"] })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: adminEn["users.title"] })).toBeVisible();
   await page.getByRole("button", { name: adminEn["users.add"] }).click();
   await page.getByLabel(adminEn["users.field.name"]).fill(displayName);
   await page.getByLabel(adminEn["users.field.userId"]).fill(username);
@@ -52,7 +50,7 @@ test("T-014: the approving senior alone gets the setup code for a new user", asy
   await approverPage.goto("/approvals");
   await signInAdmin(approverPage, "meena");
   await expect(
-    approverPage.getByRole("heading", { level: 2, name: adminEn["approvals.title"] }),
+    approverPage.getByRole("heading", { level: 1, name: adminEn["approvals.title"] }),
   ).toBeVisible();
   await approverPage.getByRole("button", { name: adminEn["approvals.tab.changes"] }).click();
   const changeRow = approverPage.getByRole("row").filter({ hasText: displayName });

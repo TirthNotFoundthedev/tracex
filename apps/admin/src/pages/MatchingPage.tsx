@@ -175,7 +175,6 @@ export function MatchingPage({
   const { last, totals } = load;
   return (
     <div className="admin-page">
-      <h2>{t("matching.title", lang)}</h2>
       <p>
         {last
           ? t("matching.last", lang, {

@@ -1,5 +1,12 @@
 import { en as sharedEn, format, tShared, type Language, type SharedMessageKey } from "@tracex/ui";
-import { checkLines, type CheckLine, type Reason, type Source } from "@tracex/ui";
+import {
+  checkLines,
+  compareRows,
+  type CheckLine,
+  type CompareRow,
+  type Reason,
+  type Source,
+} from "@tracex/ui";
 
 import type { components } from "../api/schema";
 import { formatDate } from "./format";
@@ -134,7 +141,24 @@ export function panelContent(
     ),
     against: defined(explanation.against.map((item) => toReason(item as Template))),
     gates: [...new Set(gates)],
-    checks: checkLines(explanation.checks, (key) => renderTemplate(key, {}, lang), titleCase),
+    checks: checkLines(
+      explanation.checks,
+      (key) => renderTemplate(key, {}, lang),
+      titleCase,
+      explanation.against,
+    ),
     sources,
   };
 }
+
+/** The facts both records have, side by side, in the order the page shows the records. */
+export const comparison = (
+  explanation: Explanation,
+  order: readonly string[],
+  lang: Language,
+): CompareRow[] =>
+  compareRows(explanation, order, {
+    lang,
+    name: titleCase,
+    date: (value) => formatDate(value, lang),
+  });

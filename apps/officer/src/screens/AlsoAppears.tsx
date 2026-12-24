@@ -60,16 +60,20 @@ function CaseCard({
     ? tt("also.caseLine", { number: caseNumber, title: other.case.title })
     : shared("evidence.case", { case: caseNumber });
   return (
-    <section className="officer-card" data-kind={strength}>
+    <section className="officer-card tx-band" data-kind={strength}>
       <StrengthBadge strength={strength} />
-      <p className="officer-card__title">{line}</p>
-      {reason ? <p className="tx-body">{reason}</p> : null}
-      <Button
-        variant={primary ? "primary" : "secondary"}
-        onClick={() => nav.go(paths.link(link.link_id, entityId))}
-      >
-        {tt(waiting ? "also.checkThis" : "also.whyLinked")}
-      </Button>
+      <div className="officer-card__body">
+        <div className="officer-card__text">
+          <p className="officer-card__title">{line}</p>
+          {reason ? <p className="tx-body">{reason}</p> : null}
+        </div>
+        <Button
+          variant={primary ? "primary" : "secondary"}
+          onClick={() => nav.go(paths.link(link.link_id, entityId))}
+        >
+          {tt(waiting ? "also.checkThis" : "also.whyLinked")}
+        </Button>
+      </div>
     </section>
   );
 }
@@ -171,22 +175,27 @@ function Connections({
         </Button>
       ) : null}
       {notesFailure ? <FailureView result={notesFailure} onRetry={onRetryNotes} /> : null}
-      <HiddenMatchNote stubs={entity.stubs} />
-      {entity.stubs.map((stub) => (
-        <StubCard
-          key={stub.stub_id}
-          stub={stub}
-          emphasis={
-            links.length === 0 && stub.stub_id === firstAsk?.stub_id ? "primary" : "secondary"
-          }
-          entity={{
-            type: entity.type,
-            value: displayValue(entity.type, entity.display_value),
-            id: entity.entity_id,
-          }}
-          note={notes[stub.stub_id]}
-        />
-      ))}
+      {entity.stubs.length > 0 ? (
+        <section className="tx-section officer-hidden">
+          <h2 className="tx-section__title">{tt("also.hiddenTitle")}</h2>
+          <HiddenMatchNote stubs={entity.stubs} />
+          {entity.stubs.map((stub) => (
+            <StubCard
+              key={stub.stub_id}
+              stub={stub}
+              emphasis={
+                links.length === 0 && stub.stub_id === firstAsk?.stub_id ? "primary" : "secondary"
+              }
+              entity={{
+                type: entity.type,
+                value: displayValue(entity.type, entity.display_value),
+                id: entity.entity_id,
+              }}
+              note={notes[stub.stub_id]}
+            />
+          ))}
+        </section>
+      ) : null}
     </>
   );
 }

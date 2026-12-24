@@ -26,9 +26,23 @@ export const en = {
   "reasons.for": "Why we think so",
   "reasons.against": "Why it may be wrong",
   "reasons.noneAgainst": "Nothing found against this link.",
-  "reasons.checks": "What we checked:",
+  "reasons.checks": "Other checks we made:",
   "reasons.supportSr": "Supports the link:",
   "reasons.againstSr": "Against the link:",
+
+  "compare.caption": "The two records side by side",
+  "compare.differs": "Differs",
+  "compare.agrees": "Agrees",
+  "compare.dob": "Date of birth",
+  "compare.age": "Age",
+  "compare.years": "{n} years",
+  "compare.relative": "Father or relative",
+  "compare.owners": "Name tied to it",
+
+  "password.show": "Show",
+  "password.hide": "Hide",
+  "password.showLabel": "Show password",
+  "password.hideLabel": "Hide password",
 
   "evidence.heading": "Where this came from",
   "evidence.case": "Case {case}",
@@ -59,7 +73,7 @@ export const en = {
   "error.alreadyDone": "This was already decided, so you changed nothing now. Check the result.",
   "error.retryIn": "Nothing was changed. Try again in {seconds} seconds.",
 
-  "confirm.no": "No, go back",
+  "confirm.no": "Go back",
   "confirm.reasonHint": "Between {min} and {max} characters.",
 
   "field.required": "Please fill in: {field}.",

@@ -1,9 +1,11 @@
 import {
   checkLines,
+  compareRows,
   en as sharedEn,
   format,
   tShared,
   type CheckLine,
+  type CompareRow,
   type Language,
   type Reason,
   type SharedMessageKey,
@@ -137,7 +139,24 @@ export function panelContent(
     ),
     against: defined(explanation.against.map((item) => toReason(item as Template))),
     gates: [...new Set(gates)],
-    checks: checkLines(explanation.checks, (key) => renderTemplate(key, {}, lang), titleCase),
+    checks: checkLines(
+      explanation.checks,
+      (key) => renderTemplate(key, {}, lang),
+      titleCase,
+      explanation.against,
+    ),
     sources,
   };
 }
+
+/** The facts both records have, side by side, in the order the page shows the records. */
+export const comparison = (
+  explanation: Explanation,
+  order: readonly string[],
+  lang: Language,
+): CompareRow[] =>
+  compareRows(explanation, order, {
+    lang,
+    name: titleCase,
+    date: (value) => dateOnly(value, lang),
+  });

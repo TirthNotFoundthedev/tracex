@@ -2,11 +2,12 @@ import {
   Button,
   ConfirmStep,
   EvidenceSource,
+  LinkPair,
   Loading,
   MoreDetail,
   Message,
   ReasonList,
-  StrengthBadge,
+  RoutineChecks,
   strengthOf,
   useUi,
   type ApiResult,
@@ -18,8 +19,8 @@ import type { components } from "../api/schema";
 import { useApp } from "../app-context";
 import { FailureView } from "../components/FailureView";
 import { Await, Screen, titleFor } from "../components/Screen";
-import { isName } from "../lib/entity";
-import { panelContent } from "../lib/explain";
+import { entityIcon, isName, typeKey } from "../lib/entity";
+import { comparison, panelContent } from "../lib/explain";
 import { displayValue } from "../lib/value";
 import { useLoad } from "../lib/useLoad";
 import type { MessageKey } from "../i18n";
@@ -35,6 +36,7 @@ const REASON_MAX = 1000;
 type Outcome = "confirmed" | "rejected" | "undone" | "reopened";
 type View =
   | { name: "panel" }
+  | { name: "confirm" }
   | { name: "reject" }
   | { name: "undo" }
   | { name: "reopen" }
@@ -134,8 +136,21 @@ export function WhyLinked({ linkId, from }: { linkId: string; from: string | und
     ),
   );
 
+  const fromCase =
+    loaded.status === "ok"
+      ? loaded.data.detail.ends.find((end) => end.entity.entity_id === from)?.case
+      : undefined;
+  const trail = fromCase
+    ? [
+        {
+          label: tt("case.title", { number: fromCase.case_number }),
+          onClick: () => nav.go(paths.case(fromCase.case_id)),
+        },
+      ]
+    : [];
+
   return (
-    <Screen title={title}>
+    <Screen title={title} trail={trail}>
       <Await loaded={loaded} onRetry={refresh}>
         {({ detail: link, explanation }) => {
           const state = latest?.state ?? link.state;
@@ -154,58 +169,104 @@ export function WhyLinked({ linkId, from }: { linkId: string; from: string | und
           }
           const problem = failure ? <FailureView result={failure} onRetry={refresh} /> : null;
 
-          if (view.name === "reject" || view.name === "undo" || view.name === "reopen") {
-            const rejecting = view.name === "reject";
+          // The officer's own case stands first, so "mine" and "the other one" never change sides.
+          const ends = [...link.ends].sort(
+            (x, y) => Number(y.entity.entity_id === from) - Number(x.entity.entity_id === from),
+          );
+          const strength = strengthOf(link.state, link.band);
+          const content = panelContent(explanation, lang, caseNumbers, shared("item.case"));
+          const rows = comparison(
+            explanation,
+            ends.map((end) => end.entity.entity_id),
+            lang,
+          );
+          const records = ends.map((end) => ({
+            id: end.entity.entity_id,
+            icon: entityIcon[end.entity.type],
+            typeLabel: shared(typeKey[end.entity.type]),
+            value: displayValue(end.entity.type, end.entity.display_value),
+            mono: !isName(end.entity.type),
+            caseLabel: shared("evidence.case", { case: end.case.case_number }),
+            caseTitle: end.case.title ?? undefined,
+          }));
+
+          if (view.name !== "panel" && view.name !== "decided") {
+            const toPanel = () => setView({ name: "panel" });
+            // Words only: after a confirm, `allowed_actions` decides if an Undo button is shown.
+            const canUndoLater = user.role === "SUPERVISOR" || user.role === "SENIOR";
+            // The two records stay on the page through every second step, so nobody decides from memory.
+            const pair = <LinkPair strength={strength} records={records} rows={rows} />;
+            const reasonFor = (key: MessageKey) => ({
+              label: tt(key),
+              min: REASON_MIN,
+              max: REASON_MAX,
+            });
             return (
               <>
                 {problem}
                 {busy ? (
                   <Loading label={tt("why.saving")} />
-                ) : rejecting ? (
+                ) : view.name === "confirm" ? (
+                  <ConfirmStep
+                    title={tt("confirm.title")}
+                    body={tt(canUndoLater ? "confirm.body" : "confirm.bodyNoUndo")}
+                    confirmLabel={tt("confirm.yes")}
+                    confirmIcon="confirm"
+                    onConfirm={() =>
+                      void decide("confirmed", () => client.confirmLink(linkId, seen))
+                    }
+                    onCancel={toPanel}
+                  >
+                    {pair}
+                  </ConfirmStep>
+                ) : view.name === "reject" ? (
                   <ConfirmStep
                     title={tt("reject.title")}
                     body={tt("reject.body")}
                     confirmLabel={tt("reject.confirm")}
                     confirmIcon="reject"
                     confirmVariant="danger"
-                    reason={{ label: tt("reject.reasonLabel"), min: REASON_MIN, max: REASON_MAX }}
+                    cancelVariant="secondary"
+                    reason={reasonFor("reject.reasonLabel")}
                     onConfirm={(reason) =>
                       void decide("rejected", () =>
                         client.rejectLink(linkId, { reason: reason ?? "", ...seen }),
                       )
                     }
-                    onCancel={() => setView({ name: "panel" })}
-                  />
+                    onCancel={toPanel}
+                  >
+                    {pair}
+                  </ConfirmStep>
                 ) : view.name === "reopen" ? (
                   <ConfirmStep
                     title={tt("reopen.title")}
                     body={tt("reopen.body")}
                     confirmLabel={tt("reopen.confirm")}
-                    confirmVariant="primary"
-                    cancelVariant="secondary"
-                    reason={{ label: tt("reopen.reasonLabel"), min: REASON_MIN, max: REASON_MAX }}
+                    reason={reasonFor("reopen.reasonLabel")}
                     onConfirm={(reason) =>
                       void decide("reopened", () =>
                         client.reopenLink(linkId, { reason: reason ?? "", ...seen }),
                       )
                     }
-                    onCancel={() => setView({ name: "panel" })}
-                  />
+                    onCancel={toPanel}
+                  >
+                    {pair}
+                  </ConfirmStep>
                 ) : (
                   <ConfirmStep
                     title={tt("undo.title")}
                     body={tt("undo.body")}
                     confirmLabel={tt("undo.confirm")}
-                    confirmVariant="primary"
-                    cancelVariant="secondary"
-                    reason={{ label: tt("undo.reasonLabel"), min: REASON_MIN, max: REASON_MAX }}
+                    reason={reasonFor("undo.reasonLabel")}
                     onConfirm={(reason) =>
                       void decide("undone", () =>
                         client.undoLink(linkId, { reason: reason ?? "", ...seen }),
                       )
                     }
-                    onCancel={() => setView({ name: "panel" })}
-                  />
+                    onCancel={toPanel}
+                  >
+                    {pair}
+                  </ConfirmStep>
                 )}
               </>
             );
@@ -246,9 +307,7 @@ export function WhyLinked({ linkId, from }: { linkId: string; from: string | und
             );
           }
 
-          const content = panelContent(explanation, lang, caseNumbers, shared("item.case"));
           const allowed = new Set(link.allowed_actions);
-          const strength = strengthOf(link.state, link.band);
           // The API list already encodes role, state and area. The screen follows it and adds no state check.
           const canConfirm = allowed.has("CONFIRM");
           const canReject = allowed.has("REJECT");
@@ -263,37 +322,20 @@ export function WhyLinked({ linkId, from }: { linkId: string; from: string | und
           return (
             <>
               {problem}
-              <StrengthBadge strength={strength} />
-              <ul className="tx-plainlist">
-                {link.ends.map((end) => (
-                  <li key={end.entity.entity_id}>
-                    <span className={isName(end.entity.type) ? undefined : "tx-mono"}>
-                      {displayValue(end.entity.type, end.entity.display_value)}
-                    </span>
-                    {", "}
-                    {end.case.title
-                      ? tt("also.caseLine", { number: end.case.case_number, title: end.case.title })
-                      : shared("evidence.case", { case: end.case.case_number })}
-                  </li>
-                ))}
-              </ul>
-              {content.gates.map((line) => (
-                <p key={line} className="tx-body">
-                  {line}
-                </p>
-              ))}
+              <LinkPair strength={strength} records={records} rows={rows} notes={content.gates} />
               <ReasonList
                 support={content.support}
                 against={content.against}
                 checks={content.checks}
               />
-              {content.sources.length > 0 ? (
-                <>
-                  <EvidenceSource sources={content.sources} />
-                  <p className="tx-body">{tt("why.sourcesHelp")}</p>
-                </>
-              ) : null}
               <MoreDetail>
+                <RoutineChecks checks={content.checks} />
+                {content.sources.length > 0 ? (
+                  <>
+                    <EvidenceSource sources={content.sources} />
+                    <p className="tx-body">{tt("why.sourcesHelp")}</p>
+                  </>
+                ) : null}
                 <p className="tx-body">
                   {tt("why.moreScore", {
                     score: explanation.score,
@@ -329,9 +371,7 @@ export function WhyLinked({ linkId, from }: { linkId: string; from: string | und
                       variant="primary"
                       icon="confirm"
                       disabled={busy}
-                      onClick={() =>
-                        void decide("confirmed", () => client.confirmLink(linkId, seen))
-                      }
+                      onClick={() => setView({ name: "confirm" })}
                     >
                       {tt("why.confirm")}
                     </Button>
@@ -364,6 +404,13 @@ export function WhyLinked({ linkId, from }: { linkId: string; from: string | und
                       {tt("why.reopen")}
                     </Button>
                   ) : null}
+                </div>
+              ) : null}
+              {canConfirm && canReject ? (
+                <div className="officer-later">
+                  <Button variant="quiet" disabled={busy} onClick={backToCase}>
+                    {tt("why.later")}
+                  </Button>
                 </div>
               ) : null}
             </>

@@ -213,7 +213,7 @@ test("lists the waiting links with the open count and the columns of the spec", 
   expect(button("Waiting (1)")).toBeTruthy();
   expect(button("Rejected")).toBeTruthy();
   expect(button("Undone")).toBeTruthy();
-  for (const header of ["Strength", "Item", "Case A", "Case B", "Main reason"]) {
+  for (const header of ["Strength", "Records", "Main reason"]) {
     expect(screen.getByRole("columnheader", { name: new RegExp(header) })).toBeTruthy();
   }
   expect(screen.queryByRole("columnheader", { name: "Waiting since" })).toBeNull();
@@ -283,7 +283,7 @@ test("the Rejected table shows By, Reason and the decision date from last_decisi
     "/review?show=rejected",
   );
   expect((await screen.findAllByText("24/118")).length).toBeGreaterThan(0);
-  for (const header of ["Item", "Case A", "Case B", "By", "Reason", "Rejected on"]) {
+  for (const header of ["Records", "By", "Reason", "Rejected on"]) {
     expect(screen.getByRole("columnheader", { name: new RegExp(`^${header}`) })).toBeTruthy();
   }
   for (const header of ["Last change", "Strength"]) {
@@ -332,7 +332,7 @@ test("when the actor is null the By cell reads in Hindi", async () => {
   expect(await screen.findByText("कोई व्यक्ति")).toBeTruthy();
 });
 
-test("a long decision reason stays readable with the full text in the cell title", async () => {
+test("a long decision reason is shown whole, with no hover needed", async () => {
   const long = "Different people. ".repeat(40).trim();
   open(
     queue({ REJECTED: [rejectedRow({ last_decision: decision({ reason_text: long }) })] }),
@@ -340,8 +340,8 @@ test("a long decision reason stays readable with the full text in the cell title
     "/review?show=rejected",
   );
   const cell = await screen.findByText(long);
-  expect(cell.className).toContain("admin-cell-clip");
-  expect(cell.getAttribute("title")).toBe(long);
+  expect(cell.className).toContain("admin-reason");
+  expect(cell.getAttribute("title")).toBeNull();
 });
 
 test("a missing reason shows plain wording, not an empty cell", async () => {
@@ -380,7 +380,7 @@ test("the Undone table has By, Reason and Undone on", async () => {
 test("the Waiting table is unchanged: no By or Reason columns", async () => {
   open(queue({ SUGGESTED: [item({ last_decision: null })] }));
   await screen.findAllByText("24/118");
-  for (const header of ["Strength", "Item", "Case A", "Case B", "Main reason"]) {
+  for (const header of ["Strength", "Records", "Main reason"]) {
     expect(screen.getByRole("columnheader", { name: new RegExp(header) })).toBeTruthy();
   }
   for (const header of ["By", "Rejected on", "Undone on", "Last change"]) {
@@ -480,7 +480,8 @@ test("opening a possible match shows the explanation panel in the fixed order, d
   const panel = document.querySelector(".admin-page") as HTMLElement;
   const actions = panel.querySelector(".admin-actions") as HTMLElement;
   const reasons = screen.getByRole("heading", { name: "Why we think so" });
-  expect(actions.compareDocumentPosition(reasons) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  // The evidence is read first; the decision stands beside it, or after it on a narrow screen.
+  expect(actions.compareDocumentPosition(reasons) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
   expect(headings.indexOf("Why we think so")).toBeGreaterThan(-1);
   expect(headings.indexOf("Why it may be wrong")).toBeGreaterThan(
@@ -596,7 +597,7 @@ test("Reject needs a reason of 3 to 1000 characters and sends expected_state", a
   });
 });
 
-test("No, go back leaves the reject step with nothing sent", async () => {
+test("Go back leaves the reject step with nothing sent", async () => {
   const { calls } = open({
     ...queue({ SUGGESTED: [item()] }),
     [`GET /links/${LINK}`]: json(200, detail()),
@@ -606,7 +607,7 @@ test("No, go back leaves the reject step with nothing sent", async () => {
   fireEvent.click(button(/^Open/));
   await screen.findByText("Please check this link");
   fireEvent.click(button("Reject this link"));
-  fireEvent.click(button("No, go back"));
+  fireEvent.click(button("Go back"));
   expect(await screen.findByText("Please check this link")).toBeTruthy();
   expect(calls.some((c) => c.method === "POST")).toBe(false);
 });
@@ -1014,7 +1015,7 @@ test("the page and the panel read in Hindi", async () => {
     "hi",
   );
   expect(await screen.findByRole("button", { name: "प्रतीक्षा में (1)" })).toBeTruthy();
-  expect(screen.getByText(t("queue.show", "hi"))).toBeTruthy();
+  expect(screen.getByRole("group", { name: t("queue.show", "hi") })).toBeTruthy();
   fireEvent.click(screen.getAllByRole("button", { name: /खोलें$/ })[0] ?? button(/^Open/));
   expect(await screen.findByText("कृपया इस लिंक को जाँचें")).toBeTruthy();
   expect(t("queue.panel.possible", "hi")).not.toBe(t("queue.panel.possible", "en"));
@@ -1438,15 +1439,16 @@ const confirmRoutes = (after: string[]): Routes => ({
   [`POST /links/${LINK}/undo`]: json(200, detail({ state: "UNDONE", allowed_actions: ["REOPEN"] })),
 });
 
-test("Confirm first asks, and nothing is sent until the officer says yes; No, go back leaves it as it was", async () => {
+test("Confirm first asks, and nothing is sent until the officer says yes; Go back leaves it as it was", async () => {
   const { calls } = open(confirmRoutes(["REJECT", "UNDO"]), "en", `/review/${LINK}`);
   await screen.findByText("Please check this link");
   fireEvent.click(button("Confirm they are the same"));
   expect(screen.getByText("Confirm that they are the same?")).toBeTruthy();
-  expect(screen.getByText(/24\/118/)).toBeTruthy();
-  expect(screen.getByText(/31\/207/)).toBeTruthy();
+  // Both records stay on the page while the officer answers.
+  const pair = screen.getByRole("table", { name: "The two records side by side" });
+  expect(pair.textContent).toMatch(/24\/118.*31\/207/);
   expect(calls.some((c) => c.method === "POST")).toBe(false);
-  fireEvent.click(button("No, go back"));
+  fireEvent.click(button("Go back"));
   expect(await screen.findByText("Please check this link")).toBeTruthy();
   expect(calls.some((c) => c.method === "POST")).toBe(false);
   fireEvent.click(button("Confirm they are the same"));
@@ -1537,9 +1539,9 @@ test("the waiting list opens with the strongest links first (T-010)", async () =
 test("a line says how the list is sorted, and follows a click on another column (T-010)", async () => {
   open(watched([item()]).routes);
   expect(await screen.findByText("Sorted by strength: strongest first.")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Sort by Item" }));
+  fireEvent.click(screen.getByRole("button", { name: "Sort by Records" }));
   expect(await screen.findByText("Sorted by type of item.")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Sort by Item" }));
+  fireEvent.click(screen.getByRole("button", { name: "Sort by Records" }));
   expect(await screen.findByText("Sorted by type of item, last to first.")).toBeTruthy();
 });
 
@@ -1569,7 +1571,7 @@ test("decided lists do not show the strength line (T-010)", async () => {
 test("the full main reason can be read without hover (T-010)", async () => {
   open(watched([item()]).routes);
   await screen.findAllByText("24/118");
-  const reason = document.querySelector("td .admin-cell-wrap");
+  const reason = document.querySelector("td .admin-reason");
   expect(reason).not.toBeNull();
   expect(reason?.getAttribute("title")).toBeNull();
 });
@@ -1587,7 +1589,7 @@ test("phone values use the same display format in the item and its reason", asyn
     },
   });
   open(watched([phone]).routes);
-  const itemLabel = await screen.findByText("Phone number 91005 64778");
+  const itemLabel = await screen.findByText("91005 64778");
   const row = itemLabel.closest("tr") as HTMLElement;
   expect(row.textContent).toContain("The same phone number 91005 64778 appears in both cases.");
   expect(row.textContent).not.toContain("09100564778");

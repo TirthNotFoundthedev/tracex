@@ -1,4 +1,4 @@
-import { Button, Loading, Message, TextField } from "@tracex/ui";
+import { Button, Icon, Loading, Message, TextField, useUi } from "@tracex/ui";
 import { useEffect, useRef, useState } from "react";
 
 import { isValidReason, REASON_MAX, REASON_MIN, type OfficerClient } from "../api/client";
@@ -7,7 +7,9 @@ import { useApp } from "../app-context";
 import { FailureView } from "../components/FailureView";
 import { Await, Screen, titleFor } from "../components/Screen";
 import type { MessageKey } from "../i18n";
+import { entityIcon, isName, typeKey } from "../lib/entity";
 import { useLoad } from "../lib/useLoad";
+import { displayValue } from "../lib/value";
 import { paths, useNav, type Nav } from "../router";
 
 function reasonProblem(trimmed: string): MessageKey | undefined {
@@ -38,6 +40,38 @@ const REASON_REFUSALS: Record<string, MessageKey> = {
   contains_phone_number: "access.errorPhone",
   contains_account_number: "access.errorAccount",
 };
+
+/**
+ * The officer's own item that the request is about. Nothing of the other case is known here, and nothing is
+ * shown when the item cannot be read: the form works without it.
+ */
+function OwnItem({ entityId }: { entityId: string }) {
+  const { client, tt } = useApp();
+  const { t: shared } = useUi();
+  const [loaded] = useLoad(() => client.getEntity(entityId), entityId);
+  if (loaded.status !== "ok") return null;
+  const item = loaded.data;
+  return (
+    <dl className="officer-facts">
+      <div className="officer-fact">
+        <dt>{tt("access.yourItem")}</dt>
+        <dd className="officer-group">
+          <Icon name={entityIcon[item.type]} />
+          <span>
+            {shared(typeKey[item.type])}:{" "}
+            <span className={isName(item.type) ? undefined : "tx-mono"}>
+              {displayValue(item.type, item.display_value)}
+            </span>
+          </span>
+        </dd>
+      </div>
+      <div className="officer-fact">
+        <dt>{tt("access.yourCase")}</dt>
+        <dd>{tt("case.title", { number: item.case.case_number })}</dd>
+      </div>
+    </dl>
+  );
+}
 
 /** O10: the reason is 10 to 500 characters. The API checks it again; this only saves a round trip. */
 export function AskForAccess({ stubId, from }: { stubId: string; from: string | undefined }) {
@@ -116,6 +150,7 @@ export function AskForAccess({ stubId, from }: { stubId: string; from: string | 
             </Message>
           ) : (
             <>
+              <OwnItem entityId={item.near_entity_id} />
               <p className="tx-body">{tt("access.intro")}</p>
               <p className="tx-body">{tt("access.who")}</p>
               <p className="tx-body">{tt("access.once")}</p>

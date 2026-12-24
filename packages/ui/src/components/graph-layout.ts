@@ -152,8 +152,8 @@ export function layoutGraph(
   );
   if (dense) {
     separate(simNodes, out, marginOf, width, height);
-    fitTop(out);
   }
+  if (dense || narrow) fitTop(out);
   return out;
 }
 
